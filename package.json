@@ -27,11 +27,15 @@
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "zod": "^4.6.7",
+    "zod-openapi": "^6.0.2"
   },
   "devDependencies": {
+    "@nestjs/authentication": "^0.1.7",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/schematics": "^12.0.0",
+    "@nestjs/swagger": "^12.1.2",
     "@nestjs/testing": "^12.6.0",
     "@prisma/cli-engine": "0.10.4",
     "@swc/cli": "^0.8.2",
