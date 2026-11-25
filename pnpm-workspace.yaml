@@ -3,6 +3,8 @@ allowBuilds:
 permissions:
   '@prisma/orm-postgres':
     skills: true
+  '@scarf/scarf':
+    build: true
   '@swc/core':
     build: true
   prisma:
