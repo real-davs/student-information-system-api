@@ -32,7 +32,9 @@
 
 ## Checklist
 
-- [ ] `pnpm lint` passes
+<!-- CI runs format, lint, type-check, tests and build; run them locally first. -->
+
+- [ ] `pnpm format:check` and `pnpm lint` pass
 - [ ] `pnpm test` passes (new behavior is covered by focused tests)
 - [ ] `pnpm build` succeeds
 - [ ] No secrets or `.env` values committed
