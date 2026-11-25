@@ -3,14 +3,14 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import request from "supertest";
 import { API_PREFIX, API_VERSION } from "../src/config/api.js";
-import { HealthModule } from "../src/health/health.module.js";
+import { AppModule } from "../src/app.module.js";
 
 describe("Health (e2e)", () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
     // main.ts bootstraps on import, so build the app here with the same prefix and versioning.
-    app = await NestFactory.create<NestExpressApplication>(HealthModule, {
+    app = await NestFactory.create<NestExpressApplication>(AppModule, {
       logger: false,
     });
     app.setGlobalPrefix(API_PREFIX);
