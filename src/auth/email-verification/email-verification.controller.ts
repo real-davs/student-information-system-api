@@ -1,0 +1,44 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  HttpCode,
+  Post,
+} from "@nestjs/common";
+import {
+  CurrentUser,
+  EmailVerificationService,
+  Public,
+} from "@nestjs/authentication";
+import { type User } from "../../users/users.schema.js";
+import { type VerifyEmailDto, verifyEmailSchema } from "../auth.schema.js";
+
+@Controller("auth/email")
+export class EmailVerificationController {
+  constructor(
+    private readonly emailVerificationService: EmailVerificationService,
+  ) {}
+
+  // Called by the page the link opens, which POSTs the token from its URL.
+  @Public()
+  @Post("verify")
+  @HttpCode(200)
+  async verify(@Body({ schema: verifyEmailSchema }) body: VerifyEmailDto) {
+    const verified = await this.emailVerificationService.verify(body.token);
+    if (!verified) {
+      throw new BadRequestException("Invalid or expired link");
+    }
+    return { email: verified.email, emailVerified: true };
+  }
+
+  // "Send the link again", to the signed-in customer's current address.
+  @Post("verification-notification")
+  @HttpCode(202)
+  async resend(@CurrentUser() user: User) {
+    if (user.emailVerifiedAt) {
+      throw new ConflictException("Email address already verified");
+    }
+    await this.emailVerificationService.send(user);
+  }
+}

@@ -1,7 +1,78 @@
-import { Module } from "@nestjs/common";
+import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
+import { APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
+import { UsersModule } from "./users/users.module.js";
+import { AuthModule } from "./auth/auth.module.js";
+import { PrismaModule } from "./prisma/prisma.module.js";
+import { AuthenticationModule } from "@nestjs/authentication";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import {
+  FileMailTransport,
+  FileTemplateEngine,
+  MailModule,
+} from "@nestjs/mail";
+import { join } from "node:path";
+import {
+  minutes,
+  normalizeIp,
+  ThrottlerGuard,
+  ThrottlerModule,
+} from "@nestjs/throttler";
+import { accountEmail } from "./auth/account-email.js";
 
 @Module({
-  imports: [HealthModule],
+  imports: [
+    ConfigModule.forRoot(),
+    ThrottlerModule.forRoot([
+      // Per IP address, on every route: 100 requests a minute.
+      { name: "default", ttl: minutes(1), limit: 100 },
+      // Per email and IP address, wherever the request body names an account.
+      {
+        name: "account",
+        ttl: minutes(15),
+        limit: 5,
+        skipIf: (context) => !accountEmail(context.switchToHttp().getRequest()),
+        getTracker: (req) => `${accountEmail(req)}|${normalizeIp(req.ip)}`,
+      },
+    ]),
+    MailModule.forRoot({
+      // Development: every mail becomes an .eml file in var/mail instead of leaving the machine
+      transport: new FileMailTransport({ directory: "var/mail" }),
+      // Mail bodies are HTML files in mail/templates, wrapped in mail/templates/layout.html
+      templates: new FileTemplateEngine({
+        dir: join(import.meta.dirname, "mail/templates"),
+        layout: "layout",
+        // Development reads the files for every mail, so edits show up without a restart
+        cache: process.env.NODE_ENV === "production",
+      }),
+      from: "Student Information System <student.information.system@example.com>",
+    }),
+    AuthenticationModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const appUrl = config.getOrThrow<string>("APP_URL");
+
+        return {
+          session: {
+            absoluteTtl: "8h", // Signed out after 8 hours.
+            idleTtl: "30m", // Signed out after 30 minutes.
+          },
+          // The pages the emailed links open
+          emailVerification: { url: new URL("/verify-email", appUrl).href },
+          passwordReset: { url: new URL("/reset-password", appUrl).href },
+        };
+      },
+    }),
+    PrismaModule,
+    HealthModule,
+    UsersModule,
+    AuthModule,
+  ],
+  providers: [
+    // Registered here rather than in main.ts, so tests get it too
+    { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

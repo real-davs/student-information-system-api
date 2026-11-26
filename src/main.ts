@@ -8,15 +8,16 @@ import { setupOpenApi } from "./config/openapi.js";
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  if (process.env.NODE_ENV !== "production") {
-    setupOpenApi(app);
-  }
-
+  app.enableShutdownHooks();
   app.setGlobalPrefix(API_PREFIX);
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: API_VERSION,
   });
+
+  if (process.env.NODE_ENV !== "production") {
+    setupOpenApi(app);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }

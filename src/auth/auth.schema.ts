@@ -1,0 +1,31 @@
+import z from "zod";
+
+export const signupSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.email(),
+  password: z.string().min(12).max(128),
+});
+export type SignupDto = z.infer<typeof signupSchema>;
+
+export const signinSchema = z.object({
+  email: z.email(),
+  password: z.string(),
+  app: z.enum(["admission", "enrollment", "student", "faculty"]),
+});
+export type SigninDto = z.infer<typeof signinSchema>;
+
+export const emailSchema = z.object({
+  email: z.email(),
+});
+export type EmailDto = z.infer<typeof emailSchema>;
+
+export const verifyEmailSchema = z.object({
+  token: z.string(),
+});
+export type VerifyEmailDto = z.infer<typeof verifyEmailSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: z.string(),
+  password: z.string().min(12).max(128),
+});
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
