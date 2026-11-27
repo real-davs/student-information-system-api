@@ -1,10 +1,92 @@
 // use prisma-8
+enum Gender {
+  Male = "male"
+  Female = "female"
+  PreferNotToSay = "prefer-not-to-say"
+}
+
+enum CivilStatus {
+  Single = "single"
+  Married = "married"
+  Widowed = "widowed"
+  Separated = "separated"
+  Annulled = "annulled"
+  Divorced = "divorced"
+}
+
+enum ApplicationStatus {
+  Draft = "draft"
+  Submitted = "submitted"
+  UnderReview = "under_review"
+  Admitted = "admitted"
+  Waitlisted = "waitlisted"
+  Rejected = "rejected"
+}
+
+enum ApplicationDocumentType {
+  Identification = "identification"
+  Transcript = "transcript"
+  Photo = "photo"
+  Other = "other"
+}
+
+enum ApplicationDocumentStatus {
+  Pending = "pending"
+  Verified = "verified"
+  Rejected = "rejected"
+}
+
 model User {
   id              String             @id @onCreate(uuid())
   email           String             @unique
   name            String
-  password        String             
+  password        String
   emailVerifiedAt DateTime?
   createdAt       DateTime           @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
+}
+
+model Applicant {
+  id            String             @id @onCreate(uuid())
+  // userId
+  firstName     String
+  middleName    String?
+  lastName      String
+  suffix        String?
+  gender        Gender
+  birthDate     String
+  civilStatus   CivilStatus
+  email         String             @unique
+  contactNumber String
+  createdAt     DateTime           @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+}
+
+model Application {
+  id                String             @id @onCreate(uuid())
+  // applicantId
+  // courseId
+  intakeSchoolYear  Int2               @unique
+  status            ApplicationStatus  // @default(Draft)
+  lastCompletedStep Int2               @default(0)
+  submittedAt       DateTime
+  consent           Boolean
+  // createdBy         
+  createdAt         DateTime           @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
+}
+
+model ApplicationDocument {
+  id           String                    @id @onCreate(uuid())
+  // applicationId
+  type         ApplicationDocumentType
+  originalName String
+  path         String
+  mimeType     String
+  sizeBytes    Int4
+  status       ApplicationDocumentStatus
+  // verifiedBy
+  verifiedAt   DateTime?
+  remarks      String?
+  uploadedAt   DateTime
 }
