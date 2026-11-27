@@ -23,6 +23,8 @@ import appConfig from "./config/app.js";
 import apiConfig from "./config/api.js";
 import databaseConfig from "./config/database.js";
 import storageConfig from "./config/storage.js";
+import { StorageModule } from "@nestjs/storage";
+import { createStorageOptions } from "./storage/storage.config.js";
 
 @Module({
   imports: [
@@ -30,6 +32,10 @@ import storageConfig from "./config/storage.js";
       isGlobal: true,
       load: [appConfig, apiConfig, databaseConfig, storageConfig],
       cache: true,
+    }),
+    StorageModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: createStorageOptions,
     }),
     ThrottlerModule.forRoot([
       // Per IP address, on every route: 100 requests a minute.
