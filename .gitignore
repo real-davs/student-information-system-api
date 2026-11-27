@@ -3,6 +3,12 @@
 /node_modules
 /build
 
+# Mail written by FileMailTransport (contains live reset and verification links)
+/var
+
+# Graphify output
+graphify-out
+
 # TypeScript build cache
 *.tsbuildinfo
 
@@ -59,3 +65,8 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 node_modules/
 dist/
+
+# AI Directories
+.cursor
+.devin
+.claude/*.graphify-bak

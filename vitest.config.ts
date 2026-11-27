@@ -8,6 +8,7 @@ export default defineConfig({
     include: ["src/**/*.spec.ts"],
     env: {
       DATABASE_URL: "postgresql://user:password@localhost:5432/test",
+      APP_URL: "http://localhost:3000",
     },
     coverage: {
       provider: "v8",
