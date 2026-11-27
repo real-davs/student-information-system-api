@@ -1,19 +1,14 @@
-import { VersioningType } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
-import { API_PREFIX, API_VERSION } from "./config/api.js";
 import { AppModule } from "./app.module.js";
-import { setupOpenApi } from "./config/openapi.js";
+import { configureApp } from "./app.setup.js";
+import { setupOpenApi } from "./openapi/openapi.js";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.enableShutdownHooks();
-  app.setGlobalPrefix(API_PREFIX);
-  app.enableVersioning({
-    type: VersioningType.URI,
-    defaultVersion: API_VERSION,
-  });
+  configureApp(app);
 
   if (process.env.NODE_ENV !== "production") {
     setupOpenApi(app);

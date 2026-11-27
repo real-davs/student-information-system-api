@@ -19,10 +19,18 @@ import {
   ThrottlerModule,
 } from "@nestjs/throttler";
 import { accountEmail } from "./auth/account-email.js";
+import appConfig from "./config/app.js";
+import apiConfig from "./config/api.js";
+import databaseConfig from "./config/database.js";
+import storageConfig from "./config/storage.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [appConfig, apiConfig, databaseConfig, storageConfig],
+      cache: true,
+    }),
     ThrottlerModule.forRoot([
       // Per IP address, on every route: 100 requests a minute.
       { name: "default", ttl: minutes(1), limit: 100 },

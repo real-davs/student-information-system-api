@@ -1,9 +1,8 @@
-import { VersioningType } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import request from "supertest";
-import { API_PREFIX, API_VERSION } from "../src/config/api.js";
 import { AppModule } from "../src/app.module.js";
+import { configureApp } from "../src/app.setup.js";
 
 describe("Health (e2e)", () => {
   let app: NestExpressApplication;
@@ -13,11 +12,7 @@ describe("Health (e2e)", () => {
     app = await NestFactory.create<NestExpressApplication>(AppModule, {
       logger: false,
     });
-    app.setGlobalPrefix(API_PREFIX);
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: API_VERSION,
-    });
+    configureApp(app);
     await app.init();
   });
 
