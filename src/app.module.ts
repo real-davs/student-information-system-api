@@ -19,6 +19,9 @@ import {
   ThrottlerModule,
 } from "@nestjs/throttler";
 import { accountEmail } from "./auth/account-email.js";
+import { ApplicantsModule } from "./applicants/applicants.module.js";
+import { ApplicationsModule } from "./applications/applications.module.js";
+import { ApplicationDocumentsModule } from "./applications/application-documents/application-documents.module.js";
 import appConfig from "./config/app.js";
 import apiConfig from "./config/api.js";
 import databaseConfig from "./config/database.js";
@@ -82,6 +85,9 @@ import { createStorageOptions } from "./storage/storage.config.js";
     HealthModule,
     UsersModule,
     AuthModule,
+    ApplicantsModule,
+    ApplicationsModule,
+    ApplicationDocumentsModule,
   ],
   providers: [
     // Registered here rather than in main.ts, so tests get it too
