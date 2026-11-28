@@ -1,0 +1,34 @@
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import request from "supertest";
+import { AppModule } from "../src/app.module.js";
+import { configureApp } from "../src/app.setup.js";
+
+describe("Protected routes (e2e)", () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    app = await NestFactory.create<NestExpressApplication>(AppModule, {
+      logger: false,
+    });
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it.each([
+    ["GET", "/api/v1/applicants"],
+    ["POST", "/api/v1/applicants"],
+    ["GET", "/api/v1/applications"],
+    ["POST", "/api/v1/applications"],
+    ["GET", "/api/v1/application/documents"],
+    ["POST", "/api/v1/application/documents"],
+  ])("%s %s rejects requests without a session", async (method, path) => {
+    await request(app.getHttpServer())
+      [method.toLowerCase() as "get" | "post"](path)
+      .expect(401);
+  });
+});

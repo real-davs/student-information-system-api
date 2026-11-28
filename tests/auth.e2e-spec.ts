@@ -1,11 +1,10 @@
-import { VersioningType } from "@nestjs/common";
 import { PasswordHasher } from "@nestjs/authentication";
 import { InMemoryMailTransport, MailTransport } from "@nestjs/mail";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { API_PREFIX, API_VERSION } from "../src/config/api.js";
 import { AppModule } from "../src/app.module.js";
+import { configureApp } from "../src/app.setup.js";
 import { UsersRepository } from "../src/users/users.repository.js";
 import type { User } from "../src/users/users.schema.js";
 
@@ -97,11 +96,7 @@ describe("Auth (e2e)", () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({
       logger: false,
     });
-    app.setGlobalPrefix(API_PREFIX);
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: API_VERSION,
-    });
+    configureApp(app);
     await app.init();
 
     await app.get(UsersRepository).create({

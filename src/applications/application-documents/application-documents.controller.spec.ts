@@ -1,0 +1,69 @@
+import { BadRequestException } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import type { StoredUpload } from "@nestjs/storage";
+import { ApplicationDocumentsController } from "./application-documents.controller.js";
+import { ApplicationDocumentsService } from "./application-documents.service.js";
+
+describe("ApplicationDocumentsController", () => {
+  const service = {
+    create: vi.fn(),
+    findAll: vi.fn(),
+    findOne: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+  };
+
+  let controller: ApplicationDocumentsController;
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [ApplicationDocumentsController],
+      providers: [{ provide: ApplicationDocumentsService, useValue: service }],
+    }).compile();
+
+    controller = moduleRef.get(ApplicationDocumentsController);
+  });
+
+  it("passes the form fields and the uploaded file to the service", () => {
+    const dto = { type: "identification", remarks: null } as const;
+    const file = { key: "a1b2.pdf" } as StoredUpload;
+
+    controller.create(dto, file);
+
+    expect(service.create).toHaveBeenCalledWith(dto, file);
+  });
+
+  it("rejects a request without a file", () => {
+    expect(() =>
+      controller.create({ type: "identification", remarks: null }, undefined),
+    ).toThrow(BadRequestException);
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it("delegates findAll to the service", () => {
+    controller.findAll();
+
+    expect(service.findAll).toHaveBeenCalledOnce();
+  });
+
+  it("delegates findOne with the id", () => {
+    controller.findOne("d1");
+
+    expect(service.findOne).toHaveBeenCalledWith("d1");
+  });
+
+  it("delegates update with the id from the route", () => {
+    const dto = { type: "photo" as const, remarks: "blurry" };
+    controller.update("d1", dto);
+
+    expect(service.update).toHaveBeenCalledWith("d1", dto);
+  });
+
+  it("delegates remove with the id", () => {
+    controller.remove("d1");
+
+    expect(service.remove).toHaveBeenCalledWith("d1");
+  });
+});

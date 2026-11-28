@@ -1,4 +1,5 @@
 import { INestApplication } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import {
   DocumentBuilder,
   SwaggerModule,
@@ -6,7 +7,6 @@ import {
 } from "@nestjs/swagger";
 import type { core } from "zod";
 import { createSchema } from "zod-openapi";
-import { API_PREFIX, API_VERSION } from "./api.js";
 
 const isZodSchema = (schema: unknown): schema is core.$ZodType =>
   typeof schema === "object" && schema !== null && "_zod" in schema;
@@ -29,15 +29,19 @@ export const zodSchemaConverter: StandardSchemaConverter = (
  * Builds the OpenAPI document and serves the Swagger UI.
  */
 export function setupOpenApi(app: INestApplication): void {
-  const config = new DocumentBuilder()
-    .setTitle("Student Information System API")
-    .setVersion(API_VERSION)
+  const config = app.get(ConfigService);
+  const prefix = config.getOrThrow<string>("api.prefix");
+  const version = config.getOrThrow<string>("api.version");
+
+  const document = new DocumentBuilder()
+    .setTitle(config.getOrThrow<string>("app.name"))
+    .setVersion(version)
     .build();
 
   const documentFactory = () =>
-    SwaggerModule.createDocument(app, config, {
+    SwaggerModule.createDocument(app, document, {
       standardSchemaConverter: zodSchemaConverter,
     });
 
-  SwaggerModule.setup(API_PREFIX, app, documentFactory);
+  SwaggerModule.setup(prefix, app, documentFactory);
 }

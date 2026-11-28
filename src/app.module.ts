@@ -19,10 +19,27 @@ import {
   ThrottlerModule,
 } from "@nestjs/throttler";
 import { accountEmail } from "./auth/account-email.js";
+import { ApplicantsModule } from "./applicants/applicants.module.js";
+import { ApplicationsModule } from "./applications/applications.module.js";
+import { ApplicationDocumentsModule } from "./applications/application-documents/application-documents.module.js";
+import appConfig from "./config/app.js";
+import apiConfig from "./config/api.js";
+import databaseConfig from "./config/database.js";
+import storageConfig from "./config/storage.js";
+import { StorageModule } from "@nestjs/storage";
+import { createStorageOptions } from "./storage/storage.config.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [appConfig, apiConfig, databaseConfig, storageConfig],
+      cache: true,
+    }),
+    StorageModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: createStorageOptions,
+    }),
     ThrottlerModule.forRoot([
       // Per IP address, on every route: 100 requests a minute.
       { name: "default", ttl: minutes(1), limit: 100 },
@@ -68,6 +85,9 @@ import { accountEmail } from "./auth/account-email.js";
     HealthModule,
     UsersModule,
     AuthModule,
+    ApplicantsModule,
+    ApplicationsModule,
+    ApplicationDocumentsModule,
   ],
   providers: [
     // Registered here rather than in main.ts, so tests get it too

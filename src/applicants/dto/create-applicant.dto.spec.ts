@@ -1,0 +1,47 @@
+import { createApplicantSchema } from "./create-applicant.dto.js";
+import { updateApplicantSchema } from "./update-applicant.dto.js";
+
+describe("applicant DTOs", () => {
+  const valid = {
+    firstName: "Maria",
+    middleName: null,
+    lastName: "Dela Cruz",
+    suffix: null,
+    gender: "female",
+    birthDate: "2008-03-14",
+    civilStatus: "single",
+    email: "maria@example.com",
+    contactNumber: "09123456789",
+  };
+
+  it("accepts a complete applicant", () => {
+    expect(createApplicantSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("rejects an invalid email", () => {
+    expect(
+      createApplicantSchema.safeParse({ ...valid, email: "not-an-email" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects a gender outside the enum", () => {
+    expect(
+      createApplicantSchema.safeParse({ ...valid, gender: "other" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a birth date that is not an ISO date", () => {
+    expect(
+      createApplicantSchema.safeParse({ ...valid, birthDate: "14/03/2008" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("accepts a partial update", () => {
+    expect(updateApplicantSchema.safeParse({ firstName: "Ana" }).success).toBe(
+      true,
+    );
+    expect(updateApplicantSchema.safeParse({}).success).toBe(true);
+  });
+});

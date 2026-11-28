@@ -1,7 +1,20 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { User } from "./users.schema.js";
 import { type Db, DB } from "../prisma/prisma.module.js";
-import { normalizeEmail, toUser } from "../lib/utils.js";
+import { normalizeEmail, rejectDuplicateEmail } from "../lib/utils.js";
+import { Models } from "../prisma/contract.js";
+
+const toUser = ({
+  id,
+  name,
+  email,
+  emailVerifiedAt,
+}: Models.public_User): User => ({
+  id,
+  name,
+  email,
+  emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
+});
 
 type CreateUserInput = Pick<User, "name" | "email"> & {
   passwordHash: string;
@@ -58,19 +71,6 @@ export class UsersRepository {
     return row ? toUser(row) : null;
   }
 
-  /** For password sign-in only. */
-  async findCredentials(
-    email: string,
-  ): Promise<{ user: User; password: string } | null> {
-    const normalized = normalizeEmail(email);
-
-    const row = await this.db.orm.public.User.whereUnique({
-      email: normalized,
-    }).first();
-
-    return row ? { user: toUser(row), password: row.password } : null;
-  }
-
   async update({ id, name, email }: UpdateUserInput): Promise<User | null> {
     const current = await this.findById(id);
     if (!current) return null;
@@ -90,7 +90,7 @@ export class UsersRepository {
     return row ? toUser(row) : null;
   }
 
-  async delete(id: string) {
+  async delete(id: string): Promise<boolean> {
     const row = await this.db.orm.public.User.whereUnique({ id }).delete();
 
     return row !== null;
@@ -100,6 +100,19 @@ export class UsersRepository {
     await this.db.orm.public.User.whereUnique({ id }).update({
       password: passwordHash,
     });
+  }
+
+  /** For password sign-in only. */
+  async findCredentials(
+    email: string,
+  ): Promise<{ user: User; password: string } | null> {
+    const normalized = normalizeEmail(email);
+
+    const row = await this.db.orm.public.User.whereUnique({
+      email: normalized,
+    }).first();
+
+    return row ? { user: toUser(row), password: row.password } : null;
   }
 
   /** Only if `email` is still the user's address: a link sent to an old one verifies nothing. */
@@ -113,12 +126,3 @@ export class UsersRepository {
     return row !== null;
   }
 }
-
-// The email is the only unique column a caller supplies.
-const rejectDuplicateEmail = (error: unknown): never => {
-  // Postgres unique_violation. Prisma's helper for this isn't exported by @prisma/orm-postgres.
-  if ((error as { sqlState?: unknown } | null)?.sqlState === "23505") {
-    throw new ConflictException("Email is already registered.");
-  }
-  throw error;
-};

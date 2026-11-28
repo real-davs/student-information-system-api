@@ -9,6 +9,7 @@ export default defineConfig({
     env: {
       DATABASE_URL: "postgresql://user:password@localhost:5432/test",
       APP_URL: "http://localhost:3000",
+      STORAGE_SIGNING_KEY: "test-signing-key-at-least-32-characters-long",
     },
   },
   plugins: [swc.vite({ module: { type: "es6" } })],

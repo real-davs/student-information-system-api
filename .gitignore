@@ -6,6 +6,9 @@
 # Mail written by FileMailTransport (contains live reset and verification links)
 /var
 
+# Private file storage written by LocalDisk
+/storage
+
 # Graphify output
 graphify-out
 
