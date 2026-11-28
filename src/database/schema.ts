@@ -8,6 +8,7 @@ import {
   primaryKey,
   snakeCase,
   text,
+  unique,
 } from "drizzle-orm/sqlite-core";
 import { applicationDocumentStatus } from "../lib/enums/application-document-status.js";
 import { applicationDocumentType } from "../lib/enums/application-document-type.js";
@@ -79,7 +80,10 @@ export const applicants = snakeCase.table(
   "applicants",
   {
     id: id(),
-    // userId
+    userId: text()
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "restrict" }),
     firstName: text().notNull(),
     middleName: text(),
     lastName: text().notNull(),
@@ -106,12 +110,14 @@ export const applications = snakeCase.table(
   "applications",
   {
     id: id(),
-    // applicantId
+    applicantId: text()
+      .notNull()
+      .references(() => applicants.id, { onDelete: "restrict" }),
     // courseId
-    intakeSchoolYear: integer().notNull().unique(),
+    intakeSchoolYear: integer().notNull(),
     status: text({ enum: values(applicationStatus) }).notNull(),
     lastCompletedStep: integer().notNull().default(0),
-    submittedAt: timestampColumn().notNull(),
+    submittedAt: timestampColumn(),
     consent: integer({ mode: "boolean" }).notNull(),
     // createdBy
     createdAt: createdAt(),
@@ -119,6 +125,7 @@ export const applications = snakeCase.table(
   },
   (table) => [
     primaryKey({ columns: [table.id] }),
+    unique().on(table.applicantId, table.intakeSchoolYear),
     check(
       "applications_status_check",
       oneOf(table.status, values(applicationStatus)),
@@ -130,7 +137,9 @@ export const applicationDocuments = snakeCase.table(
   "application_documents",
   {
     id: id(),
-    // applicationId
+    applicationId: text()
+      .notNull()
+      .references(() => applications.id, { onDelete: "restrict" }),
     type: text({ enum: values(applicationDocumentType) }).notNull(),
     originalName: text().notNull(),
     path: text().notNull(),
@@ -144,6 +153,7 @@ export const applicationDocuments = snakeCase.table(
   },
   (table) => [
     primaryKey({ columns: [table.id] }),
+    index("application_documents_application_id_index").on(table.applicationId),
     check(
       "application_documents_type_check",
       oneOf(table.type, values(applicationDocumentType)),

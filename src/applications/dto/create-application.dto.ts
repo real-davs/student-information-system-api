@@ -3,7 +3,6 @@ import { application } from "../entities/application.entity.js";
 
 export const createApplicationSchema = application.pick({
   intakeSchoolYear: true,
-  status: true,
   lastCompletedStep: true,
   consent: true,
 });

@@ -5,6 +5,7 @@ import { civilStatus } from "../../lib/enums/civil-status.js";
 export const applicant = z
   .object({
     id: z.uuid(),
+    userId: z.uuid(),
     firstName: z.string(),
     middleName: z.string().nullable(),
     lastName: z.string(),

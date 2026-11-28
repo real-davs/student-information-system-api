@@ -1,17 +1,28 @@
+import { ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
+import {
+  seedApplicant,
+  seedApplication,
+  seedUser,
+} from "../../tests/helpers/seed.js";
+import { applicationDocuments } from "../database/schema.js";
 import { ApplicationsRepository } from "./applications.repository.js";
 
 describe("ApplicationsRepository", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicationsRepository;
+  let ownerId: string;
+  let applicantId: string;
 
-  const input = {
+  const input = () => ({
+    applicantId,
     intakeSchoolYear: 2027,
-    status: "draft" as const,
     lastCompletedStep: 1,
     consent: true,
-  };
+  });
   const missingId = "00000000-0000-4000-8000-000000000000";
+  const open = { requireOpen: true };
+  const any = { requireOpen: false };
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
@@ -20,6 +31,8 @@ describe("ApplicationsRepository", () => {
 
   beforeEach(async () => {
     await testDatabase.clear();
+    ownerId = await seedUser(testDatabase.database);
+    applicantId = await seedApplicant(testDatabase.database, ownerId);
   });
 
   afterEach(() => {
@@ -30,64 +43,159 @@ describe("ApplicationsRepository", () => {
     await testDatabase.close();
   });
 
-  it("creates an application stamped with the current time", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-27T08:00:00.000Z"));
-
-    const created = await repository.create(input);
+  it("creates a draft that hasn't been submitted", async () => {
+    const created = await repository.create(input());
 
     expect(created).toEqual({
-      ...input,
+      ...input(),
       id: expect.any(String),
-      submittedAt: "2026-11-27T08:00:00.000Z",
+      status: "draft",
+      submittedAt: null,
     });
-    await expect(repository.findAll()).resolves.toEqual([created]);
-    await expect(repository.findById(created.id)).resolves.toEqual(created);
+    await expect(repository.findById(created.id)).resolves.toEqual({
+      record: created,
+      access: { ownerId, open: true },
+    });
   });
 
-  it("saves the under-review status and rejects the old spelling", async () => {
-    await expect(
-      repository.create({ ...input, status: "under-review" }),
-    ).resolves.toMatchObject({ status: "under-review" });
+  it("lists everyone's applications, or one owner's", async () => {
+    const mine = await repository.create(input());
+    const otherApplicant = await seedApplicant(testDatabase.database);
+    await seedApplication(testDatabase.database, otherApplicant);
+
+    await expect(repository.findAll()).resolves.toHaveLength(2);
+    await expect(repository.findAll(ownerId)).resolves.toEqual([mine]);
+    await expect(repository.findAll(missingId)).resolves.toEqual([]);
+  });
+
+  it("allows one application per applicant per school year", async () => {
+    await repository.create(input());
+    const second = await repository.create({
+      ...input(),
+      intakeSchoolYear: 2028,
+    });
+    const otherApplicant = await seedApplicant(testDatabase.database);
 
     await expect(
-      repository.create({
-        ...input,
-        intakeSchoolYear: 2028,
-        status: "under_review" as "under-review",
-      }),
-    ).rejects.toMatchObject({
-      cause: { message: "CHECK constraint failed: applications_status_check" },
-    });
+      repository.create({ ...input(), applicantId: otherApplicant }),
+    ).resolves.toMatchObject({ intakeSchoolYear: 2027 });
+    await expect(repository.create(input())).rejects.toThrow(ConflictException);
+    await expect(
+      repository.update({ id: second.id, intakeSchoolYear: 2027 }, open),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it("finds the applicant profile of a user", async () => {
+    await expect(repository.findApplicantId(ownerId)).resolves.toBe(
+      applicantId,
+    );
+    await expect(repository.findApplicantId(missingId)).resolves.toBeNull();
   });
 
   it("returns null when the application does not exist", async () => {
     await expect(repository.findById(missingId)).resolves.toBeNull();
     await expect(
-      repository.update({ id: missingId, lastCompletedStep: 2 }),
+      repository.update({ id: missingId, lastCompletedStep: 2 }, any),
+    ).resolves.toBeNull();
+    await expect(repository.submit(missingId)).resolves.toBeNull();
+    await expect(
+      repository.changeStatus(missingId, "admitted"),
     ).resolves.toBeNull();
   });
 
   it("updates only the fields it is given", async () => {
-    const created = await repository.create(input);
+    const created = await repository.create(input());
 
     await expect(
-      repository.update({ id: created.id, lastCompletedStep: 2 }),
+      repository.update({ id: created.id, lastCompletedStep: 2 }, open),
     ).resolves.toEqual({ ...created, lastCompletedStep: 2 });
+    await expect(
+      repository.update({ id: created.id }, open),
+    ).resolves.toMatchObject({ lastCompletedStep: 2 });
   });
 
-  it("returns the current application when there is nothing to update", async () => {
-    const created = await repository.create(input);
+  it("submits a draft once, stamping the time", async () => {
+    const { id } = await repository.create(input());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T08:00:00.000Z"));
 
-    await expect(repository.update({ id: created.id })).resolves.toEqual(
-      created,
+    await expect(repository.submit(id)).resolves.toMatchObject({
+      status: "submitted",
+      submittedAt: "2026-11-28T08:00:00.000Z",
+    });
+    await expect(repository.submit(id)).rejects.toThrow(ConflictException);
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      access: { open: false },
+    });
+  });
+
+  it("won't submit without consent", async () => {
+    const { id } = await repository.create({ ...input(), consent: false });
+
+    await expect(repository.submit(id)).rejects.toThrow("Give consent");
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      record: { status: "draft", submittedAt: null },
+    });
+  });
+
+  it("reviews only what has been submitted", async () => {
+    const { id } = await repository.create(input());
+
+    await expect(repository.changeStatus(id, "admitted")).rejects.toThrow(
+      ConflictException,
+    );
+    await repository.submit(id);
+
+    await expect(
+      repository.changeStatus(id, "under-review"),
+    ).resolves.toMatchObject({ status: "under-review" });
+    await expect(
+      repository.changeStatus(id, "rejected"),
+    ).resolves.toMatchObject({ status: "rejected" });
+  });
+
+  // The service saw a draft, then it was submitted before the write.
+  it("refuses a draft-only write once the application is submitted", async () => {
+    const { id } = await repository.create(input());
+    await repository.submit(id);
+
+    await expect(
+      repository.update({ id, lastCompletedStep: 3 }, open),
+    ).rejects.toThrow(ConflictException);
+    await expect(repository.delete(id, open)).rejects.toThrow(
+      ConflictException,
+    );
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      record: { lastCompletedStep: 1 },
+    });
+    await expect(
+      repository.update({ id, lastCompletedStep: 3 }, any),
+    ).resolves.toMatchObject({ lastCompletedStep: 3 });
+    await expect(repository.delete(id, any)).resolves.toBe(true);
+  });
+
+  it("keeps an application that still has documents", async () => {
+    const { id } = await repository.create(input());
+    await testDatabase.database.insert(applicationDocuments).values({
+      applicationId: id,
+      type: "photo",
+      originalName: "p.png",
+      path: "p.png",
+      mimeType: "image/png",
+      sizeBytes: 1,
+      status: "pending",
+      uploadedAt: new Date(),
+    });
+
+    await expect(repository.delete(id, open)).rejects.toThrow(
+      "Delete the application's documents first.",
     );
   });
 
   it("reports whether a delete removed a row", async () => {
-    const { id } = await repository.create(input);
+    const { id } = await repository.create(input());
 
-    await expect(repository.delete(id)).resolves.toBe(true);
-    await expect(repository.delete(id)).resolves.toBe(false);
+    await expect(repository.delete(id, any)).resolves.toBe(true);
+    await expect(repository.delete(id, any)).resolves.toBe(false);
   });
 });

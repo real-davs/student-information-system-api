@@ -2,7 +2,7 @@ import z from "zod";
 import { applicationDocument } from "../entities/application-document.entity.js";
 
 export const createApplicationDocumentSchema = applicationDocument.pick({
-  //   applicationId: true,
+  applicationId: true,
   type: true,
   remarks: true,
 });

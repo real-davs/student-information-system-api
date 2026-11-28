@@ -2,13 +2,14 @@ import { ConflictException, Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
 import { and, eq } from "drizzle-orm";
 import { User } from "./users.schema.js";
-import type { Database } from "../database/database.js";
+import type { Database, Transaction } from "../database/database.js";
 import { userRoles, users } from "../database/schema.js";
 import { role, type RoleEnum } from "../lib/enums/role.js";
 import {
   hasChanges,
   normalizeEmail,
   rejectDuplicateEmail,
+  rejectReferenced,
 } from "../lib/utils.js";
 
 const toUser = (
@@ -21,9 +22,6 @@ const toUser = (
   emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
   roles: [...roles].sort(),
 });
-
-/** What `database.transaction()` passes to its callback. */
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Throws, rolling the transaction back, if `id` is the only admin. */
 const keepAnAdmin = (tx: Transaction, id: string) => {
@@ -137,21 +135,27 @@ export class UsersRepository {
   }
 
   async delete(id: string): Promise<boolean> {
-    // One transaction, so two requests can't each remove the other last admin.
-    return this.database.transaction(
-      (tx) => {
-        keepAnAdmin(tx, id);
+    try {
+      // One transaction, so two requests can't each remove the other last admin.
+      return this.database.transaction(
+        (tx) => {
+          keepAnAdmin(tx, id);
 
-        const rows = tx
-          .delete(users)
-          .where(eq(users.id, id))
-          .returning({ id: users.id })
-          .all();
+          const rows = tx
+            .delete(users)
+            .where(eq(users.id, id))
+            .returning({ id: users.id })
+            .all();
 
-        return rows.length > 0;
-      },
-      { behavior: "immediate" },
-    );
+          return rows.length > 0;
+        },
+        { behavior: "immediate" },
+      );
+    } catch (error) {
+      return rejectReferenced("Delete the user's applicant profile first.")(
+        error,
+      );
+    }
   }
 
   /** Granting a role the user already has changes nothing. */

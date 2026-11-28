@@ -1,3 +1,6 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PasswordHasher } from "@nestjs/authentication";
 import { getDrizzleToken } from "@nestjs/drizzle";
 import { InMemoryMailTransport, MailTransport } from "@nestjs/mail";
@@ -18,7 +21,10 @@ describe("Authorization (e2e)", () => {
   const problems: string[] = [];
   let app: NestExpressApplication;
 
+  const storageRoot = mkdtempSync(join(tmpdir(), "uploads-"));
+
   beforeAll(async () => {
+    vi.stubEnv("STORAGE_ROOT", storageRoot);
     const { database } = await createTestDatabase();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getDrizzleToken())
@@ -39,7 +45,16 @@ describe("Authorization (e2e)", () => {
 
   afterAll(async () => {
     await app.close();
+    vi.unstubAllEnvs();
+    rmSync(storageRoot, { recursive: true, force: true });
   });
+
+  /** Every file in storage, whatever the disk keeps next to an upload. */
+  const storedFiles = () =>
+    readdirSync(storageRoot, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .sort();
 
   const call = (
     method: "get" | "post" | "put" | "patch" | "delete",
@@ -87,31 +102,226 @@ describe("Authorization (e2e)", () => {
     await call("get", "me", token).expect(401);
   });
 
-  it("keeps applicant records to verified admins, applying role changes at once", async () => {
+  const profile = (email: string) => ({
+    firstName: "Maria",
+    middleName: null,
+    lastName: "Dela Cruz",
+    suffix: null,
+    gender: "female",
+    birthDate: "2008-03-14",
+    civilStatus: "single",
+    email,
+    contactNumber: "09123456789",
+  });
+  const draft = { intakeSchoolYear: 2027, lastCompletedStep: 1, consent: true };
+
+  const upload = (token: string, applicationId: string) =>
+    call("post", "application/documents", token)
+      .field("applicationId", applicationId)
+      .field("type", "identification")
+      .field("remarks", "front")
+      .attach("file", Buffer.from("%PDF-1.4\n%test\n"), "id.pdf");
+
+  /** An applicant with a profile and a draft application. */
+  const applicantWithDraft = async (email: string) => {
+    const user = await account(email);
+    const created = await call("post", "applicants", user.token)
+      .send(profile(email))
+      .expect(201);
+    const application = await call("post", "applications", user.token)
+      .send(draft)
+      .expect(201);
+
+    return {
+      ...user,
+      applicantId: created.body.id as string,
+      applicationId: application.body.id as string,
+    };
+  };
+
+  it("keeps each applicant to their own records", async () => {
+    const maria = await applicantWithDraft("maria@example.com");
+    // The same school year as Maria's.
+    const juan = await applicantWithDraft("juan@example.com");
+    const document = await upload(maria.token, maria.applicationId).expect(201);
+    const theirs = [
+      `applicants/${maria.applicantId}`,
+      `applications/${maria.applicationId}`,
+      `application/documents/${document.body.id}`,
+    ];
+
+    for (const path of theirs) {
+      await call("get", path, maria.token).expect(200);
+      await call("get", path, juan.token).expect(404);
+      await call("patch", path, juan.token)
+        .send({})
+        .expect((response) => {
+          // A document update has required fields, which are checked first.
+          expect([400, 404]).toContain(response.status);
+        });
+      await call("delete", path, juan.token).expect(404);
+    }
+    await call(
+      "post",
+      `applications/${maria.applicationId}/submit`,
+      juan.token,
+    ).expect(404);
+
+    for (const path of RECORD_ROUTES) {
+      const { body } = await call("get", path, juan.token).expect(200);
+      expect(JSON.stringify(body)).not.toContain(maria.applicantId);
+      expect(JSON.stringify(body)).not.toContain(maria.applicationId);
+    }
+  });
+
+  it("takes owners and status from the server, not the request", async () => {
+    const ana = await account("ana@example.com");
+
+    await call("post", "applications", ana.token).send(draft).expect(409);
+    const created = await call("post", "applicants", ana.token)
+      .send({ ...profile("ana@example.com"), userId: "someone-else" })
+      .expect(201);
+    expect(created.body.userId).toBe(ana.id);
+    await call("post", "applicants", ana.token)
+      .send(profile("ana.second@example.com"))
+      .expect(409);
+
+    const { body } = await call("post", "applications", ana.token)
+      .send({ ...draft, status: "admitted", applicantId: "someone-else" })
+      .expect(201);
+    expect(body).toMatchObject({
+      applicantId: created.body.id,
+      status: "draft",
+      submittedAt: null,
+    });
+    await call("patch", `applications/${body.id}`, ana.token)
+      .send({ status: "admitted" })
+      .expect(200, body);
+    await call("post", "applications", ana.token).send(draft).expect(409);
+    await call("patch", "applicants/" + created.body.id, ana.token)
+      .send({ email: "maria@example.com" })
+      .expect(409);
+  });
+
+  it("locks records on submit and leaves review to other staff", async () => {
+    const lea = await applicantWithDraft("lea@example.com");
+    const registrar = await account("registrar@example.com");
+    const roles = app.get(UserRolesService);
+    await roles.grant(registrar.id, "registrar");
+    const application = `applications/${lea.applicationId}`;
+    const applicant = `applicants/${lea.applicantId}`;
+    const status = `${application}/status`;
+    const attached = await upload(lea.token, lea.applicationId).expect(201);
+    const document = `application/documents/${attached.body.id}`;
+
+    // Children have to go first.
+    await call("delete", application, lea.token).expect(409);
+    await call("delete", applicant, lea.token).expect(409);
+    await call("delete", `users/${lea.id}`, lea.token).expect(409);
+
+    // A registrar reads drafts, but changes, creates and submits nothing.
+    for (const path of [applicant, application, document]) {
+      await call("get", path, registrar.token).expect(200);
+      await call("delete", path, registrar.token).expect(403);
+    }
+    await call("post", `${application}/submit`, registrar.token).expect(403);
+    await call("patch", status, registrar.token)
+      .send({ status: "admitted" })
+      .expect(409);
+    await call("patch", status, lea.token)
+      .send({ status: "admitted" })
+      .expect(403);
+
+    const submitted = await call(
+      "post",
+      `${application}/submit`,
+      lea.token,
+    ).expect(200);
+    expect(submitted.body).toMatchObject({
+      status: "submitted",
+      submittedAt: expect.any(String),
+    });
+    await call("post", `${application}/submit`, lea.token).expect(409);
+
+    for (const path of [applicant, application, document]) {
+      await call("delete", path, lea.token).expect(403);
+    }
+    await call("patch", application, lea.token)
+      .send({ lastCompletedStep: 4 })
+      .expect(403);
+    await call("patch", applicant, lea.token)
+      .send({ firstName: "Leah" })
+      .expect(403);
+
+    await call("patch", status, registrar.token)
+      .send({ status: "draft" })
+      .expect(400);
+    await call("patch", status, registrar.token)
+      .send({ status: "under-review" })
+      .expect(200);
+
+    // Staff roles don't let her review herself.
+    for (const staff of ["registrar", "admin"] as const) {
+      await roles.grant(lea.id, staff);
+    }
+    await call("patch", status, lea.token)
+      .send({ status: "admitted" })
+      .expect(403);
+    await call("patch", status, registrar.token)
+      .send({ status: "admitted" })
+      .expect(200);
+
+    // As an admin she may now edit and delete what was locked.
+    await call("delete", document, lea.token).expect(200);
+    await call("delete", application, lea.token).expect(200);
+    await call("delete", applicant, lea.token).expect(200);
+  });
+
+  it("leaves no file behind when an upload is refused", async () => {
+    const rita = await applicantWithDraft("rita@example.com");
+    const other = await applicantWithDraft("other.owner@example.com");
+    const before = storedFiles();
+
+    await upload(rita.token, rita.applicationId).expect(201);
+    const kept = storedFiles();
+    // So the checks below look where uploads really go.
+    expect(kept.length).toBeGreaterThan(before.length);
+
+    await upload(rita.token, other.applicationId).expect(404);
+    await upload(rita.token, "00000000-0000-4000-8000-000000000000").expect(
+      404,
+    );
+    await upload(rita.token, "not-an-id").expect(400);
+    await call(
+      "post",
+      `applications/${rita.applicationId}/submit`,
+      rita.token,
+    ).expect(200);
+    await upload(rita.token, rita.applicationId).expect(403);
+
+    // The interceptor removes files for refused input just after responding.
+    await vi.waitFor(() => expect(storedFiles()).toEqual(kept));
+  });
+
+  it("applies role changes to the same token at once", async () => {
     const admin = await account("admin@example.com");
-    const other = await account("other@example.com");
+    const other = await account("changing@example.com");
     await app.get(UserRolesService).grant(admin.id, "admin");
+    const roles = (method: "put" | "delete", name: string) =>
+      call(method, `users/${other.id}/roles/${name}`, admin.token).expect(200);
 
-    for (const path of RECORD_ROUTES) {
-      await call("get", path, admin.token).expect(200);
-      await call("get", path, other.token).expect(403);
-      await call("post", path, other.token).expect(403);
-    }
-
-    await call("put", `users/${other.id}/roles/registrar`, admin.token).expect(
-      200,
-    );
+    await roles("delete", "applicant");
     for (const path of RECORD_ROUTES) {
       await call("get", path, other.token).expect(403);
     }
+    await roles("put", "teacher");
+    await call("get", "applicants", other.token).expect(403);
 
-    await call("put", `users/${other.id}/roles/admin`, admin.token).expect(200);
+    await roles("put", "registrar");
     await call("get", "applicants", other.token).expect(200);
+    await call("post", "applicants", other.token).send({}).expect(403);
 
-    await call("delete", `users/${other.id}/roles/admin`, admin.token).expect(
-      200,
-    );
-    // The same token, now without the role.
+    await roles("delete", "registrar");
     await call("get", "applicants", other.token).expect(403);
   });
 

@@ -1,12 +1,14 @@
 import { ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
+import { seedApplication, seedUser } from "../../tests/helpers/seed.js";
 import { ApplicantsRepository } from "./applicants.repository.js";
+import { UsersRepository } from "../users/users.repository.js";
 
 describe("ApplicantsRepository", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicantsRepository;
 
-  const input = {
+  const fields = {
     firstName: "Maria",
     middleName: "Santos",
     lastName: "Dela Cruz",
@@ -18,6 +20,9 @@ describe("ApplicantsRepository", () => {
     contactNumber: "09123456789",
   };
   const missingId = "00000000-0000-4000-8000-000000000000";
+  const open = { requireOpen: true };
+  const any = { requireOpen: false };
+  let input: typeof fields & { userId: string };
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
@@ -26,6 +31,7 @@ describe("ApplicantsRepository", () => {
 
   beforeEach(async () => {
     await testDatabase.clear();
+    input = { ...fields, userId: await seedUser(testDatabase.database) };
   });
 
   afterAll(async () => {
@@ -41,25 +47,43 @@ describe("ApplicantsRepository", () => {
       email: "maria@example.com",
     });
     await expect(repository.findAll()).resolves.toEqual([created]);
-    await expect(repository.findById(created.id)).resolves.toEqual(created);
+    await expect(repository.findById(created.id)).resolves.toEqual({
+      record: created,
+      access: { ownerId: input.userId, open: true },
+    });
   });
 
   it("answers a duplicate email with a conflict", async () => {
     await repository.create(input);
+    const other = {
+      ...input,
+      userId: await seedUser(testDatabase.database),
+    };
 
-    await expect(repository.create(input)).rejects.toThrow(ConflictException);
+    await expect(repository.create(other)).rejects.toThrow(
+      "Email is already registered.",
+    );
+  });
+
+  it("allows one profile per user, and says that's the clash", async () => {
+    await repository.create(input);
+
+    await expect(
+      repository.create({ ...input, email: "second@example.com" }),
+    ).rejects.toThrow("You already have an applicant profile.");
   });
 
   it("answers an update to a duplicate email with a conflict", async () => {
     await repository.create(input);
     const { id } = await repository.create({
       ...input,
+      userId: await seedUser(testDatabase.database),
       email: "ana@example.com",
     });
 
-    await expect(repository.update({ id, email: input.email })).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(
+      repository.update({ id, email: input.email }, any),
+    ).rejects.toThrow(ConflictException);
   });
 
   it("rejects a value outside an enum", async () => {
@@ -73,7 +97,7 @@ describe("ApplicantsRepository", () => {
   it("returns null when the applicant does not exist", async () => {
     await expect(repository.findById(missingId)).resolves.toBeNull();
     await expect(
-      repository.update({ id: missingId, firstName: "Ana" }),
+      repository.update({ id: missingId, firstName: "Ana" }, any),
     ).resolves.toBeNull();
   });
 
@@ -81,7 +105,7 @@ describe("ApplicantsRepository", () => {
     const created = await repository.create(input);
 
     await expect(
-      repository.update({ id: created.id, firstName: "Ana" }),
+      repository.update({ id: created.id, firstName: "Ana" }, any),
     ).resolves.toEqual({ ...created, firstName: "Ana" });
   });
 
@@ -89,14 +113,14 @@ describe("ApplicantsRepository", () => {
     const { id } = await repository.create(input);
 
     await expect(
-      repository.update({ id, email: " Ana@Example.com " }),
+      repository.update({ id, email: " Ana@Example.com " }, any),
     ).resolves.toMatchObject({ email: "ana@example.com" });
   });
 
   it("returns the current applicant when there is nothing to update", async () => {
     const created = await repository.create(input);
 
-    await expect(repository.update({ id: created.id })).resolves.toEqual(
+    await expect(repository.update({ id: created.id }, any)).resolves.toEqual(
       created,
     );
   });
@@ -104,7 +128,59 @@ describe("ApplicantsRepository", () => {
   it("reports whether a delete removed a row", async () => {
     const { id } = await repository.create(input);
 
-    await expect(repository.delete(id)).resolves.toBe(true);
-    await expect(repository.delete(id)).resolves.toBe(false);
+    await expect(repository.delete(id, any)).resolves.toBe(true);
+    await expect(repository.delete(id, any)).resolves.toBe(false);
+  });
+
+  it("lists only one owner's profile when asked to", async () => {
+    const mine = await repository.create(input);
+    await repository.create({
+      ...input,
+      userId: await seedUser(testDatabase.database),
+      email: "ana@example.com",
+    });
+
+    await expect(repository.findAll()).resolves.toHaveLength(2);
+    await expect(repository.findAll(input.userId)).resolves.toEqual([mine]);
+  });
+
+  it("locks the profile once an application leaves draft", async () => {
+    const { id } = await repository.create(input);
+    await seedApplication(testDatabase.database, id);
+    await expect(
+      repository.update({ id, firstName: "Ana" }, open),
+    ).resolves.toMatchObject({ firstName: "Ana" });
+
+    await seedApplication(testDatabase.database, id, {
+      status: "submitted",
+      intakeSchoolYear: 2028,
+    });
+
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      access: { open: false },
+    });
+    await expect(
+      repository.update({ id, firstName: "Eva" }, open),
+    ).rejects.toThrow("The profile is locked");
+    await expect(repository.delete(id, open)).rejects.toThrow(
+      "The profile is locked",
+    );
+    await expect(
+      repository.update({ id, firstName: "Eva" }, any),
+    ).resolves.toMatchObject({ firstName: "Eva" });
+  });
+
+  it("keeps a profile that has applications, and its user", async () => {
+    const { id } = await repository.create(input);
+    await seedApplication(testDatabase.database, id);
+    const accounts = new UsersRepository(testDatabase.database);
+
+    await expect(repository.delete(id, any)).rejects.toThrow(
+      "Delete the applicant's applications first.",
+    );
+    await expect(accounts.delete(input.userId)).rejects.toThrow(
+      "Delete the user's applicant profile first.",
+    );
+    await expect(repository.findById(id)).resolves.not.toBeNull();
   });
 });

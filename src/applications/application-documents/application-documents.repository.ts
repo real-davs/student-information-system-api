@@ -1,13 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { eq } from "drizzle-orm";
-import type { Database } from "../../database/database.js";
-import { applicationDocuments } from "../../database/schema.js";
+import { eq, getColumns } from "drizzle-orm";
+import type { Database, Transaction } from "../../database/database.js";
+import {
+  applicants,
+  applicationDocuments,
+  applications,
+} from "../../database/schema.js";
+import { applicationStatus } from "../../lib/enums/application-status.js";
+import type { Guarded, RecordAccess } from "../../lib/record-access.js";
+import { requireDraft } from "../require-draft.js";
 import { ApplicationDocument } from "./entities/application-document.entity.js";
 
 const toApplicationDocument = ({
   id,
-  //   applicationId,
+  applicationId,
   type,
   originalName,
   mimeType,
@@ -21,7 +28,7 @@ const toApplicationDocument = ({
 }: typeof applicationDocuments.$inferSelect): ApplicationDocument => {
   return {
     id,
-    // applicationId,
+    applicationId,
     type,
     originalName,
     mimeType,
@@ -35,9 +42,9 @@ const toApplicationDocument = ({
   };
 };
 
-// Add "applicationId" later
 type CreateApplicationDocumentInput = Pick<
   ApplicationDocument,
+  | "applicationId"
   | "type"
   | "remarks"
   | "originalName"
@@ -51,12 +58,32 @@ type UpdateApplicationDocumentInput = { id: string } & Partial<
   Pick<ApplicationDocument, "type" | "remarks">
 >;
 
+/** `requireOpen` refuses the write unless the application is a draft. */
+type WriteOptions = { requireOpen: boolean };
+
+/** The document's application, after checking it's a draft when asked to. */
+const findForWrite = (
+  tx: Transaction,
+  id: string,
+  { requireOpen }: WriteOptions,
+) => {
+  const found = tx
+    .select()
+    .from(applicationDocuments)
+    .where(eq(applicationDocuments.id, id))
+    .get();
+  if (found && requireOpen) requireDraft(tx, found.applicationId);
+
+  return found;
+};
+
 @Injectable()
 export class ApplicationDocumentsRepository {
   constructor(@InjectDrizzle() private readonly database: Database) {}
 
-  // Add "applicationId" later
+  /** Only on a draft, checked in the same transaction as the insert. */
   async create({
+    applicationId,
     type,
     remarks,
     originalName,
@@ -66,64 +93,111 @@ export class ApplicationDocumentsRepository {
     status,
     uploadedAt,
   }: CreateApplicationDocumentInput): Promise<ApplicationDocument> {
-    const [row] = await this.database
-      .insert(applicationDocuments)
-      .values({
-        // applicationId,
-        type,
-        remarks,
-        originalName,
-        path,
-        mimeType,
-        sizeBytes,
-        status,
-        uploadedAt: new Date(uploadedAt),
-      })
-      .returning();
+    return this.database.transaction(
+      (tx) => {
+        requireDraft(tx, applicationId);
 
-    return toApplicationDocument(row);
+        return toApplicationDocument(
+          tx
+            .insert(applicationDocuments)
+            .values({
+              applicationId,
+              type,
+              remarks,
+              originalName,
+              path,
+              mimeType,
+              sizeBytes,
+              status,
+              uploadedAt: new Date(uploadedAt),
+            })
+            .returning()
+            .all()[0],
+        );
+      },
+      { behavior: "immediate" },
+    );
   }
 
-  async findAll(): Promise<ApplicationDocument[]> {
-    const rows = await this.database.select().from(applicationDocuments);
+  /** Only documents of `ownerId`'s applications when given. */
+  async findAll(ownerId?: string): Promise<ApplicationDocument[]> {
+    const rows = await this.database
+      .select(getColumns(applicationDocuments))
+      .from(applicationDocuments)
+      .innerJoin(
+        applications,
+        eq(applicationDocuments.applicationId, applications.id),
+      )
+      .innerJoin(applicants, eq(applications.applicantId, applicants.id))
+      .where(ownerId ? eq(applicants.userId, ownerId) : undefined);
 
     return rows.map((row) => toApplicationDocument(row));
   }
 
-  async findById(id: string): Promise<ApplicationDocument | null> {
+  async findById(id: string): Promise<Guarded<ApplicationDocument> | null> {
     const [row] = await this.database
       .select()
       .from(applicationDocuments)
       .where(eq(applicationDocuments.id, id))
       .limit(1);
+    if (!row) return null;
 
-    return row ? toApplicationDocument(row) : null;
+    const access = await this.findApplicationAccess(row.applicationId);
+
+    return access ? { record: toApplicationDocument(row), access } : null;
   }
 
-  async update({
-    id,
-    type,
-    remarks,
-  }: UpdateApplicationDocumentInput): Promise<ApplicationDocument | null> {
+  async findApplicationAccess(
+    applicationId: string,
+  ): Promise<RecordAccess | null> {
     const [row] = await this.database
-      .update(applicationDocuments)
-      .set({
-        // applicationId,
-        type,
-        remarks,
-      })
-      .where(eq(applicationDocuments.id, id))
-      .returning();
+      .select({ ownerId: applicants.userId, status: applications.status })
+      .from(applications)
+      .innerJoin(applicants, eq(applications.applicantId, applicants.id))
+      .where(eq(applications.id, applicationId))
+      .limit(1);
 
-    return row ? toApplicationDocument(row) : null;
+    return row
+      ? {
+          ownerId: row.ownerId,
+          open: row.status === applicationStatus.Draft,
+        }
+      : null;
   }
 
-  async delete(id: string): Promise<boolean> {
-    const rows = await this.database
-      .delete(applicationDocuments)
-      .where(eq(applicationDocuments.id, id))
-      .returning({ id: applicationDocuments.id });
+  async update(
+    { id, type, remarks }: UpdateApplicationDocumentInput,
+    options: WriteOptions,
+  ): Promise<ApplicationDocument | null> {
+    return this.database.transaction(
+      (tx) => {
+        if (!findForWrite(tx, id, options)) return null;
 
-    return rows.length > 0;
+        return toApplicationDocument(
+          tx
+            .update(applicationDocuments)
+            .set({ type, remarks })
+            .where(eq(applicationDocuments.id, id))
+            .returning()
+            .all()[0],
+        );
+      },
+      { behavior: "immediate" },
+    );
+  }
+
+  async delete(id: string, options: WriteOptions): Promise<boolean> {
+    return this.database.transaction(
+      (tx) => {
+        if (!findForWrite(tx, id, options)) return false;
+
+        tx.delete(applicationDocuments)
+          .where(eq(applicationDocuments.id, id))
+          .run();
+
+        return true;
+      },
+      { behavior: "immediate" },
+    );
   }
 }

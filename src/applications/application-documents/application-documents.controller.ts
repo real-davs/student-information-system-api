@@ -1,6 +1,6 @@
 import { Authenticate } from "@nestjs/authentication";
 import { Can } from "@nestjs/authorization";
-import { ApplicantRecordsPolicy } from "../../auth/applicant-records.policy.js";
+import { ApplicationDocumentPolicy } from "./application-document.policy.js";
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -34,7 +34,6 @@ import z from "zod";
 
 @ApiBearerAuth()
 @Authenticate({ verifiedEmail: true })
-@Can(ApplicantRecordsPolicy, "manage")
 @Controller("application/documents")
 export class ApplicationDocumentsController {
   constructor(
@@ -43,6 +42,7 @@ export class ApplicationDocumentsController {
 
   @ApiCreatedResponse({ standardSchema: applicationDocument })
   @Post()
+  @Can(ApplicationDocumentPolicy, "create")
   @UseInterceptors(
     FileInterceptor("file", {
       storage: uploadToDisk({
@@ -73,18 +73,21 @@ export class ApplicationDocumentsController {
 
   @ApiOkResponse({ standardSchema: z.array(applicationDocument) })
   @Get()
+  @Can(ApplicationDocumentPolicy, "read")
   findAll() {
     return this.applicationDocumentsService.findAll();
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })
   @Get(":id")
+  @Can(ApplicationDocumentPolicy, "read")
   findOne(@Param("id") id: string) {
     return this.applicationDocumentsService.findOne(id);
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })
   @Patch(":id")
+  @Can(ApplicationDocumentPolicy, "change")
   update(
     @Param("id") id: string,
     @Body({ schema: updateApplicationDocumentSchema })
@@ -98,6 +101,7 @@ export class ApplicationDocumentsController {
 
   @ApiOkResponse()
   @Delete(":id")
+  @Can(ApplicationDocumentPolicy, "change")
   remove(@Param("id") id: string) {
     return this.applicationDocumentsService.remove(id);
   }
