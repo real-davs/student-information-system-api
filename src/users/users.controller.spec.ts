@@ -1,8 +1,7 @@
-import { ForbiddenException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { UsersController } from "./users.controller.js";
 import { UsersService } from "./users.service.js";
-import type { User } from "./users.schema.js";
+import { UserRolesService } from "./user-roles.service.js";
 
 describe("UsersController", () => {
   const service = {
@@ -13,12 +12,7 @@ describe("UsersController", () => {
     remove: vi.fn(),
   };
 
-  const current: User = {
-    id: "u1",
-    name: "Ada",
-    email: "ada@example.com",
-    emailVerifiedAt: "2026-11-27T08:00:00.000Z",
-  };
+  const roles = { grant: vi.fn(), revoke: vi.fn() };
 
   let controller: UsersController;
 
@@ -27,7 +21,10 @@ describe("UsersController", () => {
 
     const moduleRef = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: UsersService, useValue: service }],
+      providers: [
+        { provide: UsersService, useValue: service },
+        { provide: UserRolesService, useValue: roles },
+      ],
     }).compile();
 
     controller = moduleRef.get(UsersController);
@@ -48,28 +45,20 @@ describe("UsersController", () => {
     expect(service.findOne).toHaveBeenCalledWith("u2");
   });
 
-  it("lets a user update their own account", () => {
+  it("delegates update and remove to the service", () => {
     const dto = { name: "Ada L." };
-    controller.update("u1", dto, current);
+    controller.update("u1", dto);
+    controller.remove("u1");
 
     expect(service.update).toHaveBeenCalledWith("u1", dto);
-  });
-
-  it("forbids updating another account", () => {
-    expect(() => controller.update("u2", { name: "x" }, current)).toThrow(
-      ForbiddenException,
-    );
-    expect(service.update).not.toHaveBeenCalled();
-  });
-
-  it("lets a user delete their own account", () => {
-    controller.remove("u1", current);
-
     expect(service.remove).toHaveBeenCalledWith("u1");
   });
 
-  it("forbids deleting another account", () => {
-    expect(() => controller.remove("u2", current)).toThrow(ForbiddenException);
-    expect(service.remove).not.toHaveBeenCalled();
+  it("delegates role changes to the role service", () => {
+    controller.grantRole("u2", "registrar");
+    controller.revokeRole("u2", "student");
+
+    expect(roles.grant).toHaveBeenCalledWith("u2", "registrar");
+    expect(roles.revoke).toHaveBeenCalledWith("u2", "student");
   });
 });

@@ -1,3 +1,4 @@
+import { Can } from "@nestjs/authorization";
 import {
   ApiAcceptedResponse,
   ApiBearerAuth,
@@ -49,6 +50,7 @@ export class EmailVerificationController {
   @ApiBearerAuth()
   @ApiAcceptedResponse()
   @Post("verification-notification")
+  @Can.Anyone()
   @HttpCode(202)
   async resend(@CurrentUser() user: User) {
     if (user.emailVerifiedAt) {

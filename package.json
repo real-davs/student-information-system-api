@@ -17,6 +17,7 @@
     "database:generate": "drizzle-kit generate",
     "database:migrate": "drizzle-kit migrate",
     "database:check": "drizzle-kit check",
+    "roles:grant": "node dist/scripts/grant-role.js",
     "types:check": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
@@ -29,6 +30,7 @@
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.7",
+    "@nestjs/authorization": "^0.1.4",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",

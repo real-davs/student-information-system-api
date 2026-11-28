@@ -6,65 +6,99 @@ import {
 } from "@nestjs/swagger";
 import {
   Controller,
+  type ExecutionContext,
   Get,
   Post,
   Body,
   Patch,
   Param,
   Delete,
-  ForbiddenException,
   HttpCode,
+  Put,
 } from "@nestjs/common";
-import { type User, user as userSchema } from "./users.schema.js";
+import { user as userSchema } from "./users.schema.js";
 import z from "zod";
 import { UsersService } from "./users.service.js";
 import { type CreateUserDto, createUserSchema } from "./dto/create-user.dto.js";
 import { updateUserSchema, type UpdateUserDto } from "./dto/update-user.dto.js";
-import { Authenticate, CurrentUser } from "@nestjs/authentication";
+import { Authenticate } from "@nestjs/authentication";
+import { Can } from "@nestjs/authorization";
+import { UserPolicy } from "./user.policy.js";
+import { UserRolesService } from "./user-roles.service.js";
+import { role, type RoleEnum } from "../lib/enums/role.js";
+
+const roleParam = z.enum(role);
+
+/** The `:id` the route names, for the policy to compare with the caller. */
+const idParam = (context: ExecutionContext): [string] => [
+  context.switchToHttp().getRequest<{ params: { id: string } }>().params.id,
+];
 
 @Authenticate({ verifiedEmail: true })
 @ApiBearerAuth()
 @Controller("users")
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly userRolesService: UserRolesService,
+  ) {}
 
   @ApiCreatedResponse({ standardSchema: userSchema })
   @Post()
+  @Can(UserPolicy, "create")
   create(@Body({ schema: createUserSchema }) createUserDto: CreateUserDto) {
     return this.usersService.create(createUserDto);
   }
 
   @ApiOkResponse({ standardSchema: z.array(userSchema) })
   @Get()
+  @Can(UserPolicy, "list")
   findAll() {
     return this.usersService.findAll();
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
   @Get(":id")
+  @Can(UserPolicy, "view", idParam)
   findOne(@Param("id") id: string) {
     return this.usersService.findOne(id);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
   @Patch(":id")
+  @Can(UserPolicy, "update", idParam)
   update(
     @Param("id") id: string,
     @Body({ schema: updateUserSchema }) updateUserDto: UpdateUserDto,
-    @CurrentUser() current: User,
   ) {
-    // Changing another account's email would let a password reset take it over.
-    if (id !== current.id) throw new ForbiddenException();
-
     return this.usersService.update(id, updateUserDto);
   }
 
   @ApiNoContentResponse()
   @Delete(":id")
   @HttpCode(204)
-  remove(@Param("id") id: string, @CurrentUser() current: User) {
-    if (id !== current.id) throw new ForbiddenException();
-
+  @Can(UserPolicy, "delete", idParam)
+  remove(@Param("id") id: string) {
     return this.usersService.remove(id);
+  }
+
+  @ApiOkResponse({ standardSchema: userSchema })
+  @Put(":id/roles/:role")
+  @Can(UserPolicy, "manageRoles")
+  grantRole(
+    @Param("id") id: string,
+    @Param("role", { schema: roleParam }) granted: RoleEnum,
+  ) {
+    return this.userRolesService.grant(id, granted);
+  }
+
+  @ApiOkResponse({ standardSchema: userSchema })
+  @Delete(":id/roles/:role")
+  @Can(UserPolicy, "manageRoles")
+  revokeRole(
+    @Param("id") id: string,
+    @Param("role", { schema: roleParam }) revoked: RoleEnum,
+  ) {
+    return this.userRolesService.revoke(id, revoked);
   }
 }

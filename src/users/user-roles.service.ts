@@ -1,0 +1,46 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { role, type RoleEnum } from "../lib/enums/role.js";
+import { UsersRepository } from "./users.repository.js";
+import type { User } from "./users.schema.js";
+
+/** Roles that reach other people's records. */
+const STAFF: RoleEnum[] = [role.Registrar, role.Admin];
+
+/** Shared by the role routes and the `roles:grant` script. */
+@Injectable()
+export class UserRolesService {
+  constructor(private readonly usersRepository: UsersRepository) {}
+
+  async grant(id: string, granted: RoleEnum): Promise<User> {
+    const user = await this.find(id);
+
+    // Anyone can sign up with any address, so staff must prove they own theirs.
+    if (STAFF.includes(granted) && !user.emailVerifiedAt) {
+      throw new ConflictException(
+        `Verify the email address before granting ${granted}.`,
+      );
+    }
+    await this.usersRepository.grantRole(id, granted);
+
+    return this.find(id);
+  }
+
+  async revoke(id: string, revoked: RoleEnum): Promise<User> {
+    await this.find(id);
+    await this.usersRepository.revokeRole(id, revoked);
+
+    return this.find(id);
+  }
+
+  private async find(id: string): Promise<User> {
+    const user = await this.usersRepository.findById(id);
+
+    if (user === null) throw new NotFoundException();
+
+    return user;
+  }
+}

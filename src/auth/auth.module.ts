@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { UsersModule } from "../users/users.module.js";
 import { AuthProvider } from "./auth.provider.js";
+import { ApplicantRecordsPolicy } from "./applicant-records.policy.js";
 import { DrizzleAuthenticationStore } from "./drizzle-authentication.store.js";
 import { AuthController } from "./auth.controller.js";
 import { CredentialsService } from "./credentials/credentials.service.js";
@@ -17,6 +18,7 @@ import { PasswordResetController } from "./password-reset/password-reset.control
     PasswordResetController,
   ],
   providers: [
+    ApplicantRecordsPolicy,
     AuthProvider,
     CredentialsService,
     EmailVerificationMailer,

@@ -19,6 +19,7 @@ describe("MeController", () => {
       name: "Ada",
       email: "ada@example.com",
       emailVerifiedAt: null,
+      roles: ["applicant"],
     };
 
     expect(controller.me(user)).toBe(user);

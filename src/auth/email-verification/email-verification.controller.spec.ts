@@ -43,6 +43,7 @@ describe("EmailVerificationController", () => {
       name: "Ada",
       email: "ada@example.com",
       emailVerifiedAt: null,
+      roles: ["applicant"],
     };
 
     await controller.resend(user);
@@ -56,6 +57,7 @@ describe("EmailVerificationController", () => {
       name: "Ada",
       email: "ada@example.com",
       emailVerifiedAt: "2026-11-27T08:00:00.000Z",
+      roles: ["applicant"],
     };
 
     await expect(controller.resend(user)).rejects.toThrow(ConflictException);
