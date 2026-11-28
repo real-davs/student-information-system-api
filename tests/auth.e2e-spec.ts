@@ -1,4 +1,5 @@
 import { PasswordHasher } from "@nestjs/authentication";
+import { getDrizzleToken } from "@nestjs/drizzle";
 import { InMemoryMailTransport, MailTransport } from "@nestjs/mail";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
@@ -7,8 +8,9 @@ import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { UsersRepository } from "../src/users/users.repository.js";
 import type { User } from "../src/users/users.schema.js";
+import { createTestDatabase } from "./helpers/test-database.js";
 
-/** Stands in for the database: the real repository is covered by its own spec. */
+/** Stands in for the users table: the real repository is covered by its own spec. */
 class InMemoryUsers {
   private readonly rows = new Map<string, User & { password: string }>();
 
@@ -84,7 +86,11 @@ describe("Auth (e2e)", () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
+    // Sessions and email tokens are stored in the database, so it needs its tables.
+    const { database } = await createTestDatabase();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(getDrizzleToken())
+      .useValue(database)
       .overrideProvider(UsersRepository)
       .useValue(new InMemoryUsers())
       .overrideProvider(MailTransport)
