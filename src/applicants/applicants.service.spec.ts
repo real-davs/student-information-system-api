@@ -1,3 +1,4 @@
+import { listQuery } from "../../tests/helpers/list.js";
 import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { AuthenticationContext } from "@nestjs/authentication";
@@ -76,11 +77,13 @@ describe("ApplicantsService", () => {
   });
 
   it("lists the applicant's own, or everyone's for staff", async () => {
-    await service.findAll();
+    await service.findAll(listQuery());
     signedInAs("boss", "admin");
-    await service.findAll();
+    await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls).toEqual([["owner"], [undefined]]);
+    expect(repository.findAll.mock.calls.map(([, ownerId]) => ownerId)).toEqual(
+      ["owner", undefined],
+    );
   });
 
   it("returns a visible applicant", async () => {

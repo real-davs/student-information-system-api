@@ -8,6 +8,8 @@ import { ApplicantPolicy } from "./applicant.policy.js";
 import { Applicant } from "./entities/applicant.entity.js";
 import { isAdmin, listScope } from "../lib/record-access.js";
 import type { User } from "../users/users.schema.js";
+import type { ListQuery, Page } from "../lib/list-query.js";
+import { type ApplicantListItem, applicantsList } from "./applicants.list.js";
 
 @Injectable()
 export class ApplicantsService {
@@ -25,8 +27,13 @@ export class ApplicantsService {
     });
   }
 
-  findAll(): Promise<Applicant[]> {
-    return this.applicantsRepository.findAll(listScope(this.user()));
+  findAll(query: ListQuery): Promise<Page<ApplicantListItem>> {
+    const user = this.user();
+
+    return this.applicantsRepository.findAll(
+      applicantsList.window(query, user),
+      listScope(user),
+    );
   }
 
   async findOne(id: string): Promise<Applicant> {

@@ -50,7 +50,7 @@ describe("ApplicationDocumentsController", () => {
   });
 
   it("delegates findAll to the service", () => {
-    controller.findAll();
+    controller.findAll({} as never);
 
     expect(service.findAll).toHaveBeenCalledOnce();
   });

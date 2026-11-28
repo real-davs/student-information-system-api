@@ -1,9 +1,25 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq, ne } from "drizzle-orm";
+import { and, count, eq, getColumns, inArray, ne } from "drizzle-orm";
 import type { Database, Transaction } from "../database/database.js";
-import { applicants, applications } from "../database/schema.js";
+import {
+  applicants,
+  applications,
+  userRoles,
+  users,
+} from "../database/schema.js";
+import type { RoleEnum } from "../lib/enums/role.js";
+import {
+  type ListWindow,
+  offsetOf,
+  type Page,
+  toPage,
+} from "../lib/list-query.js";
+import { toUser } from "../users/users.repository.js";
+import type { ApplicantListItem } from "./applicants.list.js";
 import { applicationStatus } from "../lib/enums/application-status.js";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 import type { Guarded } from "../lib/record-access.js";
 import { Applicant } from "./entities/applicant.entity.js";
 import {
@@ -14,7 +30,7 @@ import {
   rejectReferenced,
 } from "../lib/utils.js";
 
-const toApplicant = ({
+export const toApplicant = ({
   id,
   userId,
   firstName,
@@ -66,7 +82,8 @@ const isLocked = (tx: Database | Transaction, applicantId: string) =>
 
 const requireUnlocked = (tx: Transaction, applicantId: string) => {
   if (isLocked(tx, applicantId)) {
-    throw new ConflictException(
+    throw new RuleViolation(
+      ruleCode.ProfileLocked,
       "The profile is locked: an application has been submitted.",
     );
   }
@@ -84,14 +101,55 @@ const rejectDuplicateApplicant = (error: unknown): never => {
 export class ApplicantsRepository {
   constructor(@InjectDrizzle() private readonly database: Database) {}
 
-  /** Only `ownerId`'s profile when given, otherwise everyone's. */
-  async findAll(ownerId?: string): Promise<Applicant[]> {
+  /** One page, of only `ownerId`'s profile when given. */
+  async findAll(
+    window: ListWindow<"user">,
+    ownerId?: string,
+  ): Promise<Page<ApplicantListItem>> {
+    const where = and(
+      ownerId ? eq(applicants.userId, ownerId) : undefined,
+      window.where,
+    );
+    const [rows, [{ total }]] = await Promise.all([
+      this.database
+        .select({ applicant: getColumns(applicants), user: getColumns(users) })
+        .from(applicants)
+        .innerJoin(users, eq(applicants.userId, users.id))
+        .where(where)
+        .orderBy(...window.orderBy)
+        .limit(window.perPage)
+        .offset(offsetOf(window)),
+      this.database.select({ total: count() }).from(applicants).where(where),
+    ]);
+
+    const roles = window.include.has("user")
+      ? await this.rolesOf(rows.map((row) => row.user.id))
+      : new Map<string, RoleEnum[]>();
+
+    return toPage(
+      rows.map((row) => ({
+        ...toApplicant(row.applicant),
+        ...(window.include.has("user") && {
+          user: toUser(row.user, roles.get(row.user.id) ?? []),
+        }),
+      })),
+      total,
+      window,
+    );
+  }
+
+  private async rolesOf(userIds: string[]): Promise<Map<string, RoleEnum[]>> {
+    const held = new Map<string, RoleEnum[]>();
+    if (userIds.length === 0) return held;
+
     const rows = await this.database
       .select()
-      .from(applicants)
-      .where(ownerId ? eq(applicants.userId, ownerId) : undefined);
-
-    return rows.map((row) => toApplicant(row));
+      .from(userRoles)
+      .where(inArray(userRoles.userId, userIds));
+    for (const { userId, role } of rows) {
+      held.set(userId, [...(held.get(userId) ?? []), role]);
+    }
+    return held;
   }
 
   async create({

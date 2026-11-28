@@ -1,6 +1,8 @@
 import { ConflictException } from "@nestjs/common";
 import { applicationDocuments } from "../../database/schema.js";
 import { createTestDatabase } from "../../../tests/helpers/test-database.js";
+import { caller, everything, rows } from "../../../tests/helpers/list.js";
+import { applicationDocumentsList } from "./application-documents.list.js";
 import {
   seedApplicant,
   seedApplication,
@@ -56,7 +58,9 @@ describe("ApplicationDocumentsRepository", () => {
       id: expect.any(String),
       verifiedAt: null,
     });
-    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(rows(repository.findAll(everything()))).resolves.toEqual([
+      created,
+    ]);
     await expect(repository.findById(created.id)).resolves.toEqual({
       record: created,
       access: { ownerId, open: true },
@@ -114,8 +118,43 @@ describe("ApplicationDocumentsRepository", () => {
       ),
     });
 
-    await expect(repository.findAll()).resolves.toHaveLength(2);
-    await expect(repository.findAll(ownerId)).resolves.toEqual([mine]);
+    await expect(rows(repository.findAll(everything()))).resolves.toHaveLength(
+      2,
+    );
+    await expect(
+      rows(repository.findAll(everything(), ownerId)),
+    ).resolves.toEqual([mine]);
+  });
+
+  it("filters within the owner's documents, newest upload first", async () => {
+    const older = await repository.create(input);
+    const newer = await repository.create({
+      ...input,
+      type: "photo",
+      uploadedAt: "2026-11-28T08:00:00.000Z",
+    });
+    const window = (raw: Record<string, string>) =>
+      applicationDocumentsList.window(
+        applicationDocumentsList.schema.parse(raw),
+        caller("applicant"),
+      );
+
+    await expect(
+      rows(repository.findAll(window({}), ownerId)),
+    ).resolves.toEqual([newer, older]);
+    await expect(
+      rows(
+        repository.findAll(
+          window({ "filter[type]": "identification" }),
+          ownerId,
+        ),
+      ),
+    ).resolves.toEqual([older]);
+    await expect(
+      rows(
+        repository.findAll(window({ "filter[status]": "verified" }), ownerId),
+      ),
+    ).resolves.toEqual([]);
   });
 
   // The service saw a draft, then it was submitted before the write.
@@ -132,7 +171,9 @@ describe("ApplicationDocumentsRepository", () => {
     await expect(repository.delete(created.id, open)).rejects.toThrow(
       ConflictException,
     );
-    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(rows(repository.findAll(everything()))).resolves.toEqual([
+      created,
+    ]);
     await expect(repository.delete(created.id, any)).resolves.toBe(true);
   });
 });

@@ -1,5 +1,8 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
+import { caller, everything, rows } from "../../tests/helpers/list.js";
+import { userRoles } from "../database/schema.js";
+import { applicantsList } from "./applicants.list.js";
 import { seedApplication, seedUser } from "../../tests/helpers/seed.js";
 import { ApplicantsRepository } from "./applicants.repository.js";
 import { UsersRepository } from "../users/users.repository.js";
@@ -46,11 +49,47 @@ describe("ApplicantsRepository", () => {
       id: expect.any(String),
       email: "maria@example.com",
     });
-    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(rows(repository.findAll(everything()))).resolves.toEqual([
+      created,
+    ]);
     await expect(repository.findById(created.id)).resolves.toEqual({
       record: created,
       access: { ownerId: input.userId, open: true },
     });
+  });
+
+  it("filters by email and includes the account with its roles", async () => {
+    const mine = await repository.create(input);
+    await repository.create({
+      ...input,
+      userId: await seedUser(testDatabase.database),
+      email: "other@example.com",
+    });
+    await testDatabase.database
+      .insert(userRoles)
+      .values({ userId: input.userId, role: "applicant" });
+    const query = applicantsList.schema.parse({
+      "filter[email]": " MARIA@example.com",
+      include: "user",
+    });
+
+    const page = await repository.findAll(
+      applicantsList.window(query, caller("admin")),
+    );
+
+    expect(page.meta.total).toBe(1);
+    expect(page.data).toEqual([
+      {
+        ...mine,
+        user: expect.objectContaining({
+          id: input.userId,
+          roles: ["applicant"],
+        }),
+      },
+    ]);
+    expect(() => applicantsList.window(query, caller("registrar"))).toThrow(
+      BadRequestException,
+    );
   });
 
   it("answers a duplicate email with a conflict", async () => {
@@ -140,8 +179,12 @@ describe("ApplicantsRepository", () => {
       email: "ana@example.com",
     });
 
-    await expect(repository.findAll()).resolves.toHaveLength(2);
-    await expect(repository.findAll(input.userId)).resolves.toEqual([mine]);
+    await expect(rows(repository.findAll(everything()))).resolves.toHaveLength(
+      2,
+    );
+    await expect(
+      rows(repository.findAll(everything(), input.userId)),
+    ).resolves.toEqual([mine]);
   });
 
   it("locks the profile once an application leaves draft", async () => {

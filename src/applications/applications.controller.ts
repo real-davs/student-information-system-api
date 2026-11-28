@@ -15,7 +15,16 @@ import {
   Param,
   Delete,
   HttpCode,
+  Query,
 } from "@nestjs/common";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import type { ListQuery } from "../lib/list-query.js";
+import {
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from "../openapi/responses.js";
+import { applicationListItem, applicationsList } from "./applications.list.js";
 import { ApplicationsService } from "./applications.service.js";
 import {
   type CreateApplicationDto,
@@ -26,7 +35,6 @@ import {
   updateApplicationSchema,
 } from "./dto/update-application.dto.js";
 import { application } from "./entities/application.entity.js";
-import z from "zod";
 
 import {
   type ChangeApplicationStatusDto,
@@ -40,6 +48,7 @@ export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
 
   @ApiCreatedResponse({ standardSchema: application })
+  @ApiRuleViolations(ruleCode.ApplicantProfileMissing)
   @Post()
   @Can(ApplicationPolicy, "create")
   create(
@@ -49,11 +58,12 @@ export class ApplicationsController {
     return this.applicationsService.create(createApplicationDto);
   }
 
-  @ApiOkResponse({ standardSchema: z.array(application) })
+  @ApiOkResponse({ standardSchema: paginated(applicationListItem) })
+  @ApiValidationError()
   @Get()
   @Can(ApplicationPolicy, "read")
-  findAll() {
-    return this.applicationsService.findAll();
+  findAll(@Query({ schema: applicationsList.schema }) query: ListQuery) {
+    return this.applicationsService.findAll(query);
   }
 
   @ApiOkResponse({ standardSchema: application })
@@ -64,6 +74,7 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse({ standardSchema: application })
+  @ApiRuleViolations(ruleCode.ApplicationNotDraft)
   @Patch(":id")
   @Can(ApplicationPolicy, "change")
   update(
@@ -75,6 +86,7 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse({ standardSchema: application })
+  @ApiRuleViolations(ruleCode.ApplicationNotDraft, ruleCode.ConsentRequired)
   @Post(":id/submit")
   @HttpCode(200)
   @Can(ApplicationPolicy, "create")
@@ -83,6 +95,7 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse({ standardSchema: application })
+  @ApiRuleViolations(ruleCode.ApplicationNotSubmitted)
   @Patch(":id/status")
   @Can(ApplicationPolicy, "review")
   changeStatus(
@@ -97,6 +110,7 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse()
+  @ApiRuleViolations(ruleCode.ApplicationNotDraft)
   @Delete(":id")
   @Can(ApplicationPolicy, "change")
   remove(@Param("id") id: string) {

@@ -14,7 +14,16 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from "@nestjs/common";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import type { ListQuery } from "../lib/list-query.js";
+import {
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from "../openapi/responses.js";
+import { applicantListItem, applicantsList } from "./applicants.list.js";
 import { ApplicantsService } from "./applicants.service.js";
 import {
   type CreateApplicantDto,
@@ -25,7 +34,6 @@ import {
   type UpdateApplicantDto,
 } from "./dto/update-applicant.dto.js";
 import { applicant } from "./entities/applicant.entity.js";
-import z from "zod";
 
 @ApiBearerAuth()
 @Authenticate({ verifiedEmail: true })
@@ -43,11 +51,12 @@ export class ApplicantsController {
     return this.applicantsService.create(createApplicantDto);
   }
 
-  @ApiOkResponse({ standardSchema: z.array(applicant) })
+  @ApiOkResponse({ standardSchema: paginated(applicantListItem) })
+  @ApiValidationError()
   @Get()
   @Can(ApplicantPolicy, "read")
-  findAll() {
-    return this.applicantsService.findAll();
+  findAll(@Query({ schema: applicantsList.schema }) query: ListQuery) {
+    return this.applicantsService.findAll(query);
   }
 
   @ApiOkResponse({ standardSchema: applicant })
@@ -58,6 +67,7 @@ export class ApplicantsController {
   }
 
   @ApiOkResponse({ standardSchema: applicant })
+  @ApiRuleViolations(ruleCode.ProfileLocked)
   @Patch(":id")
   @Can(ApplicantPolicy, "change")
   update(
@@ -69,6 +79,7 @@ export class ApplicantsController {
   }
 
   @ApiOkResponse()
+  @ApiRuleViolations(ruleCode.ProfileLocked)
   @Delete(":id")
   @Can(ApplicantPolicy, "change")
   remove(@Param("id") id: string) {

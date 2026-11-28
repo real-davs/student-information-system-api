@@ -76,15 +76,28 @@ describe("OpenAPI document (e2e)", () => {
     }
   });
 
-  it("documents lists as arrays", () => {
+  it("documents lists as pages of { data, meta }", () => {
     const byName = new Map(operations);
 
     for (const name of LISTS) {
       expect(schemaOf(success(byName.get(name))[0][1]), name).toMatchObject({
-        type: "array",
-        items: { $ref: expect.any(String) },
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: expect.any(String) } },
+          meta: { type: "object" },
+        },
       });
     }
+  });
+
+  it("documents the rule codes of business-rule 409s", () => {
+    const submit = new Map(operations).get(
+      "POST /api/v1/applications/{id}/submit",
+    );
+    const conflict = JSON.stringify(submit?.responses?.["409"]);
+
+    expect(conflict).toContain("application-not-draft");
+    expect(conflict).toContain("consent-required");
   });
 
   it("resolves every schema reference", () => {

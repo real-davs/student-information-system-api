@@ -38,7 +38,7 @@ describe("UsersController", () => {
   });
 
   it("delegates findAll and findOne to the service", () => {
-    controller.findAll();
+    controller.findAll({} as never, {} as never);
     controller.findOne("u2");
 
     expect(service.findAll).toHaveBeenCalledOnce();

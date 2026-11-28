@@ -31,6 +31,7 @@ import databaseConfig from "./config/database.js";
 import storageConfig from "./config/storage.js";
 import { StorageModule } from "@nestjs/storage";
 import { createStorageOptions } from "./storage/storage.config.js";
+import { validationException } from "./lib/validation-errors.js";
 
 @Module({
   imports: [
@@ -107,7 +108,12 @@ import { createStorageOptions } from "./storage/storage.config.js";
   ],
   providers: [
     // Registered here rather than in main.ts, so tests get it too
-    { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },
+    {
+      provide: APP_PIPE,
+      useValue: new StandardSchemaValidationPipe({
+        exceptionFactory: validationException,
+      }),
+    },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

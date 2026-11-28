@@ -1,6 +1,14 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
+import {
+  type ListWindow,
+  offsetOf,
+  type Page,
+  toPage,
+} from "../lib/list-query.js";
 import { User } from "./users.schema.js";
 import type { Database, Transaction } from "../database/database.js";
 import { userRoles, users } from "../database/schema.js";
@@ -12,7 +20,7 @@ import {
   rejectReferenced,
 } from "../lib/utils.js";
 
-const toUser = (
+export const toUser = (
   { id, name, email, emailVerifiedAt }: typeof users.$inferSelect,
   roles: RoleEnum[],
 ): User => ({
@@ -32,7 +40,10 @@ const keepAnAdmin = (tx: Transaction, id: string) => {
     .all();
 
   if (admins.length === 1 && admins[0].userId === id) {
-    throw new ConflictException("The last admin can't be removed.");
+    throw new RuleViolation(
+      ruleCode.LastAdmin,
+      "The last admin can't be removed.",
+    );
   }
 };
 
@@ -49,15 +60,35 @@ type UpdateUserInput = Partial<Omit<CreateUserInput, "passwordHash">> & {
 export class UsersRepository {
   constructor(@InjectDrizzle() private readonly database: Database) {}
 
-  async findAll(): Promise<User[]> {
-    const rows = await this.database.select().from(users);
-    const assigned = await this.database.select().from(userRoles);
+  async findAll(window: ListWindow): Promise<Page<User>> {
+    const [rows, [{ total }]] = await Promise.all([
+      this.database
+        .select()
+        .from(users)
+        .where(window.where)
+        .orderBy(...window.orderBy)
+        .limit(window.perPage)
+        .offset(offsetOf(window)),
+      this.database.select({ total: count() }).from(users).where(window.where),
+    ]);
+
+    const ids = rows.map((row) => row.id);
+    const assigned = ids.length
+      ? await this.database
+          .select()
+          .from(userRoles)
+          .where(inArray(userRoles.userId, ids))
+      : [];
     const rolesByUser = new Map<string, RoleEnum[]>();
     for (const { userId, role: held } of assigned) {
       rolesByUser.set(userId, [...(rolesByUser.get(userId) ?? []), held]);
     }
 
-    return rows.map((user) => toUser(user, rolesByUser.get(user.id) ?? []));
+    return toPage(
+      rows.map((user) => toUser(user, rolesByUser.get(user.id) ?? [])),
+      total,
+      window,
+    );
   }
 
   async create({

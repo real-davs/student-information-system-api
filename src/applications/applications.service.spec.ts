@@ -1,3 +1,4 @@
+import { listQuery } from "../../tests/helpers/list.js";
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { AuthenticationContext } from "@nestjs/authentication";
 import { AuthorizationModule } from "@nestjs/authorization";
@@ -89,11 +90,13 @@ describe("ApplicationsService", () => {
   });
 
   it("limits an applicant's list to their own, but not a registrar's", async () => {
-    await service.findAll();
+    await service.findAll(listQuery());
     signedInAs("staff", "registrar");
-    await service.findAll();
+    await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls).toEqual([["owner"], [undefined]]);
+    expect(repository.findAll.mock.calls.map(([, ownerId]) => ownerId)).toEqual(
+      ["owner", undefined],
+    );
   });
 
   it("hides another applicant's application as not found", async () => {

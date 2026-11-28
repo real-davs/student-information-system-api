@@ -1,8 +1,6 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 import { role, type RoleEnum } from "../lib/enums/role.js";
 import { UsersRepository } from "./users.repository.js";
 import type { User } from "./users.schema.js";
@@ -20,7 +18,8 @@ export class UserRolesService {
 
     // Anyone can sign up with any address, so staff must prove they own theirs.
     if (STAFF.includes(granted) && !user.emailVerifiedAt) {
-      throw new ConflictException(
+      throw new RuleViolation(
+        ruleCode.EmailNotVerified,
         `Verify the email address before granting ${granted}.`,
       );
     }

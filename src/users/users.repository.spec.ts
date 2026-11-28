@@ -1,5 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
+import { caller, everything, rows } from "../../tests/helpers/list.js";
+import { usersList } from "./users.list.js";
 import { userRoles, users } from "../database/schema.js";
 import { UsersRepository } from "./users.repository.js";
 
@@ -46,7 +48,9 @@ describe("UsersRepository", () => {
       emailVerifiedAt: null,
       roles: ["applicant"],
     });
-    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(rows(repository.findAll(everything()))).resolves.toEqual([
+      created,
+    ]);
     await expect(repository.findById(created.id)).resolves.toEqual(created);
     await expect(repository.findByEmail("ADA@example.com")).resolves.toEqual(
       created,
@@ -189,7 +193,7 @@ describe("UsersRepository", () => {
     await expect(repository.findById(ada.id)).resolves.toMatchObject({
       roles: ["applicant", "teacher"],
     });
-    await expect(repository.findAll()).resolves.toEqual(
+    await expect(rows(repository.findAll(everything()))).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           id: ada.id,
@@ -200,6 +204,29 @@ describe("UsersRepository", () => {
     );
   });
 
+  it("pages by name and filters by a role held", async () => {
+    for (const name of ["Cleo", "Ada", "Bea"]) {
+      const { id } = await repository.create({
+        ...input,
+        name,
+        email: `${name}@example.com`,
+      });
+      if (name !== "Bea") await repository.grantRole(id, "teacher");
+    }
+    const window = (raw: Record<string, string>) =>
+      usersList.window(usersList.schema.parse(raw), caller("admin"));
+
+    const first = await repository.findAll(window({ perPage: "2" }));
+    expect(first.data.map((user) => user.name)).toEqual(["Ada", "Bea"]);
+    expect(first.meta).toEqual({ page: 1, perPage: 2, total: 3, lastPage: 2 });
+
+    const teachers = await repository.findAll(
+      window({ "filter[role]": "teacher", sort: "-name" }),
+    );
+    expect(teachers.data.map((user) => user.name)).toEqual(["Cleo", "Ada"]);
+    expect(teachers.data[0].roles).toEqual(["applicant", "teacher"]);
+  });
+
   it("keeps the last admin", async () => {
     const { id } = await repository.create(input);
     await repository.grantRole(id, "admin");
@@ -207,6 +234,9 @@ describe("UsersRepository", () => {
     await expect(repository.revokeRole(id, "admin")).rejects.toThrow(
       ConflictException,
     );
+    await expect(repository.revokeRole(id, "admin")).rejects.toMatchObject({
+      rule: "last-admin",
+    });
     await expect(repository.delete(id)).rejects.toThrow(ConflictException);
     await expect(repository.findById(id)).resolves.toMatchObject({
       roles: ["admin", "applicant"],

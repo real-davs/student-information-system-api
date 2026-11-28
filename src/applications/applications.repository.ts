@@ -1,6 +1,14 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { eq, getColumns } from "drizzle-orm";
+import { and, count, eq, getColumns } from "drizzle-orm";
+import { toApplicant } from "../applicants/applicants.repository.js";
+import {
+  type ListWindow,
+  offsetOf,
+  type Page,
+  toPage,
+} from "../lib/list-query.js";
+import type { ApplicationListItem } from "./applications.list.js";
 import type { Database } from "../database/database.js";
 import { applicants, applications } from "../database/schema.js";
 import { Application } from "./entities/application.entity.js";
@@ -10,6 +18,8 @@ import {
   type ApplicationStatusEnum,
 } from "../lib/enums/application-status.js";
 import type { Guarded } from "../lib/record-access.js";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 import {
   hasChanges,
   isUniqueViolation,
@@ -61,15 +71,44 @@ const rejectDuplicateYear = (error: unknown): never => {
 export class ApplicationsRepository {
   constructor(@InjectDrizzle() private readonly database: Database) {}
 
-  /** Only `ownerId`'s applications when given, otherwise everyone's. */
-  async findAll(ownerId?: string): Promise<Application[]> {
-    const rows = await this.database
-      .select(getColumns(applications))
-      .from(applications)
-      .innerJoin(applicants, eq(applications.applicantId, applicants.id))
-      .where(ownerId ? eq(applicants.userId, ownerId) : undefined);
+  /** One page, of only `ownerId`'s applications when given. */
+  async findAll(
+    window: ListWindow<"applicant">,
+    ownerId?: string,
+  ): Promise<Page<ApplicationListItem>> {
+    const where = and(
+      ownerId ? eq(applicants.userId, ownerId) : undefined,
+      window.where,
+    );
+    const [rows, [{ total }]] = await Promise.all([
+      this.database
+        .select({
+          application: getColumns(applications),
+          applicant: getColumns(applicants),
+        })
+        .from(applications)
+        .innerJoin(applicants, eq(applications.applicantId, applicants.id))
+        .where(where)
+        .orderBy(...window.orderBy)
+        .limit(window.perPage)
+        .offset(offsetOf(window)),
+      this.database
+        .select({ total: count() })
+        .from(applications)
+        .innerJoin(applicants, eq(applications.applicantId, applicants.id))
+        .where(where),
+    ]);
 
-    return rows.map((row) => toApplication(row));
+    return toPage(
+      rows.map((row) => ({
+        ...toApplication(row.application),
+        ...(window.include.has("applicant") && {
+          applicant: toApplicant(row.applicant),
+        }),
+      })),
+      total,
+      window,
+    );
   }
 
   /** The id of the user's applicant profile, if they have one. */
@@ -173,7 +212,10 @@ export class ApplicationsRepository {
 
         requireDraft(tx, id);
         if (!found.consent) {
-          throw new ConflictException("Give consent before submitting.");
+          throw new RuleViolation(
+            ruleCode.ConsentRequired,
+            "Give consent before submitting.",
+          );
         }
 
         return toApplication(
@@ -204,7 +246,10 @@ export class ApplicationsRepository {
         if (!found) return null;
 
         if (found.status === applicationStatus.Draft) {
-          throw new ConflictException("The application hasn't been submitted.");
+          throw new RuleViolation(
+            ruleCode.ApplicationNotSubmitted,
+            "The application hasn't been submitted.",
+          );
         }
 
         return toApplication(

@@ -4,6 +4,8 @@ import { UpdateUserDto } from "./dto/update-user.dto.js";
 import { UsersRepository } from "./users.repository.js";
 import { User } from "./users.schema.js";
 import { PasswordHasher } from "@nestjs/authentication";
+import type { ListQuery, Page } from "../lib/list-query.js";
+import { usersList } from "./users.list.js";
 
 @Injectable()
 export class UsersService {
@@ -17,8 +19,8 @@ export class UsersService {
     return this.usersRepository.create({ ...createUserDto, passwordHash });
   }
 
-  async findAll(): Promise<User[]> {
-    return this.usersRepository.findAll();
+  async findAll(query: ListQuery, caller: User): Promise<Page<User>> {
+    return this.usersRepository.findAll(usersList.window(query, caller));
   }
 
   async findOne(id: string): Promise<User> {

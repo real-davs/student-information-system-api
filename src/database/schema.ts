@@ -41,6 +41,12 @@ const createdAt = () =>
     .notNull()
     .default(sql`(cast(unixepoch('subsec') * 1000 as integer))`);
 
+/** Set when soft-deleted: the row leaves normal lists and lookups (see lib/lifecycle.ts). */
+export const deletedAt = () => timestampColumn();
+
+/** Set while deactivated: the row stays visible but can't be used for anything new. */
+export const deactivatedAt = () => timestampColumn();
+
 // Set by the app, not by the database.
 const updatedAt = () =>
   timestampColumn()

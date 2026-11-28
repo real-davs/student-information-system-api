@@ -7,7 +7,6 @@ import {
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
   HttpCode,
   Post,
@@ -24,6 +23,8 @@ import {
   type VerifyEmailDto,
   verifyEmailSchema,
 } from "../auth.schema.js";
+import { ruleCode } from "../../lib/enums/rule-code.js";
+import { RuleViolation } from "../../lib/rule-violation.js";
 
 @Controller("auth/email")
 export class EmailVerificationController {
@@ -54,7 +55,10 @@ export class EmailVerificationController {
   @HttpCode(202)
   async resend(@CurrentUser() user: User) {
     if (user.emailVerifiedAt) {
-      throw new ConflictException("Email address already verified");
+      throw new RuleViolation(
+        ruleCode.EmailAlreadyVerified,
+        "Email address already verified",
+      );
     }
     await this.emailVerificationService.send(user);
   }

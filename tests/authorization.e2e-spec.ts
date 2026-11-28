@@ -12,6 +12,7 @@ import { configureApp } from "../src/app.setup.js";
 import { UserRolesService } from "../src/users/user-roles.service.js";
 import { UsersRepository } from "../src/users/users.repository.js";
 import { createTestDatabase } from "./helpers/test-database.js";
+import { everything } from "./helpers/list.js";
 
 const RECORD_ROUTES = ["applicants", "applications", "application/documents"];
 
@@ -169,15 +170,62 @@ describe("Authorization (e2e)", () => {
 
     for (const path of RECORD_ROUTES) {
       const { body } = await call("get", path, juan.token).expect(200);
+      expect(body.meta).toMatchObject({ page: 1, perPage: 15 });
       expect(JSON.stringify(body)).not.toContain(maria.applicantId);
       expect(JSON.stringify(body)).not.toContain(maria.applicationId);
     }
   });
 
+  it("pages lists, and refuses what their allow-lists don't offer", async () => {
+    const eva = await applicantWithDraft("eva@example.com");
+
+    const { body } = await call(
+      "get",
+      "applications?perPage=1&sort=-createdAt&include=applicant&filter[status]=draft",
+      eva.token,
+    ).expect(200);
+    expect(body).toEqual({
+      data: [
+        expect.objectContaining({
+          id: eva.applicationId,
+          applicant: expect.objectContaining({ id: eva.applicantId }),
+        }),
+      ],
+      meta: { page: 1, perPage: 1, total: 1, lastPage: 1 },
+    });
+
+    for (const query of [
+      "sort=colour",
+      "filter[colour]=red",
+      "perPage=101",
+      "limit=5",
+    ]) {
+      await call("get", `applications?${query}`, eva.token)
+        .expect(400)
+        .expect(({ body: error }) =>
+          expect(error).toMatchObject({
+            message: expect.any(Array),
+            errors: expect.any(Object),
+          }),
+        );
+    }
+    // Only admins may see the accounts behind profiles.
+    await call("get", "applicants?include=user", eva.token)
+      .expect(400)
+      .expect(({ body: error }) =>
+        expect(error.errors).toHaveProperty("include"),
+      );
+  });
+
   it("takes owners and status from the server, not the request", async () => {
     const ana = await account("ana@example.com");
 
-    await call("post", "applications", ana.token).send(draft).expect(409);
+    await call("post", "applications", ana.token).send(draft).expect(409, {
+      statusCode: 409,
+      error: "Conflict",
+      message: "Create your applicant profile first.",
+      rule: "applicant-profile-missing",
+    });
     const created = await call("post", "applicants", ana.token)
       .send({ ...profile("ana@example.com"), userId: "someone-else" })
       .expect(201);
@@ -197,7 +245,11 @@ describe("Authorization (e2e)", () => {
     await call("patch", `applications/${body.id}`, ana.token)
       .send({ status: "admitted" })
       .expect(200, body);
-    await call("post", "applications", ana.token).send(draft).expect(409);
+    // A duplicate is a plain 409, with no rule code.
+    const duplicate = await call("post", "applications", ana.token)
+      .send(draft)
+      .expect(409);
+    expect(duplicate.body).not.toHaveProperty("rule");
     await call("patch", "applicants/" + created.body.id, ana.token)
       .send({ email: "maria@example.com" })
       .expect(409);
@@ -227,7 +279,10 @@ describe("Authorization (e2e)", () => {
     await call("post", `${application}/submit`, registrar.token).expect(403);
     await call("patch", status, registrar.token)
       .send({ status: "admitted" })
-      .expect(409);
+      .expect(409)
+      .expect(({ body }) =>
+        expect(body.rule).toBe("application-not-submitted"),
+      );
     await call("patch", status, lea.token)
       .send({ status: "admitted" })
       .expect(403);
@@ -241,7 +296,12 @@ describe("Authorization (e2e)", () => {
       status: "submitted",
       submittedAt: expect.any(String),
     });
-    await call("post", `${application}/submit`, lea.token).expect(409);
+    await call("post", `${application}/submit`, lea.token)
+      .expect(409)
+      .expect(({ body }) => expect(body.rule).toBe("application-not-draft"));
+    await call("patch", applicant, lea.token)
+      .send({ firstName: "Lea" })
+      .expect(403);
 
     for (const path of [applicant, application, document]) {
       await call("delete", path, lea.token).expect(403);
@@ -352,7 +412,7 @@ describe("Authorization (e2e)", () => {
 
   it("refuses to remove the last admin", async () => {
     const users = app.get(UsersRepository);
-    const admins = (await users.findAll()).filter((user) =>
+    const admins = (await users.findAll(everything())).data.filter((user) =>
       user.roles.includes("admin"),
     );
     const solo = await account("solo@example.com");

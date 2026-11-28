@@ -1,6 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { eq, getColumns } from "drizzle-orm";
+import { and, count, eq, getColumns } from "drizzle-orm";
+import {
+  type ListWindow,
+  offsetOf,
+  type Page,
+  toPage,
+} from "../../lib/list-query.js";
 import type { Database, Transaction } from "../../database/database.js";
 import {
   applicants,
@@ -119,19 +125,44 @@ export class ApplicationDocumentsRepository {
     );
   }
 
-  /** Only documents of `ownerId`'s applications when given. */
-  async findAll(ownerId?: string): Promise<ApplicationDocument[]> {
-    const rows = await this.database
-      .select(getColumns(applicationDocuments))
-      .from(applicationDocuments)
-      .innerJoin(
-        applications,
-        eq(applicationDocuments.applicationId, applications.id),
-      )
-      .innerJoin(applicants, eq(applications.applicantId, applicants.id))
-      .where(ownerId ? eq(applicants.userId, ownerId) : undefined);
+  /** One page, of only documents of `ownerId`'s applications when given. */
+  async findAll(
+    window: ListWindow,
+    ownerId?: string,
+  ): Promise<Page<ApplicationDocument>> {
+    const where = and(
+      ownerId ? eq(applicants.userId, ownerId) : undefined,
+      window.where,
+    );
+    const toApplication = eq(
+      applicationDocuments.applicationId,
+      applications.id,
+    );
+    const toApplicant = eq(applications.applicantId, applicants.id);
 
-    return rows.map((row) => toApplicationDocument(row));
+    const [rows, [{ total }]] = await Promise.all([
+      this.database
+        .select(getColumns(applicationDocuments))
+        .from(applicationDocuments)
+        .innerJoin(applications, toApplication)
+        .innerJoin(applicants, toApplicant)
+        .where(where)
+        .orderBy(...window.orderBy)
+        .limit(window.perPage)
+        .offset(offsetOf(window)),
+      this.database
+        .select({ total: count() })
+        .from(applicationDocuments)
+        .innerJoin(applications, toApplication)
+        .innerJoin(applicants, toApplicant)
+        .where(where),
+    ]);
+
+    return toPage(
+      rows.map((row) => toApplicationDocument(row)),
+      total,
+      window,
+    );
   }
 
   async findById(id: string): Promise<Guarded<ApplicationDocument> | null> {
