@@ -50,6 +50,18 @@ describe("ApplicantsRepository", () => {
     await expect(repository.create(input)).rejects.toThrow(ConflictException);
   });
 
+  it("answers an update to a duplicate email with a conflict", async () => {
+    await repository.create(input);
+    const { id } = await repository.create({
+      ...input,
+      email: "ana@example.com",
+    });
+
+    await expect(repository.update({ id, email: input.email })).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
   it("rejects a value outside an enum", async () => {
     await expect(
       repository.create({ ...input, gender: "unknown" as "female" }),

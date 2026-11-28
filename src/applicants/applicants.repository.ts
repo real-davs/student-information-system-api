@@ -126,7 +126,8 @@ export class ApplicantsRepository {
       .update(applicants)
       .set(changes)
       .where(eq(applicants.id, id))
-      .returning();
+      .returning()
+      .catch(rejectDuplicateEmail);
 
     return row ? toApplicant(row) : null;
   }
