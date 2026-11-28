@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import { normalizeEmail, rejectDuplicateEmail } from "./utils.js";
+import { hasChanges, normalizeEmail, rejectDuplicateEmail } from "./utils.js";
 
 describe("normalizeEmail", () => {
   it("trims and lowercases", () => {
@@ -16,8 +16,11 @@ describe("normalizeEmail", () => {
 });
 
 describe("rejectDuplicateEmail", () => {
-  it("turns a unique violation into a conflict", () => {
-    const error = Object.assign(new Error("duplicate"), { sqlState: "23505" });
+  it("turns a wrapped unique violation into a conflict", () => {
+    // The shape of DrizzleQueryError: the driver's error is the cause.
+    const error = new Error("Failed query", {
+      cause: Object.assign(new Error("duplicate"), { code: "23505" }),
+    });
 
     expect(() => rejectDuplicateEmail(error)).toThrow(ConflictException);
   });
@@ -28,7 +31,18 @@ describe("rejectDuplicateEmail", () => {
     expect(() => rejectDuplicateEmail(error)).toThrow(error);
   });
 
-  it("rethrows a value that has no SQL state", () => {
+  it("rethrows a value that has no error code", () => {
     expect(() => rejectDuplicateEmail(null)).toThrow();
+  });
+});
+
+describe("hasChanges", () => {
+  it("is false when every value is undefined", () => {
+    expect(hasChanges({})).toBe(false);
+    expect(hasChanges({ name: undefined })).toBe(false);
+  });
+
+  it("counts null as a change", () => {
+    expect(hasChanges({ suffix: null })).toBe(true);
   });
 });

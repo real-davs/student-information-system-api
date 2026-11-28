@@ -1,97 +1,93 @@
-import type { Db } from "../prisma/prisma.module.js";
+import { createTestDatabase } from "../../tests/helpers/test-database.js";
 import { ApplicationsRepository } from "./applications.repository.js";
 
 describe("ApplicationsRepository", () => {
-  const first = vi.fn();
-  const update = vi.fn();
-  const del = vi.fn();
-  const Application = {
-    create: vi.fn(),
-    all: vi.fn(),
-    whereUnique: vi.fn(() => ({ first, update, delete: del })),
-  };
-  const repository = new ApplicationsRepository({
-    orm: { public: { Application } },
-  } as unknown as Db);
+  let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
+  let repository: ApplicationsRepository;
 
-  const submittedAt = new Date("2026-11-27T08:00:00.000Z");
-  const row = {
-    id: "app1",
+  const input = {
     intakeSchoolYear: 2027,
-    status: "draft",
+    status: "draft" as const,
     lastCompletedStep: 1,
     consent: true,
-    submittedAt,
   };
+  const missingId = "00000000-0000-4000-8000-000000000000";
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
+    testDatabase = await createTestDatabase();
+    repository = new ApplicationsRepository(testDatabase.database);
   });
 
-  it("maps rows and returns submittedAt as an ISO string", async () => {
-    Application.all.mockResolvedValueOnce([row]);
+  beforeEach(async () => {
+    await testDatabase.clear();
+  });
 
-    await expect(repository.findAll()).resolves.toEqual([
-      { ...row, submittedAt: "2026-11-27T08:00:00.000Z" },
-    ]);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  afterAll(async () => {
+    await testDatabase.close();
   });
 
   it("creates an application stamped with the current time", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(submittedAt);
-    Application.create.mockResolvedValueOnce(row);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T08:00:00.000Z"));
 
-    try {
-      await repository.create({
-        intakeSchoolYear: 2027,
-        status: "draft",
-        lastCompletedStep: 1,
-        consent: true,
-      });
-    } finally {
-      vi.useRealTimers();
-    }
+    const created = await repository.create(input);
 
-    expect(Application.create).toHaveBeenCalledWith(
-      expect.objectContaining({ submittedAt }),
-    );
+    expect(created).toEqual({
+      ...input,
+      id: expect.any(String),
+      submittedAt: "2026-11-27T08:00:00.000Z",
+    });
+    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(repository.findById(created.id)).resolves.toEqual(created);
+  });
+
+  it("saves the under-review status and rejects the old spelling", async () => {
+    await expect(
+      repository.create({ ...input, status: "under-review" }),
+    ).resolves.toMatchObject({ status: "under-review" });
+
+    await expect(
+      repository.create({
+        ...input,
+        intakeSchoolYear: 2028,
+        status: "under_review" as "under-review",
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint: "applications_status_check" },
+    });
   });
 
   it("returns null when the application does not exist", async () => {
-    first.mockResolvedValueOnce(null);
-
-    await expect(repository.findById("missing")).resolves.toBeNull();
+    await expect(repository.findById(missingId)).resolves.toBeNull();
+    await expect(
+      repository.update({ id: missingId, lastCompletedStep: 2 }),
+    ).resolves.toBeNull();
   });
 
-  it("returns null on update when the application does not exist", async () => {
-    first.mockResolvedValueOnce(null);
+  it("updates only the fields it is given", async () => {
+    const created = await repository.create(input);
 
     await expect(
-      repository.update({ id: "missing", lastCompletedStep: 2 }),
-    ).resolves.toBeNull();
-    expect(update).not.toHaveBeenCalled();
+      repository.update({ id: created.id, lastCompletedStep: 2 }),
+    ).resolves.toEqual({ ...created, lastCompletedStep: 2 });
   });
 
-  it("updates an existing application", async () => {
-    first.mockResolvedValueOnce(row);
-    update.mockResolvedValueOnce({ ...row, lastCompletedStep: 2 });
+  it("returns the current application when there is nothing to update", async () => {
+    const created = await repository.create(input);
 
-    const result = await repository.update({
-      id: "app1",
-      lastCompletedStep: 2,
-    });
-
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ lastCompletedStep: 2 }),
+    await expect(repository.update({ id: created.id })).resolves.toEqual(
+      created,
     );
-    expect(result?.lastCompletedStep).toBe(2);
   });
 
   it("reports whether a delete removed a row", async () => {
-    del.mockResolvedValueOnce(row);
-    await expect(repository.delete("app1")).resolves.toBe(true);
+    const { id } = await repository.create(input);
 
-    del.mockResolvedValueOnce(null);
-    await expect(repository.delete("missing")).resolves.toBe(false);
+    await expect(repository.delete(id)).resolves.toBe(true);
+    await expect(repository.delete(id)).resolves.toBe(false);
   });
 });

@@ -1,32 +1,10 @@
 import { ConflictException } from "@nestjs/common";
-import type { Db } from "../prisma/prisma.module.js";
+import { createTestDatabase } from "../../tests/helpers/test-database.js";
 import { ApplicantsRepository } from "./applicants.repository.js";
 
 describe("ApplicantsRepository", () => {
-  const first = vi.fn();
-  const update = vi.fn();
-  const del = vi.fn();
-  const Applicant = {
-    create: vi.fn(),
-    all: vi.fn(),
-    whereUnique: vi.fn(() => ({ first, update, delete: del })),
-  };
-  const repository = new ApplicantsRepository({
-    orm: { public: { Applicant } },
-  } as unknown as Db);
-
-  const row = {
-    id: "a1",
-    firstName: "Maria",
-    middleName: "Santos",
-    lastName: "Dela Cruz",
-    suffix: null,
-    gender: "female",
-    birthDate: "2008-03-14",
-    civilStatus: "single",
-    email: "maria@example.com",
-    contactNumber: "09123456789",
-  };
+  let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
+  let repository: ApplicantsRepository;
 
   const input = {
     firstName: "Maria",
@@ -39,78 +17,82 @@ describe("ApplicantsRepository", () => {
     email: " Maria@Example.com ",
     contactNumber: "09123456789",
   };
+  const missingId = "00000000-0000-4000-8000-000000000000";
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
+    testDatabase = await createTestDatabase();
+    repository = new ApplicantsRepository(testDatabase.database);
   });
 
-  it("lists applicants as domain objects", async () => {
-    Applicant.all.mockResolvedValueOnce([row]);
-
-    await expect(repository.findAll()).resolves.toEqual([row]);
+  beforeEach(async () => {
+    await testDatabase.clear();
   });
 
-  it("normalizes the email when creating", async () => {
-    Applicant.create.mockResolvedValueOnce(row);
+  afterAll(async () => {
+    await testDatabase.close();
+  });
 
-    await repository.create(input);
+  it("creates and lists applicants as domain objects", async () => {
+    const created = await repository.create(input);
 
-    expect(Applicant.create).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "maria@example.com" }),
-    );
+    expect(created).toEqual({
+      ...input,
+      id: expect.any(String),
+      email: "maria@example.com",
+    });
+    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(repository.findById(created.id)).resolves.toEqual(created);
   });
 
   it("answers a duplicate email with a conflict", async () => {
-    Applicant.create.mockRejectedValueOnce(
-      Object.assign(new Error("duplicate"), { sqlState: "23505" }),
-    );
+    await repository.create(input);
 
     await expect(repository.create(input)).rejects.toThrow(ConflictException);
   });
 
-  it("returns null when the applicant does not exist", async () => {
-    first.mockResolvedValueOnce(null);
-
-    await expect(repository.findById("missing")).resolves.toBeNull();
+  it("rejects a value outside an enum", async () => {
+    await expect(
+      repository.create({ ...input, gender: "unknown" as "female" }),
+    ).rejects.toMatchObject({
+      cause: { constraint: "applicants_gender_check" },
+    });
   });
 
-  it("returns null on update when the applicant does not exist", async () => {
-    first.mockResolvedValueOnce(null);
+  it("returns null when the applicant does not exist", async () => {
+    await expect(repository.findById(missingId)).resolves.toBeNull();
+    await expect(
+      repository.update({ id: missingId, firstName: "Ana" }),
+    ).resolves.toBeNull();
+  });
+
+  it("leaves omitted fields untouched on update", async () => {
+    const created = await repository.create(input);
 
     await expect(
-      repository.update({ id: "missing", firstName: "Ana" }),
-    ).resolves.toBeNull();
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it("leaves omitted optional fields untouched on update", async () => {
-    first.mockResolvedValueOnce(row);
-    update.mockResolvedValueOnce(row);
-
-    await repository.update({ id: "a1", firstName: "Ana" });
-
-    const data = update.mock.calls[0][0];
-    expect(data.firstName).toBe("Ana");
-    expect(data.middleName).toBeUndefined();
-    expect(data.suffix).toBeUndefined();
+      repository.update({ id: created.id, firstName: "Ana" }),
+    ).resolves.toEqual({ ...created, firstName: "Ana" });
   });
 
   it("normalizes the email when updating", async () => {
-    first.mockResolvedValueOnce(row);
-    update.mockResolvedValueOnce(row);
+    const { id } = await repository.create(input);
 
-    await repository.update({ id: "a1", email: " Ana@Example.com " });
+    await expect(
+      repository.update({ id, email: " Ana@Example.com " }),
+    ).resolves.toMatchObject({ email: "ana@example.com" });
+  });
 
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "ana@example.com" }),
+  it("returns the current applicant when there is nothing to update", async () => {
+    const created = await repository.create(input);
+
+    await expect(repository.update({ id: created.id })).resolves.toEqual(
+      created,
     );
   });
 
   it("reports whether a delete removed a row", async () => {
-    del.mockResolvedValueOnce(row);
-    await expect(repository.delete("a1")).resolves.toBe(true);
+    const { id } = await repository.create(input);
 
-    del.mockResolvedValueOnce(null);
-    await expect(repository.delete("missing")).resolves.toBe(false);
+    await expect(repository.delete(id)).resolves.toBe(true);
+    await expect(repository.delete(id)).resolves.toBe(false);
   });
 });

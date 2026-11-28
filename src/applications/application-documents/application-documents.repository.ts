@@ -1,7 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { type Db, DB } from "../../prisma/prisma.module.js";
+import { Injectable } from "@nestjs/common";
+import { InjectDrizzle } from "@nestjs/drizzle";
+import { eq } from "drizzle-orm";
+import type { Database } from "../../database/database.js";
+import { applicationDocuments } from "../../database/schema.js";
 import { ApplicationDocument } from "./entities/application-document.entity.js";
-import { Models } from "../../prisma/contract.js";
 
 const toApplicationDocument = ({
   id,
@@ -17,7 +19,7 @@ const toApplicationDocument = ({
   remarks,
   // uploadedBy,
   uploadedAt,
-}: Models.public_ApplicationDocument): ApplicationDocument => {
+}: typeof applicationDocuments.$inferSelect): ApplicationDocument => {
   return {
     id,
     // applicationId,
@@ -54,7 +56,7 @@ type UpdateApplicationDocumentInput = { id: string } & Partial<
 
 @Injectable()
 export class ApplicationDocumentsRepository {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@InjectDrizzle() private readonly database: Database) {}
 
   // Add "applicationId" later
   async create({
@@ -67,31 +69,36 @@ export class ApplicationDocumentsRepository {
     status,
     uploadedAt,
   }: CreateApplicationDocumentInput): Promise<ApplicationDocument> {
-    const row = await this.db.orm.public.ApplicationDocument.create({
-      // applicationId,
-      type,
-      remarks,
-      originalName,
-      path,
-      mimeType,
-      sizeBytes,
-      status,
-      uploadedAt: new Date(uploadedAt),
-    });
+    const [row] = await this.database
+      .insert(applicationDocuments)
+      .values({
+        // applicationId,
+        type,
+        remarks,
+        originalName,
+        path,
+        mimeType,
+        sizeBytes,
+        status,
+        uploadedAt: new Date(uploadedAt),
+      })
+      .returning();
 
     return toApplicationDocument(row);
   }
 
   async findAll(): Promise<ApplicationDocument[]> {
-    const rows = await this.db.orm.public.ApplicationDocument.all();
+    const rows = await this.database.select().from(applicationDocuments);
 
     return rows.map((row) => toApplicationDocument(row));
   }
 
   async findById(id: string): Promise<ApplicationDocument | null> {
-    const row = await this.db.orm.public.ApplicationDocument.whereUnique({
-      id,
-    }).first();
+    const [row] = await this.database
+      .select()
+      .from(applicationDocuments)
+      .where(eq(applicationDocuments.id, id))
+      .limit(1);
 
     return row ? toApplicationDocument(row) : null;
   }
@@ -101,22 +108,25 @@ export class ApplicationDocumentsRepository {
     type,
     remarks,
   }: UpdateApplicationDocumentInput): Promise<ApplicationDocument | null> {
-    const row = await this.db.orm.public.ApplicationDocument.whereUnique({
-      id,
-    }).update({
-      // applicationId,
-      type,
-      remarks,
-    });
+    const [row] = await this.database
+      .update(applicationDocuments)
+      .set({
+        // applicationId,
+        type,
+        remarks,
+      })
+      .where(eq(applicationDocuments.id, id))
+      .returning();
 
     return row ? toApplicationDocument(row) : null;
   }
 
   async delete(id: string): Promise<boolean> {
-    const row = await this.db.orm.public.ApplicationDocument.whereUnique({
-      id,
-    }).delete();
+    const rows = await this.database
+      .delete(applicationDocuments)
+      .where(eq(applicationDocuments.id, id))
+      .returning({ id: applicationDocuments.id });
 
-    return row !== null;
+    return rows.length > 0;
   }
 }

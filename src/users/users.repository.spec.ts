@@ -1,97 +1,153 @@
 import { ConflictException } from "@nestjs/common";
-import type { Db } from "../prisma/prisma.module.js";
+import { createTestDatabase } from "../../tests/helpers/test-database.js";
+import { users } from "../database/schema.js";
 import { UsersRepository } from "./users.repository.js";
 
 describe("UsersRepository", () => {
-  const update = vi.fn();
-  const first = vi.fn();
-  const User = {
-    create: vi.fn(),
-    where: vi.fn(() => ({ update })),
-    whereUnique: vi.fn(() => ({ update, first })),
-  };
-  const repository = new UsersRepository({
-    orm: { public: { User } },
-  } as unknown as Db);
+  let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
+  let repository: UsersRepository;
 
-  const duplicate = Object.assign(new Error("duplicate key"), {
-    sqlState: "23505",
-  });
   const input = {
     name: "Ada",
     email: "ada@example.com",
     passwordHash: "hashed",
   };
+  const missingId = "00000000-0000-4000-8000-000000000000";
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  const storedRows = () => testDatabase.database.select().from(users);
+
+  beforeAll(async () => {
+    testDatabase = await createTestDatabase();
+    repository = new UsersRepository(testDatabase.database);
+  });
+
+  beforeEach(async () => {
+    await testDatabase.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  afterAll(async () => {
+    await testDatabase.close();
+  });
+
+  it("creates a user with a normalized email and no password in the result", async () => {
+    const created = await repository.create({
+      ...input,
+      email: " Ada@Example.com ",
+    });
+
+    expect(created).toEqual({
+      id: expect.any(String),
+      name: "Ada",
+      email: "ada@example.com",
+      emailVerifiedAt: null,
+    });
+    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(repository.findById(created.id)).resolves.toEqual(created);
+    await expect(repository.findByEmail("ADA@example.com")).resolves.toEqual(
+      created,
+    );
+  });
+
+  it("returns null for a user that does not exist", async () => {
+    await expect(repository.findById(missingId)).resolves.toBeNull();
+    await expect(
+      repository.findByEmail("nobody@example.com"),
+    ).resolves.toBeNull();
+    await expect(
+      repository.findCredentials("nobody@example.com"),
+    ).resolves.toBeNull();
+    await expect(
+      repository.update({ id: missingId, name: "Grace" }),
+    ).resolves.toBeNull();
   });
 
   it("writes a new password hash to the database", async () => {
-    await repository.updatePasswordHash("u1", "new-hash");
+    const { id } = await repository.create(input);
 
-    expect(User.whereUnique).toHaveBeenCalledWith({ id: "u1" });
-    expect(update).toHaveBeenCalledWith({ password: "new-hash" });
+    await repository.updatePasswordHash(id, "new-hash");
+
+    await expect(
+      repository.findCredentials(input.email),
+    ).resolves.toMatchObject({ user: { id }, password: "new-hash" });
   });
 
   it("verifies only while the user still has that address", async () => {
-    update.mockResolvedValueOnce({ id: "u1" });
+    const { id } = await repository.create(input);
 
     await expect(
-      repository.markEmailVerified("u1", " Ada@Example.com "),
-    ).resolves.toBe(true);
-    expect(User.where).toHaveBeenCalledWith({
-      id: "u1",
-      email: "ada@example.com",
-    });
-    expect(update).toHaveBeenCalledWith({ emailVerifiedAt: expect.any(Date) });
-
-    update.mockResolvedValueOnce(null);
-    await expect(
-      repository.markEmailVerified("u1", "old@example.com"),
+      repository.markEmailVerified(id, "old@example.com"),
     ).resolves.toBe(false);
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      emailVerifiedAt: null,
+    });
+
+    await expect(
+      repository.markEmailVerified(id, " Ada@Example.com "),
+    ).resolves.toBe(true);
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      emailVerifiedAt: expect.any(String),
+    });
   });
 
   it("answers a duplicate email with a conflict", async () => {
-    first.mockResolvedValueOnce({
-      id: "u1",
-      name: "Ada",
-      email: "old@example.com",
-      emailVerifiedAt: null,
+    await repository.create(input);
+    const other = await repository.create({
+      ...input,
+      email: "grace@example.com",
     });
-    User.create.mockRejectedValueOnce(duplicate);
-    update.mockRejectedValueOnce(duplicate);
 
     await expect(repository.create(input)).rejects.toThrow(ConflictException);
     await expect(
-      repository.update({ id: "u1", email: input.email }),
+      repository.update({ id: other.id, email: input.email }),
     ).rejects.toThrow(ConflictException);
   });
 
-  it("passes other database errors through", async () => {
-    const failure = new Error("connection lost");
-    User.create.mockRejectedValueOnce(failure);
-
-    await expect(repository.create(input)).rejects.toBe(failure);
-  });
-
   it("removes verification only when the email changes", async () => {
-    const row = {
-      id: "u1",
-      name: "Ada",
-      email: "ada@example.com",
+    const { id } = await repository.create({
+      ...input,
       emailVerifiedAt: new Date(),
-    };
-    first.mockResolvedValue(row);
-    update.mockResolvedValue(row);
+    });
 
-    await repository.update({ id: "u1", email: "new@example.com" });
-    expect(update).toHaveBeenLastCalledWith({
+    await expect(
+      repository.update({ id, email: " Ada@Example.com " }),
+    ).resolves.toMatchObject({ emailVerifiedAt: expect.any(String) });
+
+    await expect(
+      repository.update({ id, email: "new@example.com" }),
+    ).resolves.toMatchObject({
       email: "new@example.com",
       emailVerifiedAt: null,
     });
+  });
 
-    await repository.update({ id: "u1", email: " Ada@Example.com " });
-    expect(update).toHaveBeenLastCalledWith({ email: "ada@example.com" });
+  it("returns the current user when there is nothing to update", async () => {
+    const created = await repository.create(input);
+
+    await expect(repository.update({ id: created.id })).resolves.toEqual(
+      created,
+    );
+  });
+
+  it("advances updatedAt on update", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T08:00:00.000Z"));
+    const { id } = await repository.create(input);
+
+    vi.setSystemTime(new Date("2026-11-27T09:00:00.000Z"));
+    await repository.update({ id, name: "Grace" });
+
+    const [row] = await storedRows();
+    expect(row.updatedAt).toEqual(new Date("2026-11-27T09:00:00.000Z"));
+  });
+
+  it("reports whether a delete removed a row", async () => {
+    const { id } = await repository.create(input);
+
+    await expect(repository.delete(id)).resolves.toBe(true);
+    await expect(repository.delete(id)).resolves.toBe(false);
   });
 });

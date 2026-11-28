@@ -3,7 +3,8 @@ import { APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { AuthModule } from "./auth/auth.module.js";
-import { PrismaModule } from "./prisma/prisma.module.js";
+import { DrizzleModule } from "@nestjs/drizzle";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { AuthenticationModule } from "@nestjs/authentication";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import {
@@ -81,7 +82,13 @@ import { createStorageOptions } from "./storage/storage.config.js";
         };
       },
     }),
-    PrismaModule,
+    DrizzleModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        drizzle,
+        connection: config.getOrThrow<string>("database.url"),
+      }),
+    }),
     HealthModule,
     UsersModule,
     AuthModule,
