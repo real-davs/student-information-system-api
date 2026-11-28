@@ -1,0 +1,140 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import {
+  type AnySQLiteColumn,
+  check,
+  integer,
+  primaryKey,
+  snakeCase,
+  text,
+} from "drizzle-orm/sqlite-core";
+import { applicationDocumentStatus } from "../lib/enums/application-document-status.js";
+import { applicationDocumentType } from "../lib/enums/application-document-type.js";
+import { applicationStatus } from "../lib/enums/application-status.js";
+import { civilStatus } from "../lib/enums/civil-status.js";
+import { gender } from "../lib/enums/gender.js";
+
+/** The enum's values as the non-empty tuple that `text({ enum })` expects. */
+const values = <T extends Record<string, string>>(enumObject: T) =>
+  Object.values(enumObject) as [T[keyof T], ...T[keyof T][]];
+
+// `text({ enum })` only narrows the TypeScript type, so a check enforces it too.
+// Pass constants only: `sql.raw` must never receive user input.
+const oneOf = (column: AnySQLiteColumn, allowed: string[]) =>
+  sql`${column} in (${sql.raw(allowed.map((value) => `'${value}'`).join(", "))})`;
+
+// The primary key is declared on each table: SQLite allows NULL in a text primary
+// key, and drizzle-kit leaves out NOT NULL when `.primaryKey()` is on the column.
+const id = () =>
+  text()
+    .notNull()
+    .$defaultFn(() => randomUUID());
+
+// SQLite has no date type: stored as UTC milliseconds since the Unix epoch.
+const timestampColumn = () => integer({ mode: "timestamp_ms" });
+
+const createdAt = () =>
+  timestampColumn()
+    .notNull()
+    .default(sql`(cast(unixepoch('subsec') * 1000 as integer))`);
+
+// Set by the app, not by the database.
+const updatedAt = () =>
+  timestampColumn()
+    .notNull()
+    .$defaultFn(() => new Date())
+    .$onUpdate(() => new Date());
+
+export const users = snakeCase.table(
+  "users",
+  {
+    id: id(),
+    email: text().notNull().unique(),
+    name: text().notNull(),
+    password: text().notNull(),
+    emailVerifiedAt: timestampColumn(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.id] })],
+);
+
+export const applicants = snakeCase.table(
+  "applicants",
+  {
+    id: id(),
+    // userId
+    firstName: text().notNull(),
+    middleName: text(),
+    lastName: text().notNull(),
+    suffix: text(),
+    gender: text({ enum: values(gender) }).notNull(),
+    birthDate: text().notNull(),
+    civilStatus: text({ enum: values(civilStatus) }).notNull(),
+    email: text().notNull().unique(),
+    contactNumber: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check("applicants_gender_check", oneOf(table.gender, values(gender))),
+    check(
+      "applicants_civil_status_check",
+      oneOf(table.civilStatus, values(civilStatus)),
+    ),
+  ],
+);
+
+export const applications = snakeCase.table(
+  "applications",
+  {
+    id: id(),
+    // applicantId
+    // courseId
+    intakeSchoolYear: integer().notNull().unique(),
+    status: text({ enum: values(applicationStatus) }).notNull(),
+    lastCompletedStep: integer().notNull().default(0),
+    submittedAt: timestampColumn().notNull(),
+    consent: integer({ mode: "boolean" }).notNull(),
+    // createdBy
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check(
+      "applications_status_check",
+      oneOf(table.status, values(applicationStatus)),
+    ),
+  ],
+);
+
+export const applicationDocuments = snakeCase.table(
+  "application_documents",
+  {
+    id: id(),
+    // applicationId
+    type: text({ enum: values(applicationDocumentType) }).notNull(),
+    originalName: text().notNull(),
+    path: text().notNull(),
+    mimeType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    status: text({ enum: values(applicationDocumentStatus) }).notNull(),
+    // verifiedBy
+    verifiedAt: timestampColumn(),
+    remarks: text(),
+    uploadedAt: timestampColumn().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check(
+      "application_documents_type_check",
+      oneOf(table.type, values(applicationDocumentType)),
+    ),
+    check(
+      "application_documents_status_check",
+      oneOf(table.status, values(applicationDocumentStatus)),
+    ),
+  ],
+);

@@ -1,8 +1,14 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { type Db, DB } from "../prisma/prisma.module.js";
+import { Injectable } from "@nestjs/common";
+import { InjectDrizzle } from "@nestjs/drizzle";
+import { eq } from "drizzle-orm";
+import type { Database } from "../database/database.js";
+import { applicants } from "../database/schema.js";
 import { Applicant } from "./entities/applicant.entity.js";
-import { Models } from "../prisma/contract.js";
-import { normalizeEmail, rejectDuplicateEmail } from "../lib/utils.js";
+import {
+  hasChanges,
+  normalizeEmail,
+  rejectDuplicateEmail,
+} from "../lib/utils.js";
 
 const toApplicant = ({
   id,
@@ -15,7 +21,7 @@ const toApplicant = ({
   civilStatus,
   email,
   contactNumber,
-}: Models.public_Applicant): Applicant => {
+}: typeof applicants.$inferSelect): Applicant => {
   return {
     id,
     firstName,
@@ -36,10 +42,10 @@ type UpdateApplicantInput = Partial<CreateApplicantInput> & { id: string };
 
 @Injectable()
 export class ApplicantsRepository {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@InjectDrizzle() private readonly database: Database) {}
 
   async findAll(): Promise<Applicant[]> {
-    const rows = await this.db.orm.public.Applicant.all();
+    const rows = await this.database.select().from(applicants);
 
     return rows.map((row) => toApplicant(row));
   }
@@ -57,23 +63,31 @@ export class ApplicantsRepository {
   }: CreateApplicantInput): Promise<Applicant> {
     const normalized = normalizeEmail(email);
 
-    const row = await this.db.orm.public.Applicant.create({
-      firstName,
-      middleName,
-      lastName,
-      suffix,
-      gender,
-      birthDate,
-      civilStatus,
-      email: normalized,
-      contactNumber,
-    }).catch(rejectDuplicateEmail);
+    const [row] = await this.database
+      .insert(applicants)
+      .values({
+        firstName,
+        middleName,
+        lastName,
+        suffix,
+        gender,
+        birthDate,
+        civilStatus,
+        email: normalized,
+        contactNumber,
+      })
+      .returning()
+      .catch(rejectDuplicateEmail);
 
     return toApplicant(row);
   }
 
   async findById(id: string): Promise<Applicant | null> {
-    const row = await this.db.orm.public.Applicant.whereUnique({ id }).first();
+    const [row] = await this.database
+      .select()
+      .from(applicants)
+      .where(eq(applicants.id, id))
+      .limit(1);
 
     return row ? toApplicant(row) : null;
   }
@@ -95,7 +109,7 @@ export class ApplicantsRepository {
 
     const normalized = email ? normalizeEmail(email) : undefined;
 
-    const row = await this.db.orm.public.Applicant.whereUnique({ id }).update({
+    const changes = {
       firstName,
       middleName,
       lastName,
@@ -105,14 +119,24 @@ export class ApplicantsRepository {
       civilStatus,
       email: normalized,
       contactNumber,
-    });
+    };
+    if (!hasChanges(changes)) return currentApplicant;
+
+    const [row] = await this.database
+      .update(applicants)
+      .set(changes)
+      .where(eq(applicants.id, id))
+      .returning();
 
     return row ? toApplicant(row) : null;
   }
 
   async delete(id: string): Promise<boolean> {
-    const row = await this.db.orm.public.Applicant.whereUnique({ id }).delete();
+    const rows = await this.database
+      .delete(applicants)
+      .where(eq(applicants.id, id))
+      .returning({ id: applicants.id });
 
-    return row !== null;
+    return rows.length > 0;
   }
 }

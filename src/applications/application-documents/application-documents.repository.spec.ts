@@ -1,90 +1,76 @@
-import type { Db } from "../../prisma/prisma.module.js";
+import { createTestDatabase } from "../../../tests/helpers/test-database.js";
 import { ApplicationDocumentsRepository } from "./application-documents.repository.js";
 
 describe("ApplicationDocumentsRepository", () => {
-  const first = vi.fn();
-  const update = vi.fn();
-  const del = vi.fn();
-  const ApplicationDocument = {
-    create: vi.fn(),
-    all: vi.fn(),
-    whereUnique: vi.fn(() => ({ first, update, delete: del })),
-  };
-  const repository = new ApplicationDocumentsRepository({
-    orm: { public: { ApplicationDocument } },
-  } as unknown as Db);
+  let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
+  let repository: ApplicationDocumentsRepository;
 
-  const uploadedAt = new Date("2026-11-27T08:00:00.000Z");
-  const row = {
-    id: "d1",
-    type: "identification",
+  const input = {
+    type: "identification" as const,
+    remarks: null,
     originalName: "id.pdf",
     path: "a1b2.pdf",
     mimeType: "application/pdf",
     sizeBytes: 2048,
-    status: "pending",
-    verifiedAt: null,
-    remarks: null,
-    uploadedAt,
+    status: "pending" as const,
+    uploadedAt: "2026-11-27T08:00:00.000Z",
   };
+  const missingId = "00000000-0000-4000-8000-000000000000";
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
+    testDatabase = await createTestDatabase();
+    repository = new ApplicationDocumentsRepository(testDatabase.database);
   });
 
-  it("writes every file field and converts uploadedAt to a Date", async () => {
-    ApplicationDocument.create.mockResolvedValueOnce(row);
-
-    await repository.create({
-      type: "identification",
-      remarks: null,
-      originalName: "id.pdf",
-      path: "a1b2.pdf",
-      mimeType: "application/pdf",
-      sizeBytes: 2048,
-      status: "pending",
-      uploadedAt: "2026-11-27T08:00:00.000Z",
-    });
-
-    expect(ApplicationDocument.create).toHaveBeenCalledWith({
-      type: "identification",
-      remarks: null,
-      originalName: "id.pdf",
-      path: "a1b2.pdf",
-      mimeType: "application/pdf",
-      sizeBytes: 2048,
-      status: "pending",
-      uploadedAt,
-    });
+  beforeEach(async () => {
+    await testDatabase.clear();
   });
 
-  it("maps dates to ISO strings and keeps a null verifiedAt", async () => {
-    ApplicationDocument.all.mockResolvedValueOnce([row]);
+  afterAll(async () => {
+    await testDatabase.close();
+  });
 
-    await expect(repository.findAll()).resolves.toEqual([
-      { ...row, uploadedAt: "2026-11-27T08:00:00.000Z", verifiedAt: null },
-    ]);
+  it("saves every file field and returns ISO dates and a null verifiedAt", async () => {
+    const created = await repository.create(input);
+
+    expect(created).toEqual({
+      ...input,
+      id: expect.any(String),
+      verifiedAt: null,
+    });
+    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(repository.findById(created.id)).resolves.toEqual(created);
+  });
+
+  it("updates the type and remarks", async () => {
+    const created = await repository.create(input);
+
+    await expect(
+      repository.update({ id: created.id, type: "photo", remarks: "Blurry" }),
+    ).resolves.toEqual({ ...created, type: "photo", remarks: "Blurry" });
   });
 
   it("returns null when the document does not exist", async () => {
-    first.mockResolvedValueOnce(null);
-
-    await expect(repository.findById("missing")).resolves.toBeNull();
-  });
-
-  it("returns null on update when the document does not exist", async () => {
-    update.mockResolvedValueOnce(null);
-
+    await expect(repository.findById(missingId)).resolves.toBeNull();
     await expect(
-      repository.update({ id: "missing", remarks: "x" }),
+      repository.update({ id: missingId, remarks: "x" }),
     ).resolves.toBeNull();
   });
 
-  it("reports whether a delete removed a row", async () => {
-    del.mockResolvedValueOnce(row);
-    await expect(repository.delete("d1")).resolves.toBe(true);
+  it("rejects a value outside an enum", async () => {
+    await expect(
+      repository.create({ ...input, type: "unknown" as "photo" }),
+    ).rejects.toMatchObject({
+      cause: {
+        message: "CHECK constraint failed: application_documents_type_check",
+      },
+    });
+  });
 
-    del.mockResolvedValueOnce(null);
-    await expect(repository.delete("missing")).resolves.toBe(false);
+  it("reports whether a delete removed a row", async () => {
+    const { id } = await repository.create(input);
+
+    await expect(repository.delete(id)).resolves.toBe(true);
+    await expect(repository.delete(id)).resolves.toBe(false);
   });
 });

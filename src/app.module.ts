@@ -3,7 +3,8 @@ import { APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { AuthModule } from "./auth/auth.module.js";
-import { PrismaModule } from "./prisma/prisma.module.js";
+import { DrizzleModule } from "@nestjs/drizzle";
+import { drizzle } from "drizzle-orm/node-sqlite";
 import { AuthenticationModule } from "@nestjs/authentication";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import {
@@ -11,7 +12,8 @@ import {
   FileTemplateEngine,
   MailModule,
 } from "@nestjs/mail";
-import { join } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   minutes,
   normalizeIp,
@@ -81,7 +83,17 @@ import { createStorageOptions } from "./storage/storage.config.js";
         };
       },
     }),
-    PrismaModule,
+    DrizzleModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const path = config.getOrThrow<string>("database.path");
+        // SQLite creates the file, but not the folder it goes in.
+        mkdirSync(dirname(path), { recursive: true });
+
+        // Wait up to 5 seconds for a locked database instead of failing at once.
+        return { drizzle, connection: { path, timeout: 5000 } };
+      },
+    }),
     HealthModule,
     UsersModule,
     AuthModule,

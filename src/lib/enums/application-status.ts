@@ -3,7 +3,7 @@ import z from "zod";
 export const applicationStatus = {
   Draft: "draft",
   Submitted: "submitted",
-  UnderReview: "under_review",
+  UnderReview: "under-review",
   Admitted: "admitted",
   Waitlisted: "waitlisted",
   Rejected: "rejected",

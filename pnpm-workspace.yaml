@@ -1,14 +1,7 @@
 allowBuilds:
   esbuild: true
 permissions:
-  '@prisma/orm-postgres':
-    skills: true
   '@scarf/scarf':
     build: true
   '@swc/core':
     build: true
-  prisma:
-    skills: true
-skills:
-  dirs:
-    - .agents/skills

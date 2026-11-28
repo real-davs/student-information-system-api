@@ -23,7 +23,7 @@
 <!-- Delete if not applicable. -->
 
 - [ ] New or changed endpoints are documented in OpenAPI (Zod schema registered with `.meta({ id })`)
-- [ ] Prisma contract changed and `pnpm contract:emit` was run
+- [ ] Schema changed → `pnpm database:generate` run, SQL reviewed and committed
 - [ ] Migration included
 
 ## How to test

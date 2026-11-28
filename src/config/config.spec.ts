@@ -12,6 +12,7 @@ const KEYS = [
   "STORAGE_ROOT",
   "STORAGE_SIGNING_KEY",
   "DATABASE_URL",
+  "DATABASE_PATH",
 ];
 
 describe("config", () => {
@@ -54,6 +55,16 @@ describe("config", () => {
   it("reads the database url from the environment", () => {
     vi.stubEnv("DATABASE_URL", "postgresql://db/test");
 
-    expect(databaseConfig()).toEqual({ url: "postgresql://db/test" });
+    expect(databaseConfig()).toMatchObject({ url: "postgresql://db/test" });
+  });
+
+  it("keeps the SQLite file in src/database by default", () => {
+    expect(databaseConfig()).toMatchObject({ path: "src/database/sis.db" });
+  });
+
+  it("reads the database path from the environment", () => {
+    vi.stubEnv("DATABASE_PATH", "/data/sis.db");
+
+    expect(databaseConfig()).toMatchObject({ path: "/data/sis.db" });
   });
 });

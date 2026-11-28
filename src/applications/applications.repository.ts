@@ -1,7 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { type Db, DB } from "../prisma/prisma.module.js";
-import { Models } from "../prisma/contract.js";
+import { Injectable } from "@nestjs/common";
+import { InjectDrizzle } from "@nestjs/drizzle";
+import { eq } from "drizzle-orm";
+import type { Database } from "../database/database.js";
+import { applications } from "../database/schema.js";
 import { Application } from "./entities/application.entity.js";
+import { hasChanges } from "../lib/utils.js";
 
 const toApplication = ({
   id,
@@ -10,7 +13,7 @@ const toApplication = ({
   lastCompletedStep,
   consent,
   submittedAt,
-}: Models.public_Application): Application => {
+}: typeof applications.$inferSelect): Application => {
   return {
     id,
     intakeSchoolYear,
@@ -27,10 +30,10 @@ type UpdateApplicationInput = Partial<CreateApplicationInput> & { id: string };
 
 @Injectable()
 export class ApplicationsRepository {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@InjectDrizzle() private readonly database: Database) {}
 
   async findAll(): Promise<Application[]> {
-    const rows = await this.db.orm.public.Application.all();
+    const rows = await this.database.select().from(applications);
 
     return rows.map((row) => toApplication(row));
   }
@@ -41,21 +44,26 @@ export class ApplicationsRepository {
     lastCompletedStep,
     consent,
   }: CreateApplicationInput): Promise<Application> {
-    const row = await this.db.orm.public.Application.create({
-      intakeSchoolYear,
-      status,
-      lastCompletedStep,
-      consent,
-      submittedAt: new Date(),
-    });
+    const [row] = await this.database
+      .insert(applications)
+      .values({
+        intakeSchoolYear,
+        status,
+        lastCompletedStep,
+        consent,
+        submittedAt: new Date(),
+      })
+      .returning();
 
     return toApplication(row);
   }
 
   async findById(id: string): Promise<Application | null> {
-    const row = await this.db.orm.public.Application.whereUnique({
-      id,
-    }).first();
+    const [row] = await this.database
+      .select()
+      .from(applications)
+      .where(eq(applications.id, id))
+      .limit(1);
 
     return row ? toApplication(row) : null;
   }
@@ -70,23 +78,24 @@ export class ApplicationsRepository {
     const currentApplication = await this.findById(id);
     if (!currentApplication) return null;
 
-    const row = await this.db.orm.public.Application.whereUnique({ id }).update(
-      {
-        intakeSchoolYear,
-        status,
-        lastCompletedStep,
-        consent,
-      },
-    );
+    const changes = { intakeSchoolYear, status, lastCompletedStep, consent };
+    if (!hasChanges(changes)) return currentApplication;
+
+    const [row] = await this.database
+      .update(applications)
+      .set(changes)
+      .where(eq(applications.id, id))
+      .returning();
 
     return row ? toApplication(row) : null;
   }
 
   async delete(id: string): Promise<boolean> {
-    const row = await this.db.orm.public.Application.whereUnique({
-      id,
-    }).delete();
+    const rows = await this.database
+      .delete(applications)
+      .where(eq(applications.id, id))
+      .returning({ id: applications.id });
 
-    return row !== null;
+    return rows.length > 0;
   }
 }

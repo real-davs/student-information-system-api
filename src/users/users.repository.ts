@@ -1,15 +1,21 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { InjectDrizzle } from "@nestjs/drizzle";
+import { and, eq } from "drizzle-orm";
 import { User } from "./users.schema.js";
-import { type Db, DB } from "../prisma/prisma.module.js";
-import { normalizeEmail, rejectDuplicateEmail } from "../lib/utils.js";
-import { Models } from "../prisma/contract.js";
+import type { Database } from "../database/database.js";
+import { users } from "../database/schema.js";
+import {
+  hasChanges,
+  normalizeEmail,
+  rejectDuplicateEmail,
+} from "../lib/utils.js";
 
 const toUser = ({
   id,
   name,
   email,
   emailVerifiedAt,
-}: Models.public_User): User => ({
+}: typeof users.$inferSelect): User => ({
   id,
   name,
   email,
@@ -27,10 +33,10 @@ type UpdateUserInput = Partial<Omit<CreateUserInput, "passwordHash">> & {
 
 @Injectable()
 export class UsersRepository {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@InjectDrizzle() private readonly database: Database) {}
 
   async findAll(): Promise<User[]> {
-    const rows = await this.db.orm.public.User.all();
+    const rows = await this.database.select().from(users);
 
     return rows.map((user) => toUser(user));
   }
@@ -43,30 +49,32 @@ export class UsersRepository {
   }: CreateUserInput): Promise<User> {
     const normalized = normalizeEmail(email);
 
-    const row = await this.db.orm.public.User.create({
-      name,
-      email: normalized,
-      password: passwordHash,
-      emailVerifiedAt,
-    }).catch(rejectDuplicateEmail);
+    const [row] = await this.database
+      .insert(users)
+      .values({
+        name,
+        email: normalized,
+        password: passwordHash,
+        emailVerifiedAt,
+      })
+      .returning()
+      .catch(rejectDuplicateEmail);
 
     return toUser(row);
   }
 
   async findById(id: string): Promise<User | null> {
-    const row = await this.db.orm.public.User.whereUnique({
-      id,
-    }).first();
+    const [row] = await this.database
+      .select()
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
 
     return row ? toUser(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const normalized = normalizeEmail(email);
-
-    const row = await this.db.orm.public.User.whereUnique({
-      email: normalized,
-    }).first();
+    const row = await this.findRowByEmail(email);
 
     return row ? toUser(row) : null;
   }
@@ -79,38 +87,44 @@ export class UsersRepository {
     const emailChanged =
       normalized !== undefined && normalized !== current.email;
 
-    const row = await this.db.orm.public.User.whereUnique({ id })
-      .update({
-        name,
-        email: normalized,
-        ...(emailChanged && { emailVerifiedAt: null }),
-      })
+    const changes = {
+      name,
+      email: normalized,
+      ...(emailChanged && { emailVerifiedAt: null }),
+    };
+    if (!hasChanges(changes)) return current;
+
+    const [row] = await this.database
+      .update(users)
+      .set(changes)
+      .where(eq(users.id, id))
+      .returning()
       .catch(rejectDuplicateEmail);
 
     return row ? toUser(row) : null;
   }
 
   async delete(id: string): Promise<boolean> {
-    const row = await this.db.orm.public.User.whereUnique({ id }).delete();
+    const rows = await this.database
+      .delete(users)
+      .where(eq(users.id, id))
+      .returning({ id: users.id });
 
-    return row !== null;
+    return rows.length > 0;
   }
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
-    await this.db.orm.public.User.whereUnique({ id }).update({
-      password: passwordHash,
-    });
+    await this.database
+      .update(users)
+      .set({ password: passwordHash })
+      .where(eq(users.id, id));
   }
 
   /** For password sign-in only. */
   async findCredentials(
     email: string,
   ): Promise<{ user: User; password: string } | null> {
-    const normalized = normalizeEmail(email);
-
-    const row = await this.db.orm.public.User.whereUnique({
-      email: normalized,
-    }).first();
+    const row = await this.findRowByEmail(email);
 
     return row ? { user: toUser(row), password: row.password } : null;
   }
@@ -118,11 +132,22 @@ export class UsersRepository {
   /** Only if `email` is still the user's address: a link sent to an old one verifies nothing. */
   async markEmailVerified(id: string, email: string): Promise<boolean> {
     // One conditional update, so the address can't change between a read and the write.
-    const row = await this.db.orm.public.User.where({
-      id,
-      email: normalizeEmail(email),
-    }).update({ emailVerifiedAt: new Date() });
+    const rows = await this.database
+      .update(users)
+      .set({ emailVerifiedAt: new Date() })
+      .where(and(eq(users.id, id), eq(users.email, normalizeEmail(email))))
+      .returning({ id: users.id });
 
-    return row !== null;
+    return rows.length > 0;
+  }
+
+  private async findRowByEmail(email: string) {
+    const [row] = await this.database
+      .select()
+      .from(users)
+      .where(eq(users.email, normalizeEmail(email)))
+      .limit(1);
+
+    return row;
   }
 }

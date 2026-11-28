@@ -5,8 +5,6 @@ import { Public } from "@nestjs/authentication";
 
 @Controller("health")
 export class HealthController {
-  // constructor(private readonly prisma: PrismaService) {}
-
   @Public()
   @Get()
   @ApiOkResponse({ standardSchema: HealthResponseSchema })
