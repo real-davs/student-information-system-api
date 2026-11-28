@@ -12,6 +12,7 @@ import {
   type SessionRecord,
   SessionService,
 } from "@nestjs/authentication";
+import { Can } from "@nestjs/authorization";
 import { CredentialsService } from "./credentials/credentials.service.js";
 import {
   Body,
@@ -85,6 +86,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiNoContentResponse()
   @Post("logout")
+  @Can.Anyone()
   @HttpCode(204)
   async logout(@CurrentSession() session: SessionRecord) {
     await this.sessionsService.revoke(session.id, { userId: session.userId });

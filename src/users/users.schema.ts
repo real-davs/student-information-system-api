@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { role } from "../lib/enums/role.js";
 
 export const user = z
   .object({
@@ -6,6 +7,7 @@ export const user = z
     name: z.string(),
     email: z.email(),
     emailVerifiedAt: z.iso.datetime().nullable(),
+    roles: z.array(z.enum(role)),
   })
   .meta({ id: "User" });
 

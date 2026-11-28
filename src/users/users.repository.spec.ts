@@ -1,6 +1,6 @@
 import { ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
-import { users } from "../database/schema.js";
+import { userRoles, users } from "../database/schema.js";
 import { UsersRepository } from "./users.repository.js";
 
 describe("UsersRepository", () => {
@@ -44,6 +44,7 @@ describe("UsersRepository", () => {
       name: "Ada",
       email: "ada@example.com",
       emailVerifiedAt: null,
+      roles: ["applicant"],
     });
     await expect(repository.findAll()).resolves.toEqual([created]);
     await expect(repository.findById(created.id)).resolves.toEqual(created);
@@ -149,5 +150,85 @@ describe("UsersRepository", () => {
 
     await expect(repository.delete(id)).resolves.toBe(true);
     await expect(repository.delete(id)).resolves.toBe(false);
+  });
+
+  it("stores no user or role when sign-up fails", async () => {
+    await repository.create(input);
+
+    await expect(repository.create(input)).rejects.toThrow(ConflictException);
+
+    await expect(storedRows()).resolves.toHaveLength(1);
+    await expect(
+      testDatabase.database.select().from(userRoles),
+    ).resolves.toHaveLength(1);
+  });
+
+  it("rolls the user back when the role can't be saved", async () => {
+    const client = testDatabase.database.$client;
+    client.exec(
+      "create trigger no_roles before insert on user_roles begin select raise(abort, 'no roles'); end",
+    );
+
+    await expect(repository.create(input)).rejects.toThrow();
+    client.exec("drop trigger no_roles");
+
+    await expect(storedRows()).resolves.toEqual([]);
+  });
+
+  it("grants and revokes roles, listing each user's own", async () => {
+    const ada = await repository.create(input);
+    const grace = await repository.create({
+      ...input,
+      email: "grace@example.com",
+    });
+
+    await repository.grantRole(ada.id, "teacher");
+    await repository.grantRole(ada.id, "teacher");
+    await repository.revokeRole(grace.id, "applicant");
+
+    await expect(repository.findById(ada.id)).resolves.toMatchObject({
+      roles: ["applicant", "teacher"],
+    });
+    await expect(repository.findAll()).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: ada.id,
+          roles: ["applicant", "teacher"],
+        }),
+        expect.objectContaining({ id: grace.id, roles: [] }),
+      ]),
+    );
+  });
+
+  it("keeps the last admin", async () => {
+    const { id } = await repository.create(input);
+    await repository.grantRole(id, "admin");
+
+    await expect(repository.revokeRole(id, "admin")).rejects.toThrow(
+      ConflictException,
+    );
+    await expect(repository.delete(id)).rejects.toThrow(ConflictException);
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      roles: ["admin", "applicant"],
+    });
+  });
+
+  it("lets one of two admins go, with their roles", async () => {
+    const first = await repository.create(input);
+    const second = await repository.create({
+      ...input,
+      email: "grace@example.com",
+    });
+    await repository.grantRole(first.id, "admin");
+    await repository.grantRole(second.id, "admin");
+
+    await expect(repository.delete(first.id)).resolves.toBe(true);
+
+    await expect(
+      testDatabase.database.select().from(userRoles),
+    ).resolves.toHaveLength(2);
+    await expect(repository.revokeRole(second.id, "admin")).rejects.toThrow(
+      ConflictException,
+    );
   });
 });

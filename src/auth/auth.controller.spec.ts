@@ -18,6 +18,7 @@ describe("AuthController", () => {
     name: "Ada",
     email: "ada@example.com",
     emailVerifiedAt: null,
+    roles: ["applicant"],
   };
 
   let controller: AuthController;

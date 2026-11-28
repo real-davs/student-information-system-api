@@ -1,3 +1,6 @@
+import { Authenticate } from "@nestjs/authentication";
+import { Can } from "@nestjs/authorization";
+import { ApplicantRecordsPolicy } from "../../auth/applicant-records.policy.js";
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -30,6 +33,8 @@ import { applicationDocument } from "./entities/application-document.entity.js";
 import z from "zod";
 
 @ApiBearerAuth()
+@Authenticate({ verifiedEmail: true })
+@Can(ApplicantRecordsPolicy, "manage")
 @Controller("application/documents")
 export class ApplicationDocumentsController {
   constructor(

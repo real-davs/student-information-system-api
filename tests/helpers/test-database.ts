@@ -7,6 +7,7 @@ import {
   applications,
   emailTokens,
   sessions,
+  userRoles,
   users,
 } from "../../src/database/schema.js";
 
@@ -21,6 +22,7 @@ export async function createTestDatabase() {
     database,
     clear: async () => {
       for (const table of [
+        userRoles,
         users,
         applicants,
         applications,

@@ -1,26 +1,42 @@
-import { Injectable } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
 import { and, eq } from "drizzle-orm";
 import { User } from "./users.schema.js";
 import type { Database } from "../database/database.js";
-import { users } from "../database/schema.js";
+import { userRoles, users } from "../database/schema.js";
+import { role, type RoleEnum } from "../lib/enums/role.js";
 import {
   hasChanges,
   normalizeEmail,
   rejectDuplicateEmail,
 } from "../lib/utils.js";
 
-const toUser = ({
-  id,
-  name,
-  email,
-  emailVerifiedAt,
-}: typeof users.$inferSelect): User => ({
+const toUser = (
+  { id, name, email, emailVerifiedAt }: typeof users.$inferSelect,
+  roles: RoleEnum[],
+): User => ({
   id,
   name,
   email,
   emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
+  roles: [...roles].sort(),
 });
+
+/** What `database.transaction()` passes to its callback. */
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Throws, rolling the transaction back, if `id` is the only admin. */
+const keepAnAdmin = (tx: Transaction, id: string) => {
+  const admins = tx
+    .select({ userId: userRoles.userId })
+    .from(userRoles)
+    .where(eq(userRoles.role, role.Admin))
+    .all();
+
+  if (admins.length === 1 && admins[0].userId === id) {
+    throw new ConflictException("The last admin can't be removed.");
+  }
+};
 
 type CreateUserInput = Pick<User, "name" | "email"> & {
   passwordHash: string;
@@ -37,8 +53,13 @@ export class UsersRepository {
 
   async findAll(): Promise<User[]> {
     const rows = await this.database.select().from(users);
+    const assigned = await this.database.select().from(userRoles);
+    const rolesByUser = new Map<string, RoleEnum[]>();
+    for (const { userId, role: held } of assigned) {
+      rolesByUser.set(userId, [...(rolesByUser.get(userId) ?? []), held]);
+    }
 
-    return rows.map((user) => toUser(user));
+    return rows.map((user) => toUser(user, rolesByUser.get(user.id) ?? []));
   }
 
   async create({
@@ -49,18 +70,29 @@ export class UsersRepository {
   }: CreateUserInput): Promise<User> {
     const normalized = normalizeEmail(email);
 
-    const [row] = await this.database
-      .insert(users)
-      .values({
-        name,
-        email: normalized,
-        password: passwordHash,
-        emailVerifiedAt,
-      })
-      .returning()
-      .catch(rejectDuplicateEmail);
+    try {
+      // node:sqlite transactions are synchronous: they commit when the callback
+      // returns, so it must not be async.
+      return this.database.transaction((tx) => {
+        const row = tx
+          .insert(users)
+          .values({
+            name,
+            email: normalized,
+            password: passwordHash,
+            emailVerifiedAt,
+          })
+          .returning()
+          .get();
+        tx.insert(userRoles)
+          .values({ userId: row.id, role: role.Applicant })
+          .run();
 
-    return toUser(row);
+        return toUser(row, [role.Applicant]);
+      });
+    } catch (error) {
+      return rejectDuplicateEmail(error);
+    }
   }
 
   async findById(id: string): Promise<User | null> {
@@ -70,13 +102,13 @@ export class UsersRepository {
       .where(eq(users.id, id))
       .limit(1);
 
-    return row ? toUser(row) : null;
+    return row ? this.withRoles(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
     const row = await this.findRowByEmail(email);
 
-    return row ? toUser(row) : null;
+    return row ? this.withRoles(row) : null;
   }
 
   async update({ id, name, email }: UpdateUserInput): Promise<User | null> {
@@ -101,16 +133,46 @@ export class UsersRepository {
       .returning()
       .catch(rejectDuplicateEmail);
 
-    return row ? toUser(row) : null;
+    return row ? this.withRoles(row) : null;
   }
 
   async delete(id: string): Promise<boolean> {
-    const rows = await this.database
-      .delete(users)
-      .where(eq(users.id, id))
-      .returning({ id: users.id });
+    // One transaction, so two requests can't each remove the other last admin.
+    return this.database.transaction(
+      (tx) => {
+        keepAnAdmin(tx, id);
 
-    return rows.length > 0;
+        const rows = tx
+          .delete(users)
+          .where(eq(users.id, id))
+          .returning({ id: users.id })
+          .all();
+
+        return rows.length > 0;
+      },
+      { behavior: "immediate" },
+    );
+  }
+
+  /** Granting a role the user already has changes nothing. */
+  async grantRole(userId: string, granted: RoleEnum): Promise<void> {
+    await this.database
+      .insert(userRoles)
+      .values({ userId, role: granted })
+      .onConflictDoNothing();
+  }
+
+  async revokeRole(userId: string, revoked: RoleEnum): Promise<void> {
+    this.database.transaction(
+      (tx) => {
+        if (revoked === role.Admin) keepAnAdmin(tx, userId);
+
+        tx.delete(userRoles)
+          .where(and(eq(userRoles.userId, userId), eq(userRoles.role, revoked)))
+          .run();
+      },
+      { behavior: "immediate" },
+    );
   }
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
@@ -126,7 +188,9 @@ export class UsersRepository {
   ): Promise<{ user: User; password: string } | null> {
     const row = await this.findRowByEmail(email);
 
-    return row ? { user: toUser(row), password: row.password } : null;
+    return row
+      ? { user: await this.withRoles(row), password: row.password }
+      : null;
   }
 
   /** Only if `email` is still the user's address: a link sent to an old one verifies nothing. */
@@ -139,6 +203,18 @@ export class UsersRepository {
       .returning({ id: users.id });
 
     return rows.length > 0;
+  }
+
+  private async withRoles(row: typeof users.$inferSelect): Promise<User> {
+    const assigned = await this.database
+      .select({ role: userRoles.role })
+      .from(userRoles)
+      .where(eq(userRoles.userId, row.id));
+
+    return toUser(
+      row,
+      assigned.map((entry) => entry.role),
+    );
   }
 
   private async findRowByEmail(email: string) {

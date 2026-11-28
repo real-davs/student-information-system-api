@@ -23,6 +23,7 @@ class InMemoryUsers {
       email: input.email,
       password: input.passwordHash,
       emailVerifiedAt: null,
+      roles: ["applicant" as const],
     };
     this.rows.set(row.id, row);
     return toUser(row);
@@ -71,11 +72,12 @@ class InMemoryUsers {
   }
 }
 
-const toUser = ({ id, name, email, emailVerifiedAt }: User): User => ({
+const toUser = ({ id, name, email, emailVerifiedAt, roles }: User): User => ({
   id,
   name,
   email,
   emailVerifiedAt,
+  roles,
 });
 
 describe("Auth (e2e)", () => {
@@ -153,6 +155,7 @@ describe("Auth (e2e)", () => {
         name: "Ada",
         email,
         emailVerifiedAt: null,
+        roles: ["applicant"],
       },
     });
 
@@ -180,6 +183,7 @@ describe("Auth (e2e)", () => {
       name: "Grace",
       email: grace,
       emailVerifiedAt: null,
+      roles: ["applicant"],
     });
     expect(registration.headers["set-cookie"]).toBeUndefined();
     const verification = await tokenFrom("/verify-email", grace);
@@ -201,6 +205,8 @@ describe("Auth (e2e)", () => {
 
     await users().expect(403);
     await post("auth/email/verify", { token: verification }).expect(200);
+    // Listing every account is for admins.
+    await users().expect(403);
 
     const ada = (await app.get(UsersRepository).findByEmail(email))!;
     await rename(ada.id, { email: "taken-over@example.com" }).expect(403);

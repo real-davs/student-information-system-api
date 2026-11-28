@@ -14,6 +14,7 @@ import { applicationDocumentType } from "../lib/enums/application-document-type.
 import { applicationStatus } from "../lib/enums/application-status.js";
 import { civilStatus } from "../lib/enums/civil-status.js";
 import { gender } from "../lib/enums/gender.js";
+import { role } from "../lib/enums/role.js";
 
 /** The enum's values as the non-empty tuple that `text({ enum })` expects. */
 const values = <T extends Record<string, string>>(enumObject: T) =>
@@ -58,6 +59,20 @@ export const users = snakeCase.table(
     updatedAt: updatedAt(),
   },
   (table) => [primaryKey({ columns: [table.id] })],
+);
+
+export const userRoles = snakeCase.table(
+  "user_roles",
+  {
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text({ enum: values(role) }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.role] }),
+    check("user_roles_role_check", oneOf(table.role, values(role))),
+  ],
 );
 
 export const applicants = snakeCase.table(

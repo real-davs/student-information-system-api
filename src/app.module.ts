@@ -6,6 +6,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { DrizzleModule } from "@nestjs/drizzle";
 import { drizzle } from "drizzle-orm/node-sqlite";
 import { AuthenticationModule } from "@nestjs/authentication";
+import { AuthorizationModule } from "@nestjs/authorization";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import {
   FileMailTransport,
@@ -83,6 +84,9 @@ import { createStorageOptions } from "./storage/storage.config.js";
         };
       },
     }),
+    // After AuthenticationModule: its guard sets the user this one checks.
+    // It denies every route that declares no check.
+    AuthorizationModule.forRoot(),
     DrizzleModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
