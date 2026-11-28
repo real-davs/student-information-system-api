@@ -13,7 +13,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/main.ts", "src/prisma/**", "src/**/*.spec.ts"],
+      exclude: ["src/main.ts", "src/**/*.spec.ts"],
     },
   },
   // Vitest's esbuild doesn't emit decorator metadata, which Nest DI needs.
