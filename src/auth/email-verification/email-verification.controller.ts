@@ -1,4 +1,9 @@
 import {
+  ApiAcceptedResponse,
+  ApiBearerAuth,
+  ApiOkResponse,
+} from "@nestjs/swagger";
+import {
   BadRequestException,
   Body,
   ConflictException,
@@ -12,7 +17,12 @@ import {
   Public,
 } from "@nestjs/authentication";
 import { type User } from "../../users/users.schema.js";
-import { type VerifyEmailDto, verifyEmailSchema } from "../auth.schema.js";
+import {
+  type EmailVerificationResponse,
+  emailVerificationResponseSchema,
+  type VerifyEmailDto,
+  verifyEmailSchema,
+} from "../auth.schema.js";
 
 @Controller("auth/email")
 export class EmailVerificationController {
@@ -22,9 +32,12 @@ export class EmailVerificationController {
 
   // Called by the page the link opens, which POSTs the token from its URL.
   @Public()
+  @ApiOkResponse({ standardSchema: emailVerificationResponseSchema })
   @Post("verify")
   @HttpCode(200)
-  async verify(@Body({ schema: verifyEmailSchema }) body: VerifyEmailDto) {
+  async verify(
+    @Body({ schema: verifyEmailSchema }) body: VerifyEmailDto,
+  ): Promise<EmailVerificationResponse> {
     const verified = await this.emailVerificationService.verify(body.token);
     if (!verified) {
       throw new BadRequestException("Invalid or expired link");
@@ -33,6 +46,8 @@ export class EmailVerificationController {
   }
 
   // "Send the link again", to the signed-in customer's current address.
+  @ApiBearerAuth()
+  @ApiAcceptedResponse()
   @Post("verification-notification")
   @HttpCode(202)
   async resend(@CurrentUser() user: User) {

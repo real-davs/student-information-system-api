@@ -1,0 +1,120 @@
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import type { OpenAPIObject } from "@nestjs/swagger";
+import { AppModule } from "../src/app.module.js";
+import { configureApp } from "../src/app.setup.js";
+import { createOpenApiDocument } from "../src/openapi/openapi.js";
+
+const PUBLIC = [
+  "GET /api/v1/health",
+  "POST /api/v1/auth/sign-up",
+  "POST /api/v1/auth/sign-in",
+  "POST /api/v1/auth/email/verify",
+  "POST /api/v1/auth/password/forgot",
+  "POST /api/v1/auth/password/reset",
+];
+
+// Success responses that send no body.
+const EMPTY = [
+  "POST /api/v1/auth/logout",
+  "POST /api/v1/auth/email/verification-notification",
+  "POST /api/v1/auth/password/forgot",
+  "DELETE /api/v1/users/{id}",
+  "DELETE /api/v1/applicants/{id}",
+  "DELETE /api/v1/applications/{id}",
+  "DELETE /api/v1/application/documents/{id}",
+];
+
+const LISTS = [
+  "GET /api/v1/users",
+  "GET /api/v1/applicants",
+  "GET /api/v1/applications",
+  "GET /api/v1/application/documents",
+];
+
+describe("OpenAPI document (e2e)", () => {
+  let app: NestExpressApplication;
+  let document: OpenAPIObject;
+  let operations: [string, any][];
+
+  beforeAll(async () => {
+    app = await NestFactory.create<NestExpressApplication>(AppModule, {
+      logger: false,
+    });
+    configureApp(app);
+    await app.init();
+
+    document = createOpenApiDocument(app);
+    operations = Object.entries(document.paths).flatMap(([path, item]) =>
+      Object.entries(item).map(([method, operation]): [string, any] => [
+        `${method.toUpperCase()} ${path}`,
+        operation,
+      ]),
+    );
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const success = (operation: any) =>
+    Object.entries<any>(operation.responses).filter(([status]) =>
+      status.startsWith("2"),
+    );
+
+  const schemaOf = (response: any) =>
+    response.content?.["application/json"]?.schema;
+
+  it("documents a success response for every operation", () => {
+    for (const [name, operation] of operations) {
+      const responses = success(operation);
+      expect(responses, name).toHaveLength(1);
+
+      const schema = schemaOf(responses[0][1]);
+      if (EMPTY.includes(name)) expect(schema, name).toBeUndefined();
+      else expect(schema, name).toBeDefined();
+    }
+  });
+
+  it("documents lists as arrays", () => {
+    const byName = new Map(operations);
+
+    for (const name of LISTS) {
+      expect(schemaOf(success(byName.get(name))[0][1]), name).toMatchObject({
+        type: "array",
+        items: { $ref: expect.any(String) },
+      });
+    }
+  });
+
+  it("resolves every schema reference", () => {
+    const refs = [
+      ...JSON.stringify(document).matchAll(/"\$ref":"([^"]+)"/g),
+    ].map(([, ref]) => ref);
+
+    expect(refs.length).toBeGreaterThan(0);
+    for (const ref of refs) {
+      const name = ref.replace("#/components/schemas/", "");
+      expect(document.components?.schemas, ref).toHaveProperty([name]);
+    }
+  });
+
+  it("requires a bearer token on protected operations only", () => {
+    expect(document.components?.securitySchemes).toHaveProperty("bearer");
+
+    for (const [name, operation] of operations) {
+      if (PUBLIC.includes(name)) {
+        expect(operation.security ?? [], name).toEqual([]);
+      } else {
+        expect(operation.security, name).toEqual([{ bearer: [] }]);
+      }
+    }
+  });
+
+  it("leaves the storage path out of documents", () => {
+    expect(document.components?.schemas?.ApplicationDocument).toBeDefined();
+    expect(
+      document.components?.schemas?.ApplicationDocument,
+    ).not.toHaveProperty("properties.path");
+  });
+});

@@ -10,7 +10,6 @@ describe("ApplicationDocumentsService", () => {
     id: "00000000-0000-4000-8000-000000000003",
     type: "identification",
     originalName: "id.pdf",
-    path: "a1b2.pdf",
     mimeType: "application/pdf",
     sizeBytes: 2048,
     status: "pending",

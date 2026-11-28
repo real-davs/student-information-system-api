@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   DocumentBuilder,
+  type OpenAPIObject,
   SwaggerModule,
   type StandardSchemaConverter,
 } from "@nestjs/swagger";
@@ -25,23 +26,27 @@ export const zodSchemaConverter: StandardSchemaConverter = (
   return { schema: converted.schema, components: converted.components };
 };
 
+/** The OpenAPI document for every route, built from the app's configuration. */
+export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
+  const config = app.get(ConfigService);
+
+  const document = new DocumentBuilder()
+    .setTitle(config.getOrThrow<string>("app.name"))
+    .setVersion(config.getOrThrow<string>("api.version"))
+    // Tokens are random session ids, not the JWTs Swagger assumes by default.
+    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "opaque" })
+    .build();
+
+  return SwaggerModule.createDocument(app, document, {
+    standardSchemaConverter: zodSchemaConverter,
+  });
+}
+
 /**
  * Builds the OpenAPI document and serves the Swagger UI.
  */
 export function setupOpenApi(app: INestApplication): void {
-  const config = app.get(ConfigService);
-  const prefix = config.getOrThrow<string>("api.prefix");
-  const version = config.getOrThrow<string>("api.version");
+  const prefix = app.get(ConfigService).getOrThrow<string>("api.prefix");
 
-  const document = new DocumentBuilder()
-    .setTitle(config.getOrThrow<string>("app.name"))
-    .setVersion(version)
-    .build();
-
-  const documentFactory = () =>
-    SwaggerModule.createDocument(app, document, {
-      standardSchemaConverter: zodSchemaConverter,
-    });
-
-  SwaggerModule.setup(prefix, app, documentFactory);
+  SwaggerModule.setup(prefix, app, () => createOpenApiDocument(app));
 }

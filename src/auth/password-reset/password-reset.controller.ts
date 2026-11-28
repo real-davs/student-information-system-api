@@ -1,3 +1,4 @@
+import { ApiAcceptedResponse, ApiOkResponse } from "@nestjs/swagger";
 import {
   BadRequestException,
   Body,
@@ -11,6 +12,8 @@ import {
   type ResetPasswordDto,
   type EmailDto,
   resetPasswordSchema,
+  type PasswordResetResponse,
+  passwordResetResponseSchema,
 } from "../auth.schema.js";
 import { accountEmail } from "../account-email.js";
 import { minutes, Throttle } from "@nestjs/throttler";
@@ -27,6 +30,7 @@ export class PasswordResetController {
     // Per address, from any IP address.
     account: { limit: 3, ttl: minutes(15), getTracker: accountEmail },
   })
+  @ApiAcceptedResponse()
   @Post("password/forgot")
   @HttpCode(202)
   forgot(@Body({ schema: emailSchema }) body: EmailDto) {
@@ -34,9 +38,12 @@ export class PasswordResetController {
   }
 
   // Called by the page the link opens, with the token from its URL and the new password.
+  @ApiOkResponse({ standardSchema: passwordResetResponseSchema })
   @Post("password/reset")
   @HttpCode(200)
-  async reset(@Body({ schema: resetPasswordSchema }) body: ResetPasswordDto) {
+  async reset(
+    @Body({ schema: resetPasswordSchema }) body: ResetPasswordDto,
+  ): Promise<PasswordResetResponse> {
     const result = await this.passwordResetService.reset(
       body.token,
       body.password,
