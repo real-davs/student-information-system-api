@@ -1,9 +1,12 @@
 import { CurrentUser } from "@nestjs/authentication";
 import { Controller, Get } from "@nestjs/common";
-import { type User } from "../users.schema.js";
+import { type User, user as userSchema } from "../users.schema.js";
+import { ApiBearerAuth, ApiOkResponse } from "@nestjs/swagger";
 
+@ApiBearerAuth()
 @Controller()
 export class MeController {
+  @ApiOkResponse({ standardSchema: userSchema })
   @Get(["me", "auth/user"])
   me(@CurrentUser() user: User) {
     return user;

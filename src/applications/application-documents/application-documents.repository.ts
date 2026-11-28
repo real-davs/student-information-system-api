@@ -10,7 +10,6 @@ const toApplicationDocument = ({
   //   applicationId,
   type,
   originalName,
-  path,
   mimeType,
   sizeBytes,
   status,
@@ -25,7 +24,6 @@ const toApplicationDocument = ({
     // applicationId,
     type,
     originalName,
-    path,
     mimeType,
     sizeBytes,
     status,
@@ -43,12 +41,11 @@ type CreateApplicationDocumentInput = Pick<
   | "type"
   | "remarks"
   | "originalName"
-  | "path"
   | "mimeType"
   | "sizeBytes"
   | "status"
   | "uploadedAt"
->;
+> & { path: string }; // The storage key: saved, never returned.
 
 type UpdateApplicationDocumentInput = { id: string } & Partial<
   Pick<ApplicationDocument, "type" | "remarks">

@@ -1,4 +1,5 @@
 import z from "zod";
+import { user } from "../users/users.schema.js";
 
 export const signupSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -28,3 +29,20 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(12).max(128),
 });
 export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
+
+export const signInResponseSchema = z
+  .object({ token: z.string(), expiresAt: z.iso.datetime(), user })
+  .meta({ id: "SignInResponse" });
+export type SignInResponse = z.infer<typeof signInResponseSchema>;
+
+export const emailVerificationResponseSchema = z
+  .object({ email: z.email(), emailVerified: z.literal(true) })
+  .meta({ id: "EmailVerificationResponse" });
+export type EmailVerificationResponse = z.infer<
+  typeof emailVerificationResponseSchema
+>;
+
+export const passwordResetResponseSchema = z
+  .object({ reset: z.literal(true) })
+  .meta({ id: "PasswordResetResponse" });
+export type PasswordResetResponse = z.infer<typeof passwordResetResponseSchema>;

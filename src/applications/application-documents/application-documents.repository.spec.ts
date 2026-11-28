@@ -1,3 +1,4 @@
+import { applicationDocuments } from "../../database/schema.js";
 import { createTestDatabase } from "../../../tests/helpers/test-database.js";
 import { ApplicationDocumentsRepository } from "./application-documents.repository.js";
 
@@ -30,16 +31,22 @@ describe("ApplicationDocumentsRepository", () => {
     await testDatabase.close();
   });
 
-  it("saves every file field and returns ISO dates and a null verifiedAt", async () => {
+  it("saves every file field and returns all but the storage path", async () => {
     const created = await repository.create(input);
+    const { path, ...returned } = input;
 
     expect(created).toEqual({
-      ...input,
+      ...returned,
       id: expect.any(String),
       verifiedAt: null,
     });
     await expect(repository.findAll()).resolves.toEqual([created]);
     await expect(repository.findById(created.id)).resolves.toEqual(created);
+    await expect(
+      testDatabase.database
+        .select({ path: applicationDocuments.path })
+        .from(applicationDocuments),
+    ).resolves.toEqual([{ path }]);
   });
 
   it("updates the type and remarks", async () => {

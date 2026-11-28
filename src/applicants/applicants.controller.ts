@@ -1,4 +1,9 @@
 import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+} from "@nestjs/swagger";
+import {
   Controller,
   Get,
   Post,
@@ -16,11 +21,15 @@ import {
   updateApplicantSchema,
   type UpdateApplicantDto,
 } from "./dto/update-applicant.dto.js";
+import { applicant } from "./entities/applicant.entity.js";
+import z from "zod";
 
+@ApiBearerAuth()
 @Controller("applicants")
 export class ApplicantsController {
   constructor(private readonly applicantsService: ApplicantsService) {}
 
+  @ApiCreatedResponse({ standardSchema: applicant })
   @Post()
   create(
     @Body({ schema: createApplicantSchema })
@@ -29,16 +38,19 @@ export class ApplicantsController {
     return this.applicantsService.create(createApplicantDto);
   }
 
+  @ApiOkResponse({ standardSchema: z.array(applicant) })
   @Get()
   findAll() {
     return this.applicantsService.findAll();
   }
 
+  @ApiOkResponse({ standardSchema: applicant })
   @Get(":id")
   findOne(@Param("id") id: string) {
     return this.applicantsService.findOne(id);
   }
 
+  @ApiOkResponse({ standardSchema: applicant })
   @Patch(":id")
   update(
     @Param("id") id: string,
@@ -48,6 +60,7 @@ export class ApplicantsController {
     return this.applicantsService.update(id, updateApplicantDto);
   }
 
+  @ApiOkResponse()
   @Delete(":id")
   remove(@Param("id") id: string) {
     return this.applicantsService.remove(id);

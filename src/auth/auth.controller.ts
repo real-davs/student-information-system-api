@@ -1,4 +1,10 @@
 import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+} from "@nestjs/swagger";
+import {
   Authenticate,
   CurrentSession,
   EmailVerificationService,
@@ -17,10 +23,12 @@ import {
 import {
   type SigninDto,
   signinSchema,
+  type SignInResponse,
+  signInResponseSchema,
   type SignupDto,
   signupSchema,
 } from "./auth.schema.js";
-import { User } from "../users/users.schema.js";
+import { type User, user as userSchema } from "../users/users.schema.js";
 import { hours, minutes, SkipThrottle, Throttle } from "@nestjs/throttler";
 
 @Public()
@@ -34,6 +42,7 @@ export class AuthController {
 
   @SkipThrottle({ account: true })
   @Throttle({ default: { limit: 10, ttl: hours(1) } })
+  @ApiCreatedResponse({ standardSchema: userSchema })
   @Post("sign-up")
   async signUp(@Body({ schema: signupSchema }) body: SignupDto): Promise<User> {
     const user = await this.credentialsService.register(
@@ -52,9 +61,12 @@ export class AuthController {
     default: { limit: 30, ttl: minutes(15) },
     account: { limit: 5, ttl: minutes(15) },
   })
+  @ApiOkResponse({ standardSchema: signInResponseSchema })
   @Post("sign-in")
   @HttpCode(200)
-  async signIn(@Body({ schema: signinSchema }) body: SigninDto) {
+  async signIn(
+    @Body({ schema: signinSchema }) body: SigninDto,
+  ): Promise<SignInResponse> {
     const user = await this.credentialsService.verify(
       body.email,
       body.password,
@@ -70,6 +82,8 @@ export class AuthController {
   }
 
   @Authenticate()
+  @ApiBearerAuth()
+  @ApiNoContentResponse()
   @Post("logout")
   @HttpCode(204)
   async logout(@CurrentSession() session: SessionRecord) {

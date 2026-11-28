@@ -1,4 +1,9 @@
 import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+} from "@nestjs/swagger";
+import {
   BadRequestException,
   Body,
   Controller,
@@ -21,13 +26,17 @@ import {
   type UpdateApplicationDocumentDto,
   updateApplicationDocumentSchema,
 } from "./dto/update-application-document.dto.js";
+import { applicationDocument } from "./entities/application-document.entity.js";
+import z from "zod";
 
+@ApiBearerAuth()
 @Controller("application/documents")
 export class ApplicationDocumentsController {
   constructor(
     private readonly applicationDocumentsService: ApplicationDocumentsService,
   ) {}
 
+  @ApiCreatedResponse({ standardSchema: applicationDocument })
   @Post()
   @UseInterceptors(
     FileInterceptor("file", {
@@ -57,16 +66,19 @@ export class ApplicationDocumentsController {
     );
   }
 
+  @ApiOkResponse({ standardSchema: z.array(applicationDocument) })
   @Get()
   findAll() {
     return this.applicationDocumentsService.findAll();
   }
 
+  @ApiOkResponse({ standardSchema: applicationDocument })
   @Get(":id")
   findOne(@Param("id") id: string) {
     return this.applicationDocumentsService.findOne(id);
   }
 
+  @ApiOkResponse({ standardSchema: applicationDocument })
   @Patch(":id")
   update(
     @Param("id") id: string,
@@ -79,6 +91,7 @@ export class ApplicationDocumentsController {
     );
   }
 
+  @ApiOkResponse()
   @Delete(":id")
   remove(@Param("id") id: string) {
     return this.applicationDocumentsService.remove(id);
