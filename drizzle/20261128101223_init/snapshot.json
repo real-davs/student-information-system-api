@@ -1,602 +1,400 @@
 {
-  "type": "base",
-  "version": "10",
-  "dialect": "postgres",
-  "id": "f5b23182-949d-4170-aefa-032ed07b3a3c",
+  "version": "7",
+  "dialect": "sqlite",
+  "id": "3a601155-795c-4c8f-80be-0dfd17149472",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
-  "footprints": [
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "applicants"
-      ],
-      "writes": [
-        "s|tbl|public.applicants",
-        "n|tbl|public.applicants",
-        "e|tbl|public.applicants",
-        "n|rel|public.applicants",
-        "n|type|public.applicants",
-        "n|rel|public.applicants_pkey",
-        "n|rel|public.applicants_email_key"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "application_documents"
-      ],
-      "writes": [
-        "s|tbl|public.application_documents",
-        "n|tbl|public.application_documents",
-        "e|tbl|public.application_documents",
-        "n|rel|public.application_documents",
-        "n|type|public.application_documents",
-        "n|rel|public.application_documents_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "applications"
-      ],
-      "writes": [
-        "s|tbl|public.applications",
-        "n|tbl|public.applications",
-        "e|tbl|public.applications",
-        "n|rel|public.applications",
-        "n|type|public.applications",
-        "n|rel|public.applications_pkey",
-        "n|rel|public.applications_intake_school_year_key"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "users"
-      ],
-      "writes": [
-        "s|tbl|public.users",
-        "n|tbl|public.users",
-        "e|tbl|public.users",
-        "n|rel|public.users",
-        "n|type|public.users",
-        "n|rel|public.users_pkey",
-        "n|rel|public.users_email_key"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    }
-  ],
   "ddl": [
     {
-      "schema": "public",
       "name": "applicants",
-      "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
-      "schema": "public",
       "name": "application_documents",
-      "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
-      "schema": "public",
       "name": "applications",
-      "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
-      "schema": "public",
       "name": "users",
-      "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "id",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "first_name",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "middle_name",
       "type": "text",
-      "typeSchema": null,
       "notNull": false,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "last_name",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "suffix",
       "type": "text",
-      "typeSchema": null,
       "notNull": false,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "gender",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "birth_date",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "civil_status",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "email",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "contact_number",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "created_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
+      "autoincrement": false,
+      "default": "(cast(unixepoch('subsec') * 1000 as integer))",
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "updated_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "id",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "type",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "original_name",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "path",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "mime_type",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "size_bytes",
       "type": "integer",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "status",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "verified_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": false,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "remarks",
       "type": "text",
-      "typeSchema": null,
       "notNull": false,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "uploaded_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "id",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "intake_school_year",
-      "type": "smallint",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "status",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "last_completed_step",
-      "type": "smallint",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": "0",
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "submitted_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "consent",
-      "type": "boolean",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "created_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
+      "autoincrement": false,
+      "default": "(cast(unixepoch('subsec') * 1000 as integer))",
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "updated_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "id",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "email",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "name",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "password",
       "type": "text",
-      "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "email_verified_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": false,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "created_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
+      "autoincrement": false,
+      "default": "(cast(unixepoch('subsec') * 1000 as integer))",
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "users",
       "name": "updated_at",
-      "type": "timestamp(3) with time zone",
-      "typeSchema": null,
+      "type": "integer",
       "notNull": true,
-      "dimensions": 0,
+      "autoincrement": false,
       "default": null,
       "generated": null,
-      "identity": null,
       "entityType": "columns"
     },
     {
-      "schema": "public",
       "table": "applicants",
-      "name": "applicants_pkey",
+      "name": "applicants_pk",
       "columns": [
         "id"
       ],
@@ -604,9 +402,8 @@
       "entityType": "pks"
     },
     {
-      "schema": "public",
       "table": "application_documents",
-      "name": "application_documents_pkey",
+      "name": "application_documents_pk",
       "columns": [
         "id"
       ],
@@ -614,9 +411,8 @@
       "entityType": "pks"
     },
     {
-      "schema": "public",
       "table": "applications",
-      "name": "applications_pkey",
+      "name": "applications_pk",
       "columns": [
         "id"
       ],
@@ -624,9 +420,8 @@
       "entityType": "pks"
     },
     {
-      "schema": "public",
       "table": "users",
-      "name": "users_pkey",
+      "name": "users_pk",
       "columns": [
         "id"
       ],
@@ -634,72 +429,62 @@
       "entityType": "pks"
     },
     {
-      "schema": "public",
       "table": "applicants",
-      "name": "applicants_email_key",
-      "nameExplicit": false,
+      "name": "applicants_email_unique",
       "columns": [
         "email"
       ],
-      "nullsNotDistinct": false,
+      "nameExplicit": false,
       "entityType": "uniques"
     },
     {
-      "schema": "public",
       "table": "applications",
-      "name": "applications_intake_school_year_key",
-      "nameExplicit": false,
+      "name": "applications_intake_school_year_unique",
       "columns": [
         "intake_school_year"
       ],
-      "nullsNotDistinct": false,
+      "nameExplicit": false,
       "entityType": "uniques"
     },
     {
-      "schema": "public",
       "table": "users",
-      "name": "users_email_key",
-      "nameExplicit": false,
+      "name": "users_email_unique",
       "columns": [
         "email"
       ],
-      "nullsNotDistinct": false,
+      "nameExplicit": false,
       "entityType": "uniques"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "applicants_gender_check",
       "value": "\"gender\" in ('male', 'female', 'prefer-not-to-say')",
       "entityType": "checks"
     },
     {
-      "schema": "public",
       "table": "applicants",
       "name": "applicants_civil_status_check",
       "value": "\"civil_status\" in ('single', 'married', 'widowed', 'separated', 'annulled', 'divorced')",
       "entityType": "checks"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "application_documents_type_check",
       "value": "\"type\" in ('identification', 'transcript', 'photo', 'other')",
       "entityType": "checks"
     },
     {
-      "schema": "public",
       "table": "application_documents",
       "name": "application_documents_status_check",
       "value": "\"status\" in ('pending', 'verified', 'rejected')",
       "entityType": "checks"
     },
     {
-      "schema": "public",
       "table": "applications",
       "name": "applications_status_check",
       "value": "\"status\" in ('draft', 'submitted', 'under-review', 'admitted', 'waitlisted', 'rejected')",
       "entityType": "checks"
     }
-  ]
+  ],
+  "renames": []
 }

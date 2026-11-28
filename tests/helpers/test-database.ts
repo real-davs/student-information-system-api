@@ -1,26 +1,32 @@
-import { PGlite } from "@electric-sql/pglite";
-import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { drizzle } from "drizzle-orm/node-sqlite";
+import { migrate } from "drizzle-orm/node-sqlite/migrator";
 import { join } from "node:path";
-import type { Database } from "../../src/database/database.js";
+import {
+  applicants,
+  applicationDocuments,
+  applications,
+  users,
+} from "../../src/database/schema.js";
 
-/** An in-process PostgreSQL with the committed migrations applied. */
+/** An in-memory SQLite database with the committed migrations applied. */
 export async function createTestDatabase() {
-  const client = new PGlite();
-  const database = drizzle({ client });
-  await migrate(database, {
+  const database = drizzle({ connection: ":memory:" });
+  migrate(database, {
     migrationsFolder: join(import.meta.dirname, "../../drizzle"),
   });
 
   return {
-    // The query API is the same as node-postgres; only the driver differs.
-    database: database as unknown as Database,
+    database,
     clear: async () => {
-      await database.execute(
-        sql`truncate users, applicants, applications, application_documents`,
-      );
+      for (const table of [
+        users,
+        applicants,
+        applications,
+        applicationDocuments,
+      ]) {
+        await database.delete(table);
+      }
     },
-    close: () => client.close(),
+    close: async () => database.$client.close(),
   };
 }

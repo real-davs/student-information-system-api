@@ -19,7 +19,7 @@ describe("rejectDuplicateEmail", () => {
   it("turns a wrapped unique violation into a conflict", () => {
     // The shape of DrizzleQueryError: the driver's error is the cause.
     const error = new Error("Failed query", {
-      cause: Object.assign(new Error("duplicate"), { code: "23505" }),
+      cause: Object.assign(new Error("duplicate"), { errcode: 2067 }),
     });
 
     expect(() => rejectDuplicateEmail(error)).toThrow(ConflictException);

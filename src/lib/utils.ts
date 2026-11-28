@@ -3,14 +3,14 @@ import { ConflictException } from "@nestjs/common";
 export const normalizeEmail = (email: string) =>
   email.trim().normalize("NFC").toLowerCase();
 
-/** Postgres unique_violation. Drizzle puts the driver's error in `cause`. */
+/** SQLITE_CONSTRAINT_UNIQUE. Drizzle puts the driver's error in `cause`. */
 const isUniqueViolation = (error: unknown): boolean => {
   for (
-    let current = error as { code?: unknown; cause?: unknown } | null;
+    let current = error as { errcode?: unknown; cause?: unknown } | null;
     current;
     current = current.cause as typeof current
   ) {
-    if (current.code === "23505") return true;
+    if (current.errcode === 2067) return true;
   }
   return false;
 };

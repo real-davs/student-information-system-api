@@ -39,14 +39,12 @@
     "@nestjs/swagger": "^12.1.2",
     "@nestjs/throttler": "^6.8.0",
     "drizzle-orm": "1.0.0-rc.6",
-    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "^4.6.7",
     "zod-openapi": "^6.0.2"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.0",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.6.0",
@@ -54,7 +52,6 @@
     "@swc/core": "^1.16.22",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
-    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^5.1.1",
     "dotenv": "^18.0.10",

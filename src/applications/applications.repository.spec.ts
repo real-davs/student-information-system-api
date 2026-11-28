@@ -57,7 +57,7 @@ describe("ApplicationsRepository", () => {
         status: "under_review" as "under-review",
       }),
     ).rejects.toMatchObject({
-      cause: { constraint: "applications_status_check" },
+      cause: { message: "CHECK constraint failed: applications_status_check" },
     });
   });
 

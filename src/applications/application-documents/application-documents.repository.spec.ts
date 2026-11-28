@@ -61,7 +61,9 @@ describe("ApplicationDocumentsRepository", () => {
     await expect(
       repository.create({ ...input, type: "unknown" as "photo" }),
     ).rejects.toMatchObject({
-      cause: { constraint: "application_documents_type_check" },
+      cause: {
+        message: "CHECK constraint failed: application_documents_type_check",
+      },
     });
   });
 

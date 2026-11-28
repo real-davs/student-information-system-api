@@ -54,7 +54,7 @@ describe("ApplicantsRepository", () => {
     await expect(
       repository.create({ ...input, gender: "unknown" as "female" }),
     ).rejects.toMatchObject({
-      cause: { constraint: "applicants_gender_check" },
+      cause: { message: "CHECK constraint failed: applicants_gender_check" },
     });
   });
 

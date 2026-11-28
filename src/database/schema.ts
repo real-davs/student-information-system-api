@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
-  boolean,
+  type AnySQLiteColumn,
   check,
   integer,
-  smallint,
+  primaryKey,
   snakeCase,
   text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 import { applicationDocumentStatus } from "../lib/enums/application-document-status.js";
 import { applicationDocumentType } from "../lib/enums/application-document-type.js";
 import { applicationStatus } from "../lib/enums/application-status.js";
@@ -22,18 +20,23 @@ const values = <T extends Record<string, string>>(enumObject: T) =>
 
 // `text({ enum })` only narrows the TypeScript type, so a check enforces it too.
 // Pass constants only: `sql.raw` must never receive user input.
-const oneOf = (column: AnyPgColumn, allowed: string[]) =>
+const oneOf = (column: AnySQLiteColumn, allowed: string[]) =>
   sql`${column} in (${sql.raw(allowed.map((value) => `'${value}'`).join(", "))})`;
 
+// The primary key is declared on each table: SQLite allows NULL in a text primary
+// key, and drizzle-kit leaves out NOT NULL when `.primaryKey()` is on the column.
 const id = () =>
   text()
-    .primaryKey()
+    .notNull()
     .$defaultFn(() => randomUUID());
 
-const timestampColumn = () =>
-  timestamp({ precision: 3, withTimezone: true, mode: "date" });
+// SQLite has no date type: stored as UTC milliseconds since the Unix epoch.
+const timestampColumn = () => integer({ mode: "timestamp_ms" });
 
-const createdAt = () => timestampColumn().notNull().defaultNow();
+const createdAt = () =>
+  timestampColumn()
+    .notNull()
+    .default(sql`(cast(unixepoch('subsec') * 1000 as integer))`);
 
 // Set by the app, not by the database.
 const updatedAt = () =>
@@ -42,15 +45,19 @@ const updatedAt = () =>
     .$defaultFn(() => new Date())
     .$onUpdate(() => new Date());
 
-export const users = snakeCase.table("users", {
-  id: id(),
-  email: text().notNull().unique(),
-  name: text().notNull(),
-  password: text().notNull(),
-  emailVerifiedAt: timestampColumn(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const users = snakeCase.table(
+  "users",
+  {
+    id: id(),
+    email: text().notNull().unique(),
+    name: text().notNull(),
+    password: text().notNull(),
+    emailVerifiedAt: timestampColumn(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.id] })],
+);
 
 export const applicants = snakeCase.table(
   "applicants",
@@ -70,6 +77,7 @@ export const applicants = snakeCase.table(
     updatedAt: updatedAt(),
   },
   (table) => [
+    primaryKey({ columns: [table.id] }),
     check("applicants_gender_check", oneOf(table.gender, values(gender))),
     check(
       "applicants_civil_status_check",
@@ -84,16 +92,17 @@ export const applications = snakeCase.table(
     id: id(),
     // applicantId
     // courseId
-    intakeSchoolYear: smallint().notNull().unique(),
+    intakeSchoolYear: integer().notNull().unique(),
     status: text({ enum: values(applicationStatus) }).notNull(),
-    lastCompletedStep: smallint().notNull().default(0),
+    lastCompletedStep: integer().notNull().default(0),
     submittedAt: timestampColumn().notNull(),
-    consent: boolean().notNull(),
+    consent: integer({ mode: "boolean" }).notNull(),
     // createdBy
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    primaryKey({ columns: [table.id] }),
     check(
       "applications_status_check",
       oneOf(table.status, values(applicationStatus)),
@@ -118,6 +127,7 @@ export const applicationDocuments = snakeCase.table(
     uploadedAt: timestampColumn().notNull(),
   },
   (table) => [
+    primaryKey({ columns: [table.id] }),
     check(
       "application_documents_type_check",
       oneOf(table.type, values(applicationDocumentType)),
