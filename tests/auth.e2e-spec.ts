@@ -120,7 +120,7 @@ describe("Auth (e2e)", () => {
     request(app.getHttpServer()).post(`/api/v1/${path}`).send(body);
 
   const login = (pw = password) =>
-    post("auth/sign-in", { email, password: pw, app: "admission" });
+    post("auth/sign-in", { email, password: pw });
 
   const me = (token: string) =>
     request(app.getHttpServer())
@@ -187,7 +187,6 @@ describe("Auth (e2e)", () => {
     const { body } = await post("auth/sign-in", {
       email: grace,
       password,
-      app: "admission",
     }).expect(200);
     const authorization = `Bearer ${body.token}`;
     const users = () =>
@@ -214,7 +213,7 @@ describe("Auth (e2e)", () => {
 
   it("lets a user delete only their own account", async () => {
     const linus = "linus@example.com";
-    const credentials = { email: linus, password, app: "admission" };
+    const credentials = { email: linus, password };
     const registration = await post("auth/sign-up", {
       name: "Linus",
       email: linus,
@@ -275,13 +274,10 @@ describe("Auth (e2e)", () => {
     }).expect(200);
 
     await me(body.token).expect(401);
-    await post("auth/sign-in", { email, password, app: "admission" }).expect(
-      401,
-    );
+    await post("auth/sign-in", { email, password }).expect(401);
     await post("auth/sign-in", {
       email,
       password: newPassword,
-      app: "admission",
     }).expect(200);
   });
 });
