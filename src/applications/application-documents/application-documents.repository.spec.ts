@@ -1,3 +1,4 @@
+import { auditEntries, auditing } from "../../../tests/helpers/audit.js";
 import { ConflictException } from "@nestjs/common";
 import { applicationDocuments } from "../../database/schema.js";
 import { createTestDatabase } from "../../../tests/helpers/test-database.js";
@@ -11,6 +12,7 @@ import {
 import { ApplicationDocumentsRepository } from "./application-documents.repository.js";
 
 describe("ApplicationDocumentsRepository", () => {
+  const { audit, asUser } = auditing();
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicationDocumentsRepository;
 
@@ -32,7 +34,10 @@ describe("ApplicationDocumentsRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
-    repository = new ApplicationDocumentsRepository(testDatabase.database);
+    repository = new ApplicationDocumentsRepository(
+      testDatabase.database,
+      audit,
+    );
   });
 
   beforeEach(async () => {
@@ -175,5 +180,52 @@ describe("ApplicationDocumentsRepository", () => {
       created,
     ]);
     await expect(repository.delete(created.id, any)).resolves.toBe(true);
+  });
+
+  describe("audit log", () => {
+    const entries = () => auditEntries(testDatabase.database);
+
+    it("logs each write under the document, naming its application, never the path", async () => {
+      const created = await asUser(ownerId, () => repository.create(input));
+      await repository.update({ id: created.id, remarks: "Front side" }, open);
+      await repository.delete(created.id, open);
+
+      expect(entries()).toEqual([
+        expect.objectContaining({
+          event: "created",
+          subjectType: "application-document",
+          subjectId: created.id,
+          causerId: ownerId,
+          properties: { applicationId: input.applicationId },
+        }),
+        expect.objectContaining({
+          event: "updated",
+          changes: {
+            old: { remarks: null },
+            attributes: { remarks: "Front side" },
+          },
+          properties: { applicationId: input.applicationId },
+        }),
+        expect.objectContaining({
+          event: "deleted",
+          properties: { applicationId: input.applicationId },
+        }),
+      ]);
+      expect(JSON.stringify(entries())).not.toContain(fields.path);
+    });
+
+    it("logs nothing when the application has left draft", async () => {
+      const created = await repository.create(input);
+      await testDatabase.database.$client.exec(
+        `update applications set status = 'submitted' where id = '${input.applicationId}'`,
+      );
+
+      await expect(
+        repository.update({ id: created.id, remarks: "x" }, open),
+      ).rejects.toThrow();
+      await expect(repository.delete(created.id, open)).rejects.toThrow();
+
+      expect(entries().map((entry) => entry.event)).toEqual(["created"]);
+    });
   });
 });

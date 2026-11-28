@@ -13,6 +13,9 @@ import type { Database } from "../database/database.js";
 import { applicants, applications } from "../database/schema.js";
 import { Application } from "./entities/application.entity.js";
 import { requireDraft } from "./require-draft.js";
+import { AuditService } from "../audit-log/audit.service.js";
+import { auditEvent } from "../lib/enums/audit-event.js";
+import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
 import {
   applicationStatus,
   type ApplicationStatusEnum,
@@ -69,7 +72,14 @@ const rejectDuplicateYear = (error: unknown): never => {
 
 @Injectable()
 export class ApplicationsRepository {
-  constructor(@InjectDrizzle() private readonly database: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
+
+  private subject(id: string) {
+    return { type: auditSubjectType.Application, id };
+  }
 
   /** One page, of only `ownerId`'s applications when given. */
   async findAll(
@@ -129,20 +139,32 @@ export class ApplicationsRepository {
     lastCompletedStep,
     consent,
   }: CreateApplicationInput): Promise<Application> {
-    const [row] = await this.database
-      .insert(applications)
-      .values({
-        applicantId,
-        intakeSchoolYear,
-        status: applicationStatus.Draft,
-        lastCompletedStep,
-        consent,
-        submittedAt: null,
-      })
-      .returning()
-      .catch(rejectDuplicateYear);
+    try {
+      return this.database.transaction((tx) => {
+        const row = tx
+          .insert(applications)
+          .values({
+            applicantId,
+            intakeSchoolYear,
+            status: applicationStatus.Draft,
+            lastCompletedStep,
+            consent,
+            submittedAt: null,
+          })
+          .returning()
+          .all()[0];
+        this.audit.record(tx, {
+          subject: this.subject(row.id),
+          event: auditEvent.Created,
+          description: "Created application",
+          attributes: row,
+        });
 
-    return toApplication(row);
+        return toApplication(row);
+      });
+    } catch (error) {
+      return rejectDuplicateYear(error);
+    }
   }
 
   async findById(id: string): Promise<Guarded<Application> | null> {
@@ -184,16 +206,25 @@ export class ApplicationsRepository {
           if (requireOpen) requireDraft(tx, id);
 
           const where = eq(applications.id, id);
-          const row = hasChanges(changes)
-            ? tx
-                .update(applications)
-                .set(changes)
-                .where(where)
-                .returning()
-                .get()
-            : tx.select().from(applications).where(where).get();
+          const current = tx.select().from(applications).where(where).get();
+          if (!current) return null;
+          if (!hasChanges(changes)) return toApplication(current);
 
-          return row ? toApplication(row) : null;
+          const row = tx
+            .update(applications)
+            .set(changes)
+            .where(where)
+            .returning()
+            .all()[0];
+          this.audit.record(tx, {
+            subject: this.subject(id),
+            event: auditEvent.Updated,
+            description: "Updated application",
+            old: current,
+            attributes: row,
+          });
+
+          return toApplication(row);
         },
         { behavior: "immediate" },
       );
@@ -218,17 +249,24 @@ export class ApplicationsRepository {
           );
         }
 
-        return toApplication(
-          tx
-            .update(applications)
-            .set({
-              status: applicationStatus.Submitted,
-              submittedAt: new Date(),
-            })
-            .where(where)
-            .returning()
-            .all()[0],
-        );
+        const row = tx
+          .update(applications)
+          .set({
+            status: applicationStatus.Submitted,
+            submittedAt: new Date(),
+          })
+          .where(where)
+          .returning()
+          .all()[0];
+        this.audit.record(tx, {
+          subject: this.subject(id),
+          event: auditEvent.Submitted,
+          description: "Submitted application",
+          old: found,
+          attributes: row,
+        });
+
+        return toApplication(row);
       },
       { behavior: "immediate" },
     );
@@ -252,14 +290,21 @@ export class ApplicationsRepository {
           );
         }
 
-        return toApplication(
-          tx
-            .update(applications)
-            .set({ status })
-            .where(where)
-            .returning()
-            .all()[0],
-        );
+        const row = tx
+          .update(applications)
+          .set({ status })
+          .where(where)
+          .returning()
+          .all()[0];
+        this.audit.record(tx, {
+          subject: this.subject(id),
+          event: auditEvent.Updated,
+          description: "Changed application status",
+          old: found,
+          attributes: row,
+        });
+
+        return toApplication(row);
       },
       { behavior: "immediate" },
     );
@@ -271,13 +316,20 @@ export class ApplicationsRepository {
         (tx) => {
           if (requireOpen) requireDraft(tx, id);
 
-          const rows = tx
+          const [row] = tx
             .delete(applications)
             .where(eq(applications.id, id))
-            .returning({ id: applications.id })
+            .returning()
             .all();
+          if (!row) return false;
 
-          return rows.length > 0;
+          this.audit.record(tx, {
+            subject: this.subject(id),
+            event: auditEvent.Deleted,
+            description: "Deleted application",
+            old: row,
+          });
+          return true;
         },
         { behavior: "immediate" },
       );

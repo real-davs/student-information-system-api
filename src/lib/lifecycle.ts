@@ -13,8 +13,10 @@ import { rejectReferenced } from "./utils.js";
  * table adds `notDeleted(table)` itself, and each repository has a test that a
  * soft-deleted row doesn't come back. Lists get it from `defineList({ trashed })`.
  *
- * The writes take the caller's transaction, so the audit entry (T2) commits
- * with them. Each returns whether the record exists, for the caller's 404.
+ * The writes take the caller's transaction, so the caller's audit entry
+ * (`AuditService.record(tx, …)` with `restored`, `force-deleted`, `activated` or
+ * `deactivated`) commits with them. Each returns whether the record exists, for
+ * the caller's 404.
  */
 
 export type SoftDeletable = SQLiteTable & {

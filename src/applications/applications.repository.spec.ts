@@ -1,3 +1,4 @@
+import { auditEntries, auditing } from "../../tests/helpers/audit.js";
 import { ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
 import { caller, everything, rows } from "../../tests/helpers/list.js";
@@ -11,6 +12,7 @@ import { applicationDocuments } from "../database/schema.js";
 import { ApplicationsRepository } from "./applications.repository.js";
 
 describe("ApplicationsRepository", () => {
+  const { audit, asUser } = auditing();
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicationsRepository;
   let ownerId: string;
@@ -28,7 +30,7 @@ describe("ApplicationsRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
-    repository = new ApplicationsRepository(testDatabase.database);
+    repository = new ApplicationsRepository(testDatabase.database, audit);
   });
 
   beforeEach(async () => {
@@ -241,5 +243,60 @@ describe("ApplicationsRepository", () => {
 
     await expect(repository.delete(id, any)).resolves.toBe(true);
     await expect(repository.delete(id, any)).resolves.toBe(false);
+  });
+
+  describe("audit log", () => {
+    const entries = () => auditEntries(testDatabase.database);
+
+    it("logs create, update, submit, status change and delete", async () => {
+      const created = await asUser(ownerId, () => repository.create(input()));
+      await repository.update({ id: created.id, lastCompletedStep: 2 }, open);
+      await repository.update({ id: created.id, lastCompletedStep: 2 }, open);
+      await repository.submit(created.id);
+      await repository.changeStatus(created.id, "admitted");
+      await repository.delete(created.id, any);
+
+      expect(entries().map((entry) => entry.event)).toEqual([
+        "created",
+        "updated",
+        "submitted",
+        "updated",
+        "deleted",
+      ]);
+      expect(entries()[0]).toMatchObject({
+        subjectType: "application",
+        subjectId: created.id,
+        causerId: ownerId,
+      });
+      expect(entries()[1].changes).toEqual({
+        old: { lastCompletedStep: 1 },
+        attributes: { lastCompletedStep: 2 },
+      });
+      expect(entries()[2]).toMatchObject({
+        description: "Submitted application",
+        changes: {
+          old: { status: "draft", submittedAt: null },
+          attributes: { status: "submitted", submittedAt: expect.any(String) },
+        },
+      });
+      expect(entries()[3].changes).toEqual({
+        old: { status: "submitted" },
+        attributes: { status: "admitted" },
+      });
+    });
+
+    it("logs nothing when a rule refuses the write", async () => {
+      const id = await seedApplication(testDatabase.database, applicantId, {
+        status: "submitted",
+      });
+
+      await expect(
+        repository.update({ id, lastCompletedStep: 3 }, open),
+      ).rejects.toThrow();
+      await expect(repository.submit(id)).rejects.toThrow();
+      await expect(repository.delete(id, open)).rejects.toThrow();
+
+      expect(entries()).toEqual([]);
+    });
   });
 });

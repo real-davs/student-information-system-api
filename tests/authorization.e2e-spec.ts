@@ -434,4 +434,46 @@ describe("Authorization (e2e)", () => {
       409,
     );
   });
+
+  it("shows an application's history to staff only, and takes no writes", async () => {
+    const maria = await applicantWithDraft("history@example.com");
+    const document = await upload(maria.token, maria.applicationId).expect(201);
+    await call(
+      "delete",
+      `application/documents/${document.body.id}`,
+      maria.token,
+    ).expect(200);
+    await call(
+      "post",
+      `applications/${maria.applicationId}/submit`,
+      maria.token,
+    ).expect(200);
+    const registrar = await account("auditor@example.com");
+    await app.get(UserRolesService).grant(registrar.id, "registrar");
+
+    await call("get", "audit-log", maria.token).expect(403);
+    const { body } = await call(
+      "get",
+      `audit-log?filter[applicationId]=${maria.applicationId}&include=causer&sort=id`,
+      registrar.token,
+    ).expect(200);
+
+    expect(
+      body.data.map((entry: { subjectType: string; event: string }) => [
+        entry.subjectType,
+        entry.event,
+      ]),
+    ).toEqual([
+      ["application", "created"],
+      ["application-document", "created"],
+      ["application-document", "deleted"],
+      ["application", "submitted"],
+    ]);
+    expect(body.data[0].causer).toEqual({ id: maria.id, name: "Test" });
+    expect(JSON.stringify(body)).not.toMatch(/"path"|password/);
+
+    for (const method of ["post", "patch", "delete"] as const) {
+      await call(method, "audit-log", registrar.token).expect(404);
+    }
+  });
 });

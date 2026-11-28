@@ -30,6 +30,7 @@ const LISTS = [
   "GET /api/v1/applicants",
   "GET /api/v1/applications",
   "GET /api/v1/application/documents",
+  "GET /api/v1/audit-log",
 ];
 
 describe("OpenAPI document (e2e)", () => {

@@ -23,6 +23,7 @@ import {
 } from "@nestjs/throttler";
 import { accountEmail } from "./auth/account-email.js";
 import { ApplicantsModule } from "./applicants/applicants.module.js";
+import { AuditLogModule } from "./audit-log/audit-log.module.js";
 import { ApplicationsModule } from "./applications/applications.module.js";
 import { ApplicationDocumentsModule } from "./applications/application-documents/application-documents.module.js";
 import appConfig from "./config/app.js";
@@ -99,6 +100,7 @@ import { validationException } from "./lib/validation-errors.js";
         return { drizzle, connection: { path, timeout: 5000 } };
       },
     }),
+    AuditLogModule,
     HealthModule,
     UsersModule,
     AuthModule,

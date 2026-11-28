@@ -9,6 +9,9 @@ import {
   users,
 } from "../database/schema.js";
 import type { RoleEnum } from "../lib/enums/role.js";
+import { AuditService } from "../audit-log/audit.service.js";
+import { auditEvent } from "../lib/enums/audit-event.js";
+import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
 import {
   type ListWindow,
   offsetOf,
@@ -99,7 +102,10 @@ const rejectDuplicateApplicant = (error: unknown): never => {
 
 @Injectable()
 export class ApplicantsRepository {
-  constructor(@InjectDrizzle() private readonly database: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
 
   /** One page, of only `ownerId`'s profile when given. */
   async findAll(
@@ -166,24 +172,36 @@ export class ApplicantsRepository {
   }: CreateApplicantInput): Promise<Applicant> {
     const normalized = normalizeEmail(email);
 
-    const [row] = await this.database
-      .insert(applicants)
-      .values({
-        userId,
-        firstName,
-        middleName,
-        lastName,
-        suffix,
-        gender,
-        birthDate,
-        civilStatus,
-        email: normalized,
-        contactNumber,
-      })
-      .returning()
-      .catch(rejectDuplicateApplicant);
+    try {
+      return this.database.transaction((tx) => {
+        const row = tx
+          .insert(applicants)
+          .values({
+            userId,
+            firstName,
+            middleName,
+            lastName,
+            suffix,
+            gender,
+            birthDate,
+            civilStatus,
+            email: normalized,
+            contactNumber,
+          })
+          .returning()
+          .all()[0];
+        this.audit.record(tx, {
+          subject: { type: auditSubjectType.Applicant, id: row.id },
+          event: auditEvent.Created,
+          description: "Created applicant profile",
+          attributes: row,
+        });
 
-    return toApplicant(row);
+        return toApplicant(row);
+      });
+    } catch (error) {
+      return rejectDuplicateApplicant(error);
+    }
   }
 
   async findById(id: string): Promise<Guarded<Applicant> | null> {
@@ -236,11 +254,25 @@ export class ApplicantsRepository {
           if (requireOpen) requireUnlocked(tx, id);
 
           const where = eq(applicants.id, id);
-          const row = hasChanges(changes)
-            ? tx.update(applicants).set(changes).where(where).returning().get()
-            : tx.select().from(applicants).where(where).get();
+          const current = tx.select().from(applicants).where(where).get();
+          if (!current) return null;
+          if (!hasChanges(changes)) return toApplicant(current);
 
-          return row ? toApplicant(row) : null;
+          const row = tx
+            .update(applicants)
+            .set(changes)
+            .where(where)
+            .returning()
+            .all()[0];
+          this.audit.record(tx, {
+            subject: { type: auditSubjectType.Applicant, id },
+            event: auditEvent.Updated,
+            description: "Updated applicant profile",
+            old: current,
+            attributes: row,
+          });
+
+          return toApplicant(row);
         },
         { behavior: "immediate" },
       );
@@ -255,13 +287,20 @@ export class ApplicantsRepository {
         (tx) => {
           if (requireOpen) requireUnlocked(tx, id);
 
-          const rows = tx
+          const [row] = tx
             .delete(applicants)
             .where(eq(applicants.id, id))
-            .returning({ id: applicants.id })
+            .returning()
             .all();
+          if (!row) return false;
 
-          return rows.length > 0;
+          this.audit.record(tx, {
+            subject: { type: auditSubjectType.Applicant, id },
+            event: auditEvent.Deleted,
+            description: "Deleted applicant profile",
+            old: row,
+          });
+          return true;
         },
         { behavior: "immediate" },
       );

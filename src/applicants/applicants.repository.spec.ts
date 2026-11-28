@@ -1,3 +1,4 @@
+import { auditEntries, auditing } from "../../tests/helpers/audit.js";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
 import { caller, everything, rows } from "../../tests/helpers/list.js";
@@ -8,6 +9,7 @@ import { ApplicantsRepository } from "./applicants.repository.js";
 import { UsersRepository } from "../users/users.repository.js";
 
 describe("ApplicantsRepository", () => {
+  const { audit, asUser } = auditing();
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicantsRepository;
 
@@ -29,7 +31,7 @@ describe("ApplicantsRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
-    repository = new ApplicantsRepository(testDatabase.database);
+    repository = new ApplicantsRepository(testDatabase.database, audit);
   });
 
   beforeEach(async () => {
@@ -216,7 +218,7 @@ describe("ApplicantsRepository", () => {
   it("keeps a profile that has applications, and its user", async () => {
     const { id } = await repository.create(input);
     await seedApplication(testDatabase.database, id);
-    const accounts = new UsersRepository(testDatabase.database);
+    const accounts = new UsersRepository(testDatabase.database, audit);
 
     await expect(repository.delete(id, any)).rejects.toThrow(
       "Delete the applicant's applications first.",
@@ -225,5 +227,59 @@ describe("ApplicantsRepository", () => {
       "Delete the user's applicant profile first.",
     );
     await expect(repository.findById(id)).resolves.not.toBeNull();
+  });
+
+  describe("audit log", () => {
+    const entries = () => auditEntries(testDatabase.database);
+
+    it("logs create, update and delete with the causer", async () => {
+      const created = await asUser(input.userId, () =>
+        repository.create(input),
+      );
+      await asUser(input.userId, () =>
+        repository.update({ id: created.id, firstName: "Ana" }, open),
+      );
+      await repository.update({ id: created.id, firstName: "Ana" }, open);
+      await repository.delete(created.id, open);
+
+      expect(entries()).toEqual([
+        expect.objectContaining({
+          event: "created",
+          subjectType: "applicant",
+          subjectId: created.id,
+          causerId: input.userId,
+          changes: {
+            attributes: expect.objectContaining({ firstName: "Maria" }),
+          },
+        }),
+        expect.objectContaining({
+          event: "updated",
+          causerId: input.userId,
+          changes: {
+            old: { firstName: "Maria" },
+            attributes: { firstName: "Ana" },
+          },
+        }),
+        expect.objectContaining({
+          event: "deleted",
+          causerId: null,
+          changes: { old: expect.objectContaining({ firstName: "Ana" }) },
+        }),
+      ]);
+    });
+
+    it("logs nothing when the write is refused", async () => {
+      const created = await repository.create(input);
+      await seedApplication(testDatabase.database, created.id, {
+        status: "submitted",
+      });
+
+      await expect(
+        repository.update({ id: created.id, firstName: "Ana" }, open),
+      ).rejects.toThrow();
+      await expect(repository.delete(created.id, any)).rejects.toThrow();
+
+      expect(entries().map((entry) => entry.event)).toEqual(["created"]);
+    });
   });
 });

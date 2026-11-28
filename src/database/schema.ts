@@ -13,6 +13,8 @@ import {
 import { applicationDocumentStatus } from "../lib/enums/application-document-status.js";
 import { applicationDocumentType } from "../lib/enums/application-document-type.js";
 import { applicationStatus } from "../lib/enums/application-status.js";
+import { auditEvent } from "../lib/enums/audit-event.js";
+import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
 import { civilStatus } from "../lib/enums/civil-status.js";
 import { gender } from "../lib/enums/gender.js";
 import { role } from "../lib/enums/role.js";
@@ -167,6 +169,40 @@ export const applicationDocuments = snakeCase.table(
     check(
       "application_documents_status_check",
       oneOf(table.status, values(applicationDocumentStatus)),
+    ),
+  ],
+);
+
+/** Old and new values of the columns a write changed (see AuditService). */
+export type AuditChanges = {
+  old?: Record<string, unknown>;
+  attributes?: Record<string, unknown>;
+};
+
+// Written only by AuditService, inside the transaction of the write it records.
+// No foreign keys: entries outlive the users and records they name.
+export const auditLog = snakeCase.table(
+  "audit_log",
+  {
+    // An integer, so ids follow the order entries were written in.
+    id: integer().primaryKey({ autoIncrement: true }),
+    event: text({ enum: values(auditEvent) }).notNull(),
+    description: text().notNull(),
+    subjectType: text({ enum: values(auditSubjectType) }).notNull(),
+    subjectId: text().notNull(),
+    causerId: text(),
+    changes: text({ mode: "json" }).$type<AuditChanges>().notNull(),
+    properties: text({ mode: "json" }).$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("audit_log_subject_index").on(table.subjectType, table.subjectId),
+    index("audit_log_causer_id_index").on(table.causerId),
+    index("audit_log_created_at_index").on(table.createdAt),
+    // For `filter[applicationId]`: child records (documents, notes, decisions)
+    // keep their application's id in `properties`.
+    index("audit_log_application_id_index").on(
+      sql`json_extract(${table.properties}, '$.applicationId')`,
     ),
   ],
 );
