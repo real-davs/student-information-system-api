@@ -5,6 +5,8 @@ import {
   applicants,
   applicationDocuments,
   applications,
+  emailTokens,
+  sessions,
   users,
 } from "../../src/database/schema.js";
 
@@ -23,6 +25,8 @@ export async function createTestDatabase() {
         applicants,
         applications,
         applicationDocuments,
+        sessions,
+        emailTokens,
       ]) {
         await database.delete(table);
       }

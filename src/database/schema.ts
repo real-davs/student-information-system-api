@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
   check,
+  index,
   integer,
   primaryKey,
   snakeCase,
@@ -136,5 +137,50 @@ export const applicationDocuments = snakeCase.table(
       "application_documents_status_check",
       oneOf(table.status, values(applicationDocumentStatus)),
     ),
+  ],
+);
+
+// The next two tables belong to @nestjs/authentication. It supplies every id and
+// time (ids are hashes, never raw tokens), so no column has a generated default.
+// There's no foreign key to `users`: rows expire, and the package's store tests
+// use user ids that match no user.
+export const sessions = snakeCase.table(
+  "sessions",
+  {
+    id: text().notNull(),
+    userId: text().notNull(),
+    createdAt: timestampColumn().notNull(),
+    expiresAt: timestampColumn().notNull(),
+    lastActiveAt: timestampColumn().notNull(),
+    mfa: text({ enum: ["pending", "verified"] }),
+    metadata: text({ mode: "json" }).$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check("sessions_mfa_check", oneOf(table.mfa, ["pending", "verified"])),
+    index("sessions_user_id_index").on(table.userId),
+    index("sessions_expires_at_index").on(table.expiresAt),
+  ],
+);
+
+export const emailTokens = snakeCase.table(
+  "email_tokens",
+  {
+    id: text().notNull(),
+    purpose: text({ enum: ["password-reset", "email-verification"] }).notNull(),
+    userId: text().notNull(),
+    email: text().notNull(),
+    fingerprint: text(),
+    createdAt: timestampColumn().notNull(),
+    expiresAt: timestampColumn().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    check(
+      "email_tokens_purpose_check",
+      oneOf(table.purpose, ["password-reset", "email-verification"]),
+    ),
+    index("email_tokens_user_id_purpose_index").on(table.userId, table.purpose),
+    index("email_tokens_expires_at_index").on(table.expiresAt),
   ],
 );
