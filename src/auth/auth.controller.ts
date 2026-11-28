@@ -64,9 +64,7 @@ export class AuthController {
       throw new UnauthorizedException("Invalid email or password");
     }
 
-    const { token, session } = await this.sessionsService.create(user.id, {
-      metadata: { app: body.app },
-    });
+    const { token, session } = await this.sessionsService.create(user.id);
 
     return { token, expiresAt: session.expiresAt.toISOString(), user };
   }

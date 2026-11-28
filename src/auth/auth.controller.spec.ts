@@ -63,7 +63,6 @@ describe("AuthController", () => {
       controller.signIn({
         email: "ada@example.com",
         password: "wrong",
-        app: "admission",
       }),
     ).rejects.toThrow(UnauthorizedException);
     expect(sessions.create).not.toHaveBeenCalled();
@@ -78,16 +77,13 @@ describe("AuthController", () => {
       controller.signIn({
         email: "ada@example.com",
         password: "correct horse battery",
-        app: "admission",
       }),
     ).resolves.toEqual({
       token: "t0k",
       expiresAt: "2026-11-27T16:00:00.000Z",
       user,
     });
-    expect(sessions.create).toHaveBeenCalledWith("u1", {
-      metadata: { app: "admission" },
-    });
+    expect(sessions.create).toHaveBeenCalledWith("u1");
   });
 
   it("revokes the current session on logout", async () => {

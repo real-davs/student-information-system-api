@@ -10,7 +10,6 @@ export type SignupDto = z.infer<typeof signupSchema>;
 export const signinSchema = z.object({
   email: z.email(),
   password: z.string(),
-  app: z.enum(["admission", "enrollment", "student", "faculty"]),
 });
 export type SigninDto = z.infer<typeof signinSchema>;
 
