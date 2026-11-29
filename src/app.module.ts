@@ -1,5 +1,5 @@
-import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
-import { APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { AuthModule } from "./auth/auth.module.js";
@@ -32,7 +32,6 @@ import databaseConfig from "./config/database.js";
 import storageConfig from "./config/storage.js";
 import { StorageModule } from "@nestjs/storage";
 import { createStorageOptions } from "./storage/storage.config.js";
-import { validationException } from "./lib/validation-errors.js";
 
 @Module({
   imports: [
@@ -108,15 +107,6 @@ import { validationException } from "./lib/validation-errors.js";
     ApplicationsModule,
     ApplicationDocumentsModule,
   ],
-  providers: [
-    // Registered here rather than in main.ts, so tests get it too
-    {
-      provide: APP_PIPE,
-      useValue: new StandardSchemaValidationPipe({
-        exceptionFactory: validationException,
-      }),
-    },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-  ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

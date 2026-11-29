@@ -93,7 +93,7 @@ const allowList = (allowed: string[]) =>
 
 /**
  * One list route's query rules. `schema` validates the raw query string, so
- * anything outside an allow-list is a 400; `window()` turns the result into the
+ * anything outside an allow-list is a 422; `window()` turns the result into the
  * conditions, order and includes a repository applies.
  *
  * Express's simple query parser leaves `filter[status]` as a literal key.
@@ -144,7 +144,7 @@ export function defineList<Include extends string = never>(
     }));
 
   /**
-   * An include the caller's role may not see is a 400, like an unknown one.
+   * An include the caller's role may not see is a 422, like an unknown one.
    * The repository ANDs `where` with the caller's ownership scope.
    */
   const window = (query: ListQuery, user: User): ListWindow<Include> => {

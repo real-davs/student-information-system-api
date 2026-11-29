@@ -158,7 +158,7 @@ describe("Authorization (e2e)", () => {
         .send({})
         .expect((response) => {
           // A document update has required fields, which are checked first.
-          expect([400, 404]).toContain(response.status);
+          expect([400, 404, 422]).toContain(response.status);
         });
       await call("delete", path, juan.token).expect(404);
     }
@@ -201,19 +201,19 @@ describe("Authorization (e2e)", () => {
       "limit=5",
     ]) {
       await call("get", `applications?${query}`, eva.token)
-        .expect(400)
+        .expect(422)
         .expect(({ body: error }) =>
           expect(error).toMatchObject({
-            message: expect.any(Array),
-            errors: expect.any(Object),
+            message: "Validation failed",
+            errors: expect.any(Array),
           }),
         );
     }
     // Only admins may see the accounts behind profiles.
     await call("get", "applicants?include=user", eva.token)
-      .expect(400)
+      .expect(422)
       .expect(({ body: error }) =>
-        expect(error.errors).toHaveProperty("include"),
+        expect(error).toMatchObject({ errors: [{ path: "include" }] }),
       );
   });
 
@@ -315,7 +315,7 @@ describe("Authorization (e2e)", () => {
 
     await call("patch", status, registrar.token)
       .send({ status: "draft" })
-      .expect(400);
+      .expect(422);
     await call("patch", status, registrar.token)
       .send({ status: "under-review" })
       .expect(200);
@@ -351,7 +351,7 @@ describe("Authorization (e2e)", () => {
     await upload(rita.token, "00000000-0000-4000-8000-000000000000").expect(
       404,
     );
-    await upload(rita.token, "not-an-id").expect(400);
+    await upload(rita.token, "not-an-id").expect(422);
     await call(
       "post",
       `applications/${rita.applicationId}/submit`,
@@ -406,7 +406,7 @@ describe("Authorization (e2e)", () => {
     await call("patch", `users/${grace.id}`, ada.token)
       .send({ name: "Grace Hopper" })
       .expect(200);
-    await call("put", `users/${grace.id}/roles/owner`, ada.token).expect(400);
+    await call("put", `users/${grace.id}/roles/owner`, ada.token).expect(422);
     await call("delete", `users/${grace.id}`, ada.token).expect(204);
   });
 

@@ -1,6 +1,6 @@
 import {
-  BadRequestException,
   StandardSchemaValidationPipe,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-sqlite";
@@ -51,13 +51,13 @@ const pipe = new StandardSchemaValidationPipe({
 const parse = (raw: Record<string, unknown>): Promise<ListQuery> =>
   pipe.transform(raw as never, { type: "query", schema: list.schema } as never);
 
-/** The 400 body for a query string the pipe refuses. */
+/** The 422 body for a query string the pipe refuses. */
 const refusal = (raw: Record<string, unknown>) =>
   parse(raw).then(
-    () => expect.fail("expected a 400"),
+    () => expect.fail("expected a 422"),
     (error: unknown) => {
-      expect(error).toBeInstanceOf(BadRequestException);
-      return (error as BadRequestException).getResponse();
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      return (error as UnprocessableEntityException).getResponse();
     },
   );
 
@@ -111,25 +111,24 @@ describe("defineList", () => {
     [{ sort: "colour" }, "sort"],
     [{ sort: "name,-colour" }, "sort"],
     [{ include: "everything" }, "include"],
-  ])("refuses %o with a 400 on %s", async (raw, field) => {
+  ])("refuses %o with a 422 on %s", async (raw, field) => {
     await expect(refusal(raw)).resolves.toMatchObject({
-      statusCode: 400,
-      errors: { [field]: [expect.any(String)] },
+      errors: [{ path: field }],
     });
   });
 
-  it("refuses an unknown filter or parameter with a 400", async () => {
+  it("refuses an unknown filter or parameter with a 422", async () => {
     await expect(refusal({ "filter[colour]": "red" })).resolves.toMatchObject({
-      statusCode: 400,
+      message: "Validation failed",
     });
     await expect(refusal({ limit: "5" })).resolves.toMatchObject({
-      statusCode: 400,
+      message: "Validation failed",
     });
   });
 
   it("refuses a repeated parameter", async () => {
     await expect(refusal({ sort: ["name", "size"] })).resolves.toMatchObject({
-      errors: { sort: [expect.any(String)] },
+      errors: [{ path: "sort" }],
     });
   });
 
@@ -137,12 +136,16 @@ describe("defineList", () => {
     const query = await parse({ include: "owner" });
 
     expect(list.window(query, admin).include).toEqual(new Set(["owner"]));
-    expect(() => list.window(query, applicant)).toThrow(BadRequestException);
+    expect(() => list.window(query, applicant)).toThrow(
+      UnprocessableEntityException,
+    );
     try {
       list.window(query, applicant);
     } catch (error) {
-      expect((error as BadRequestException).getResponse()).toMatchObject({
-        errors: { include: ['"owner" isn\'t allowed here'] },
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
+        errors: [{ path: "include" }],
       });
     }
   });
@@ -158,10 +161,12 @@ describe("defineList", () => {
     expect(all.where).toBeUndefined();
 
     await expect(refusal({ "filter[trashed]": "all" })).resolves.toMatchObject({
-      statusCode: 400,
+      message: "Validation failed",
     });
     const asking = await parse({ "filter[trashed]": "with" });
-    expect(() => list.window(asking, applicant)).toThrow(BadRequestException);
+    expect(() => list.window(asking, applicant)).toThrow(
+      UnprocessableEntityException,
+    );
   });
 
   it("adds filters to the conditions, and the tiebreaker to every order", async () => {

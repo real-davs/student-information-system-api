@@ -1,5 +1,8 @@
 import { auditEntries, auditing } from "../../tests/helpers/audit.js";
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
 import { caller, everything, rows } from "../../tests/helpers/list.js";
 import { userRoles } from "../database/schema.js";
@@ -90,7 +93,7 @@ describe("ApplicantsRepository", () => {
       },
     ]);
     expect(() => applicantsList.window(query, caller("registrar"))).toThrow(
-      BadRequestException,
+      UnprocessableEntityException,
     );
   });
 

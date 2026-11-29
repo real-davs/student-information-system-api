@@ -145,8 +145,8 @@ describe("Auth (e2e)", () => {
       lastName: "Lovelace",
       email: "nope",
       password,
-    }).expect(400);
-    await post("auth/email/verify", {}).expect(400);
+    }).expect(422);
+    await post("auth/email/verify", {}).expect(422);
   });
 
   it("issues a bearer token and revokes it on logout", async () => {
