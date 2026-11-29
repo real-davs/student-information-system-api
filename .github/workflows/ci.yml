@@ -16,17 +16,43 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: 'Checkout Code'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm database:check
-      - run: pnpm types:check
-      - run: pnpm test
-      - run: pnpm test:e2e
-      - run: pnpm build
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --no-interaction --prefer-dist
+
+      - name: Audit dependencies
+        run: pnpm audit
+
+      - name: Code style check
+        run: pnpm format:check
+
+      - name: Lint check
+        run: pnpm lint
+
+      - name: Drizzle database check
+        run: pnpm database:check
+
+      - name: Typescript check
+        run: pnpm types:check
+
+      - name: Unit tests check
+        run: pnpm test
+
+      - name: E2E tests check
+        run: pnpm test:e2e
+
+      - name: Build the app
+        run: pnpm build
