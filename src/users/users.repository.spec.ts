@@ -230,6 +230,37 @@ describe("UsersRepository", () => {
     expect(teachers.data[0].roles).toEqual(["applicant", "teacher"]);
   });
 
+  it("filters by part of the name, in any case", async () => {
+    for (const name of [
+      "Jose Protacio Rizal Jr.",
+      "Ada Lovelace",
+      "100% Rizal",
+    ]) {
+      await repository.create({
+        ...input,
+        name,
+        email: `${name.length}@example.com`,
+      });
+    }
+    const filter = (value: string) =>
+      repository.findAll(
+        usersList.window(
+          usersList.schema.parse({ "filter[name]": value }),
+          caller("admin"),
+        ),
+      );
+
+    const rizals = await filter("rIZAL");
+    expect(rizals.data.map((user) => user.name)).toEqual([
+      "100% Rizal",
+      "Jose Protacio Rizal Jr.",
+    ]);
+
+    // A LIKE wildcard is matched as itself.
+    const percent = await filter("%");
+    expect(percent.data.map((user) => user.name)).toEqual(["100% Rizal"]);
+  });
+
   it("keeps the last admin", async () => {
     const { id } = await repository.create(input);
     await repository.grantRole(id, "admin");

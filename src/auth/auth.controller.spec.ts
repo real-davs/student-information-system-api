@@ -43,14 +43,17 @@ describe("AuthController", () => {
 
     await expect(
       controller.signUp({
-        name: "Ada",
+        firstName: "Ada",
+        middleName: null,
+        lastName: "Lovelace",
+        suffix: null,
         email: "ada@example.com",
         password: "correct horse battery",
       }),
     ).resolves.toBe(user);
 
     expect(credentials.register).toHaveBeenCalledWith(
-      "Ada",
+      "Ada Lovelace",
       "ada@example.com",
       "correct horse battery",
     );

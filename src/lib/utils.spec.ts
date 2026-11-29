@@ -1,11 +1,51 @@
 import { ConflictException } from "@nestjs/common";
 import {
+  fullName,
   hasChanges,
   isUniqueViolation,
   normalizeEmail,
   rejectDuplicateEmail,
   rejectReferenced,
 } from "./utils.js";
+
+describe("fullName", () => {
+  it("joins first, middle, last, then the suffix", () => {
+    expect(
+      fullName({
+        firstName: "Jose",
+        middleName: "Protacio",
+        lastName: "Rizal",
+        suffix: "Jr.",
+      }),
+    ).toBe("Jose Protacio Rizal Jr.");
+  });
+
+  it("skips a null or omitted middle name and suffix", () => {
+    expect(
+      fullName({
+        firstName: "Jose",
+        middleName: null,
+        lastName: "Rizal",
+        suffix: null,
+      }),
+    ).toBe("Jose Rizal");
+    expect(fullName({ firstName: "Jose", lastName: "Rizal" })).toBe(
+      "Jose Rizal",
+    );
+  });
+
+  it("leaves no double space for a blank part", () => {
+    expect(
+      fullName({ firstName: "Jose", middleName: "  ", lastName: "Rizal" }),
+    ).toBe("Jose Rizal");
+  });
+
+  it("trims each part", () => {
+    expect(fullName({ firstName: " Jose ", lastName: " Rizal " })).toBe(
+      "Jose Rizal",
+    );
+  });
+});
 
 describe("normalizeEmail", () => {
   it("trims and lowercases", () => {

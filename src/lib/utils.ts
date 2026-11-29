@@ -1,7 +1,30 @@
 import { ConflictException } from "@nestjs/common";
+import z from "zod";
 
 export const normalizeEmail = (email: string) =>
   email.trim().normalize("NFC").toLowerCase();
+
+/** The four name fields that sign-up and `POST /users` take. */
+export const namePartsSchema = z.object({
+  firstName: z.string().trim().min(1).max(255),
+  middleName: z.string().trim().max(255).nullish(),
+  lastName: z.string().trim().min(1).max(255),
+  suffix: z.string().trim().max(10).nullish(),
+});
+
+export type NameParts = z.infer<typeof namePartsSchema>;
+
+/** "Jose Protacio Rizal Jr.": first, middle, last, then the suffix. */
+export const fullName = ({
+  firstName,
+  middleName,
+  lastName,
+  suffix,
+}: NameParts): string =>
+  [firstName, middleName, lastName, suffix]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
 
 /** The driver's error, which Drizzle puts in `cause`, if it has one of `codes`. */
 const sqliteError = (

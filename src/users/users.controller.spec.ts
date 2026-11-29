@@ -46,7 +46,7 @@ describe("UsersController", () => {
   });
 
   it("delegates update and remove to the service", () => {
-    const dto = { name: "Ada L." };
+    const dto = { firstName: "Ada", lastName: "Lovelace" };
     controller.update("u1", dto);
     controller.remove("u1");
 

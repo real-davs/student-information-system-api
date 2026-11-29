@@ -14,6 +14,11 @@ export const usersList = defineList({
   defaultSort: "name",
   tiebreaker: users.id,
   filter: {
+    // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.
+    name: filterBy(
+      z.string().trim().min(1),
+      (part) => sql`instr(lower(${users.name}), lower(${part})) > 0`,
+    ),
     role: filterBy(z.enum(role), (held) =>
       exists(
         sql`(select 1 from ${userRoles} where ${and(

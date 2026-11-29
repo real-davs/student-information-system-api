@@ -31,6 +31,7 @@ import {
 } from "./auth.schema.js";
 import { type User, user as userSchema } from "../users/users.schema.js";
 import { hours, minutes, SkipThrottle, Throttle } from "@nestjs/throttler";
+import { fullName } from "../lib/utils.js";
 
 @Public()
 @Controller("auth")
@@ -46,10 +47,11 @@ export class AuthController {
   @ApiCreatedResponse({ standardSchema: userSchema })
   @Post("sign-up")
   async signUp(@Body({ schema: signupSchema }) body: SignupDto): Promise<User> {
+    const { email, password, ...nameParts } = body;
     const user = await this.credentialsService.register(
-      body.name,
-      body.email,
-      body.password,
+      fullName(nameParts),
+      email,
+      password,
     );
 
     // The link in this email proves the customer owns the address.
