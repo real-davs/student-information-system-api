@@ -14,18 +14,25 @@ import { createTestDatabase } from './helpers/test-database.js';
 
 /** Stands in for the users table: the real repository is covered by its own spec. */
 class InMemoryUsers {
-  private readonly rows = new Map<string, User & { password: string }>();
+  private readonly rows = new Map<string, User & { password: string | null }>();
 
   private nextId = 1;
 
-  async create(input: { name: string; email: string; passwordHash: string }) {
+  async create(input: {
+    name: string;
+    email: string;
+    passwordHash: string | null;
+    emailVerifiedAt?: Date | null;
+    roles?: User['roles'];
+  }) {
     const row = {
       id: `user-${this.nextId++}`,
       name: input.name,
-      email: input.email,
+      email: input.email.toLowerCase(),
       password: input.passwordHash,
-      emailVerifiedAt: null,
-      roles: ['applicant' as const],
+      emailVerifiedAt: input.emailVerifiedAt?.toISOString() ?? null,
+      deactivatedAt: null as string | null,
+      roles: input.roles ?? ['applicant' as const],
     };
     this.rows.set(row.id, row);
     return toUser(row);
@@ -65,8 +72,20 @@ class InMemoryUsers {
     return toUser(row);
   }
 
-  async delete(id: string) {
-    return this.rows.delete(id);
+  async deactivate(id: string) {
+    return this.setStatus(id, new Date().toISOString());
+  }
+
+  async activate(id: string) {
+    return this.setStatus(id, null);
+  }
+
+  private setStatus(id: string, deactivatedAt: string | null) {
+    const row = this.rows.get(id);
+    if (!row) return null;
+    const changed = (row.deactivatedAt === null) !== (deactivatedAt === null);
+    if (changed) row.deactivatedAt = deactivatedAt;
+    return { user: toUser(row), changed };
   }
 
   private byEmail(email: string) {
@@ -74,11 +93,12 @@ class InMemoryUsers {
   }
 }
 
-const toUser = ({ id, name, email, emailVerifiedAt, roles }: User): User => ({
+const toUser = ({ id, name, email, emailVerifiedAt, deactivatedAt, roles }: User): User => ({
   id,
   name,
   email,
   emailVerifiedAt,
+  deactivatedAt,
   roles,
 });
 
@@ -161,6 +181,7 @@ describe('Auth (e2e)', () => {
         name: 'Ada',
         email,
         emailVerifiedAt: null,
+        deactivatedAt: null,
         roles: ['applicant'],
       },
     });
@@ -188,6 +209,7 @@ describe('Auth (e2e)', () => {
       name: 'Grace Hopper',
       email: grace,
       emailVerifiedAt: null,
+      deactivatedAt: null,
       roles: ['applicant'],
     });
     expect(registration.headers['set-cookie']).toBeUndefined();
@@ -220,35 +242,86 @@ describe('Auth (e2e)', () => {
     expect(renamed.body).toMatchObject({ name: 'Grace Brewster Hopper' });
   });
 
-  it('lets a user delete only their own account', async () => {
+  it('welcomes a staff-created account, then deactivates and reactivates it', async () => {
     const linus = 'linus@example.com';
-    const credentials = { email: linus, password };
-    const registration = await post('auth/sign-up', {
+    const adminEmail = 'admin@example.com';
+    const users = app.get(UsersRepository);
+    const admin = await users.create({
+      name: 'Admin',
+      email: adminEmail,
+      passwordHash: await app.get(PasswordHasher).hash(password),
+      emailVerifiedAt: new Date(),
+      roles: ['admin'],
+    });
+    const asAdmin = tokenBody(
+      await post('auth/sign-in', { email: adminEmail, password }).expect(200),
+    ).token;
+    const authed = (method: 'post' | 'delete', path: string, body = {}) => {
+      const server = request(app.getHttpServer());
+      const url = `/api/v1/${path}`;
+      return (method === 'post' ? server.post(url) : server.delete(url))
+        .set('Authorization', `Bearer ${asAdmin}`)
+        .send(body);
+    };
+
+    // An admin creates the account: no password, the roles given.
+    const created = await authed('post', 'users', {
       firstName: 'Linus',
       lastName: 'Torvalds',
       email: linus,
-      password,
+      roles: ['teacher'],
     }).expect(201);
-    await post('auth/email/verify', {
-      token: await tokenFrom('/verify-email', linus),
+    expect(created.body).toMatchObject({
+      name: 'Linus Torvalds',
+      roles: ['teacher'],
+      emailVerifiedAt: null,
+      deactivatedAt: null,
+    });
+    const id = idOf(created);
+    await post('auth/sign-in', { email: linus, password }).expect(401);
+
+    // The welcome link sets the password, which also verifies the address.
+    await post('auth/password/reset', {
+      token: await tokenFrom('/reset-password', linus),
+      password,
     }).expect(200);
+    await expect(users.findById(id)).resolves.toMatchObject({
+      emailVerifiedAt: expect.any(String) as unknown,
+    });
+    const body = tokenBody(
+      await post('auth/sign-in', {
+        email: linus,
+        password,
+      }).expect(200),
+    );
+    await me(body.token).expect(200);
 
-    const body = tokenBody(await post('auth/sign-in', credentials).expect(200));
-    const remove = (id: string) =>
-      request(app.getHttpServer())
-        .delete(`/api/v1/users/${id}`)
-        .set('Authorization', `Bearer ${body.token}`);
-
-    const ada = defined(await app.get(UsersRepository).findByEmail(email));
-    await remove(ada.id).expect(403);
-    await expect(app.get(UsersRepository).findById(ada.id)).resolves.not.toBeNull();
-
-    await remove(idOf(registration)).expect(204);
-    await expect(app.get(UsersRepository).findById(idOf(registration))).resolves.toBeNull();
-
-    // Neither the old token nor the password works any more.
+    // Deactivating ends the session and blocks sign-in; nobody deactivates themselves.
+    await authed('post', `users/${admin.id}/deactivate`).expect(409);
+    const deactivated = await authed('post', `users/${id}/deactivate`).expect(200);
+    expect(deactivated.body).toMatchObject({ deactivatedAt: expect.any(String) as unknown });
     await me(body.token).expect(401);
-    await post('auth/sign-in', credentials).expect(401);
+    const refused = await post('auth/sign-in', {
+      email: linus,
+      password,
+    }).expect(403);
+    expect(refused.body).toMatchObject({ message: 'This account has been deactivated.' });
+
+    await authed('post', `users/${id}/activate`).expect(200);
+    const again = tokenBody(
+      await post('auth/sign-in', {
+        email: linus,
+        password,
+      }).expect(200),
+    );
+
+    // A session that outlived its deactivation is refused, and ended.
+    await users.deactivate(id);
+    await me(again.token).expect(403);
+    await me(again.token).expect(401);
+
+    // Accounts are deactivated, never deleted.
+    await authed('delete', `users/${id}`).expect(404);
   });
 
   it('verified the email address', async () => {

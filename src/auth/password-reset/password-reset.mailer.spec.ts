@@ -1,7 +1,8 @@
 import type { AuthenticationRegistry, PasswordResetLink } from '@nestjs/authentication';
+import type { ConfigService } from '@nestjs/config';
 import type { Mailer } from '@nestjs/mail';
 import type { UsersRepository } from '../../users/users.repository.js';
-import { PasswordResetMailer, PasswordResetMail } from './password-reset.mailer.js';
+import { PasswordResetMailer, PasswordResetMail, WelcomeMail } from './password-reset.mailer.js';
 
 describe('PasswordResetMailer', () => {
   const users = {
@@ -10,6 +11,12 @@ describe('PasswordResetMailer', () => {
   };
   const mailer = { send: vi.fn() };
   const registry = { registerHandler: vi.fn() };
+  const config = { getOrThrow: vi.fn(() => 1440) };
+  const link = {
+    userId: 'u1',
+    email: 'ada@example.com',
+    url: 'http://localhost:3000/reset-password?token=t',
+  } as PasswordResetLink;
 
   let handler: PasswordResetMailer;
 
@@ -18,6 +25,7 @@ describe('PasswordResetMailer', () => {
     handler = new PasswordResetMailer(
       users as unknown as UsersRepository,
       mailer as unknown as Mailer,
+      config as unknown as ConfigService,
       registry as unknown as AuthenticationRegistry,
     );
   });
@@ -28,7 +36,7 @@ describe('PasswordResetMailer', () => {
 
   it('finds the account and its password hash for an address', async () => {
     users.findCredentials.mockResolvedValue({
-      user: { id: 'u1', email: 'ada@example.com' },
+      user: { id: 'u1', email: 'ada@example.com', deactivatedAt: null },
       password: 'hash',
     });
 
@@ -45,17 +53,49 @@ describe('PasswordResetMailer', () => {
     await expect(handler.findUser('nobody@example.com')).resolves.toBeNull();
   });
 
-  it('sends the reset link to the address it was given', async () => {
-    const link = {
-      email: 'ada@example.com',
-      url: 'http://localhost:3000/reset-password?token=t',
-    } as PasswordResetLink;
+  it("passes on a staff-created account's missing password", async () => {
+    users.findCredentials.mockResolvedValue({
+      user: { id: 'u1', email: 'ada@example.com', deactivatedAt: null },
+      password: null,
+    });
+
+    await expect(handler.findUser('ada@example.com')).resolves.toMatchObject({
+      passwordHash: null,
+    });
+  });
+
+  it('gives a deactivated account no link', async () => {
+    users.findCredentials.mockResolvedValue({
+      user: {
+        id: 'u1',
+        email: 'ada@example.com',
+        deactivatedAt: '2026-11-29T08:00:00.000Z',
+      },
+      password: 'hash',
+    });
+
+    await expect(handler.findUser('ada@example.com')).resolves.toBeNull();
+  });
+
+  it('sends the reset link, and how long it works, to the address it was given', async () => {
+    users.findCredentials.mockResolvedValue({ user: {}, password: 'hash' });
 
     await handler.send(link);
 
     expect(mailer.send).toHaveBeenCalledWith(PasswordResetMail, {
       to: 'ada@example.com',
-      data: link,
+      data: { ...link, validFor: '24 hours' },
+    });
+  });
+
+  it('welcomes an account that has no password yet', async () => {
+    users.findCredentials.mockResolvedValue({ user: {}, password: null });
+
+    await handler.send(link);
+
+    expect(mailer.send).toHaveBeenCalledWith(WelcomeMail, {
+      to: 'ada@example.com',
+      data: { ...link, validFor: '24 hours' },
     });
   });
 
@@ -65,15 +105,19 @@ describe('PasswordResetMailer', () => {
     expect(users.updatePasswordHash).toHaveBeenCalledWith('u1', 'new-hash');
   });
 
-  it('renders the reset mail with its link', () => {
-    expect(
-      new PasswordResetMail().render({
-        url: 'http://localhost:3000/reset-password?token=t',
-      } as PasswordResetLink),
-    ).toEqual({
+  it('renders the reset and welcome mails with the link and its lifetime', () => {
+    const data = { ...link, validFor: '24 hours' };
+    const context = { url: link.url, validFor: '24 hours' };
+
+    expect(new PasswordResetMail().render(data)).toEqual({
       subject: 'Reset your password',
       template: 'reset-password',
-      context: { url: 'http://localhost:3000/reset-password?token=t' },
+      context,
+    });
+    expect(new WelcomeMail().render(data)).toEqual({
+      subject: 'Your Student Information System account is ready',
+      template: 'welcome',
+      context,
     });
   });
 });

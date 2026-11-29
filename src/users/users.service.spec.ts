@@ -1,6 +1,7 @@
-import { PasswordHasher } from '@nestjs/authentication';
+import { PasswordResetService, SessionService } from '@nestjs/authentication';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { User } from './users.schema.js';
 import { UsersRepository } from './users.repository.js';
 import { UsersService } from './users.service.js';
 
@@ -9,10 +10,13 @@ describe('UsersService', () => {
     create: vi.fn(),
     findById: vi.fn(),
     update: vi.fn(),
-    delete: vi.fn(),
+    deactivate: vi.fn(),
+    activate: vi.fn(),
   };
+  const sessions = { revokeAll: vi.fn() };
+  const passwordReset = { request: vi.fn() };
+  const admin = { id: 'admin' } as User;
 
-  const hasher = { hash: vi.fn() };
   let service: UsersService;
 
   beforeEach(async () => {
@@ -21,44 +25,56 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: UsersRepository, useValue: repository },
-        { provide: PasswordHasher, useValue: hasher },
+        { provide: SessionService, useValue: sessions },
+        { provide: PasswordResetService, useValue: passwordReset },
       ],
     }).compile();
 
     service = moduleRef.get(UsersService);
   });
 
-  it('stores a hash of the password when creating a user', async () => {
-    hasher.hash.mockResolvedValue('hashed');
-
-    await service.create({
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      email: 'ada@example.com',
-      password: 'correct horse battery',
-    });
-
-    expect(hasher.hash).toHaveBeenCalledWith('correct horse battery');
-    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ passwordHash: 'hashed' }));
-  });
-
-  it('stores the full name built from the parts', async () => {
-    hasher.hash.mockResolvedValue('hashed');
+  it('creates the account with its roles, no password, and sends the welcome link', async () => {
+    repository.create.mockResolvedValue({ email: 'jose@example.com' });
 
     await service.create({
       firstName: 'Jose',
       middleName: 'Protacio',
       lastName: 'Rizal',
       suffix: 'Jr.',
-      email: 'jose@example.com',
-      password: 'correct horse battery',
+      email: 'Jose@Example.com',
+      roles: ['registrar'],
     });
 
     expect(repository.create).toHaveBeenCalledWith({
       name: 'Jose Protacio Rizal Jr.',
-      email: 'jose@example.com',
-      passwordHash: 'hashed',
+      email: 'Jose@Example.com',
+      passwordHash: null,
+      roles: ['registrar'],
     });
+    // The stored, normalized address.
+    expect(passwordReset.request).toHaveBeenCalledWith('jose@example.com');
+  });
+
+  it("refuses to deactivate the caller's own account", async () => {
+    await expect(service.deactivate('admin', admin)).rejects.toMatchObject({
+      rule: 'cannot-deactivate-self',
+    });
+    expect(repository.deactivate).not.toHaveBeenCalled();
+  });
+
+  it('ends every session of a deactivated user', async () => {
+    const user = { id: 'u1' };
+    repository.deactivate.mockResolvedValue({ user, changed: true });
+
+    await expect(service.deactivate('u1', admin)).resolves.toBe(user);
+    expect(sessions.revokeAll).toHaveBeenCalledWith('u1');
+  });
+
+  it('activates a user', async () => {
+    const user = { id: 'u1' };
+    repository.activate.mockResolvedValue({ user, changed: true });
+
+    await expect(service.activate('u1')).resolves.toBe(user);
   });
 
   it('rebuilds the name when an update sends the parts', async () => {
@@ -93,9 +109,12 @@ describe('UsersService', () => {
     await expect(service.update('missing', { firstName: 'x', lastName: 'y' })).rejects.toThrow(NotFoundException);
   });
 
-  it('throws NotFoundException for not deleted user', async () => {
-    repository.delete.mockResolvedValue(null);
+  it('throws NotFoundException when deactivating or activating a missing user', async () => {
+    repository.deactivate.mockResolvedValue(null);
+    repository.activate.mockResolvedValue(null);
 
-    await expect(service.remove('not deleted')).rejects.toThrow(NotFoundException);
+    await expect(service.deactivate('missing', admin)).rejects.toThrow(NotFoundException);
+    await expect(service.activate('missing')).rejects.toThrow(NotFoundException);
+    expect(sessions.revokeAll).not.toHaveBeenCalled();
   });
 });

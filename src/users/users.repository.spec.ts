@@ -1,10 +1,11 @@
 import { ConflictException } from '@nestjs/common';
+import { ZodError } from 'zod';
 import { auditEntries, auditing } from '../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../tests/helpers/list.js';
 import { seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
 import { userRoles, users } from '../database/schema.js';
-import { RuleViolation } from '../lib/rule-violation.js';
+import { defined } from '../lib/utils.js';
 import { usersList } from './users.list.js';
 import { UsersRepository } from './users.repository.js';
 
@@ -50,6 +51,7 @@ describe('UsersRepository', () => {
       name: 'Ada',
       email: 'ada@example.com',
       emailVerifiedAt: null,
+      deactivatedAt: null,
       roles: ['applicant'],
     });
     await expect(rows(repository.findAll(everything()))).resolves.toEqual([created]);
@@ -134,11 +136,42 @@ describe('UsersRepository', () => {
     expect(row?.updatedAt).toEqual(new Date('2026-11-27T09:00:00.000Z'));
   });
 
-  it('reports whether a delete removed a row', async () => {
+  it('creates a staff account with its roles and no password', async () => {
+    const { id } = await repository.create({
+      ...input,
+      passwordHash: null,
+      roles: ['registrar', 'teacher', 'registrar'],
+    });
+
+    await expect(repository.findById(id)).resolves.toMatchObject({
+      roles: ['registrar', 'teacher'],
+    });
+    await expect(repository.findCredentials(input.email)).resolves.toMatchObject({ password: null });
+  });
+
+  it('deactivates and activates, reporting whether anything changed', async () => {
     const { id } = await repository.create(input);
 
-    await expect(repository.delete(id)).resolves.toBe(true);
-    await expect(repository.delete(id)).resolves.toBe(false);
+    const deactivated = await repository.deactivate(id);
+    expect(deactivated).toMatchObject({
+      changed: true,
+      user: { id, deactivatedAt: expect.any(String) as unknown },
+    });
+    // Deactivating again keeps the first time.
+    await expect(repository.deactivate(id)).resolves.toEqual({
+      changed: false,
+      user: defined(deactivated).user,
+    });
+
+    await expect(repository.activate(id)).resolves.toMatchObject({
+      changed: true,
+      user: { deactivatedAt: null },
+    });
+    await expect(repository.activate(id)).resolves.toMatchObject({
+      changed: false,
+    });
+    await expect(repository.deactivate(missingId)).resolves.toBeNull();
+    await expect(repository.activate(missingId)).resolves.toBeNull();
   });
 
   it('stores no user or role when sign-up fails', async () => {
@@ -188,6 +221,29 @@ describe('UsersRepository', () => {
     );
   });
 
+  it('filters by part of the email and by status', async () => {
+    const names = ['Ada', 'Bea', 'Cleo'];
+    const ids: string[] = [];
+    for (const name of names) {
+      const { id } = await repository.create({
+        ...input,
+        name,
+        email: `${name}@${name === 'Cleo' ? 'school.edu' : 'example.com'}`,
+      });
+      ids.push(id);
+    }
+    await repository.deactivate(defined(ids[1]));
+    const listed = (raw: Record<string, string>) =>
+      repository
+        .findAll(usersList.window(usersList.schema.parse(raw), caller('admin')))
+        .then((page) => page.data.map((user) => user.name));
+
+    await expect(listed({ 'filter[email]': 'EXAMPLE' })).resolves.toEqual(['Ada', 'Bea']);
+    await expect(listed({ 'filter[status]': 'active' })).resolves.toEqual(['Ada', 'Cleo']);
+    await expect(listed({ 'filter[status]': 'deactivated' })).resolves.toEqual(['Bea']);
+    expect(() => usersList.schema.parse({ 'filter[status]': 'gone' })).toThrow(ZodError);
+  });
+
   it('pages by name and filters by a role held', async () => {
     for (const name of ['Cleo', 'Ada', 'Bea']) {
       const { id } = await repository.create({
@@ -235,13 +291,12 @@ describe('UsersRepository', () => {
     await expect(repository.revokeRole(id, 'admin')).rejects.toMatchObject({
       rule: 'last-admin',
     });
-    await expect(repository.delete(id)).rejects.toThrow(ConflictException);
     await expect(repository.findById(id)).resolves.toMatchObject({
       roles: ['admin', 'applicant'],
     });
   });
 
-  it('lets one of two admins go, with their roles', async () => {
+  it('lets one of two admins go', async () => {
     const first = await repository.create(input);
     const second = await repository.create({
       ...input,
@@ -250,9 +305,8 @@ describe('UsersRepository', () => {
     await repository.grantRole(first.id, 'admin');
     await repository.grantRole(second.id, 'admin');
 
-    await expect(repository.delete(first.id)).resolves.toBe(true);
+    await repository.revokeRole(first.id, 'admin');
 
-    await expect(testDatabase.database.select().from(userRoles)).resolves.toHaveLength(2);
     await expect(repository.revokeRole(second.id, 'admin')).rejects.toThrow(ConflictException);
   });
 
@@ -274,6 +328,7 @@ describe('UsersRepository', () => {
               name: 'Ada',
               email: 'ada@example.com',
               emailVerifiedAt: null,
+              deactivatedAt: null,
               roles: ['applicant'],
             },
           },
@@ -364,24 +419,30 @@ describe('UsersRepository', () => {
       ]);
     });
 
-    it("logs a delete with the old values, and nothing when it's refused", async () => {
-      const admin = await repository.create(input);
-      await repository.grantRole(admin.id, 'admin');
-      const other = await repository.create({
+    it('logs a deactivation and an activation once each, with the causer', async () => {
+      const { id } = await repository.create(input);
+      const admin = await repository.create({
         ...input,
-        email: 'other@example.com',
+        email: 'admin@example.com',
       });
 
-      await expect(repository.delete(admin.id)).rejects.toThrow(RuleViolation);
-      await repository.delete(other.id);
-
-      const last = entries().at(-1);
-      expect(last).toMatchObject({
-        event: 'deleted',
-        subjectId: other.id,
-        changes: { old: { email: 'other@example.com', roles: ['applicant'] } },
+      await asUser(admin.id, async () => {
+        await repository.deactivate(id);
+        await repository.deactivate(id);
+        await repository.activate(id);
+        await repository.activate(id);
       });
-      expect(entries().filter((entry) => entry.event === 'deleted')).toHaveLength(1);
+
+      const logged = entries().filter((entry) => entry.subjectId === id);
+      expect(logged.map((entry) => entry.event)).toEqual(['created', 'deactivated', 'activated']);
+      expect(logged[1]).toMatchObject({
+        causerId: admin.id,
+        changes: {
+          old: { deactivatedAt: null },
+          attributes: { deactivatedAt: expect.any(String) as unknown },
+        },
+      });
+      expect(JSON.stringify(logged)).not.toContain('hashed');
     });
   });
 });

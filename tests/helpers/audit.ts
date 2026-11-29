@@ -23,6 +23,7 @@ export const auditing = () => {
             name: 'Causer',
             email: 'causer@example.com',
             emailVerifiedAt: null,
+            deactivatedAt: null,
             roles: [],
           },
         },

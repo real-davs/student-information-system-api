@@ -7,16 +7,25 @@ import {
   SessionService,
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { Body, Controller, HttpCode, Post, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  HttpCode,
+  Post,
+  UnauthorizedException,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
 import { hours, minutes, SkipThrottle, Throttle } from '@nestjs/throttler';
 import { fullName } from '../lib/utils.js';
 import { type User, user as userSchema } from '../users/users.schema.js';
+import { DEACTIVATED } from './auth.provider.js';
 import {
   type SigninDto,
   signinSchema,
@@ -55,6 +64,7 @@ export class AuthController {
     account: { limit: 5, ttl: minutes(15) },
   })
   @ApiOkResponse({ standardSchema: signInResponseSchema })
+  @ApiForbiddenResponse({ description: DEACTIVATED })
   @Post('sign-in')
   @HttpCode(200)
   async signIn(@Body({ schema: signinSchema }) body: SigninDto): Promise<SignInResponse> {
@@ -62,6 +72,10 @@ export class AuthController {
 
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+    // Only after the password matched, so it tells a stranger nothing.
+    if (user.deactivatedAt) {
+      throw new ForbiddenException(DEACTIVATED);
     }
 
     const { token, session } = await this.sessionsService.create(user.id);

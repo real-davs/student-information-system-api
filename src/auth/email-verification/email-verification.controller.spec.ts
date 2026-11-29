@@ -41,6 +41,7 @@ describe('EmailVerificationController', () => {
       name: 'Ada',
       email: 'ada@example.com',
       emailVerifiedAt: null,
+      deactivatedAt: null,
       roles: ['applicant'],
     };
 
@@ -55,6 +56,7 @@ describe('EmailVerificationController', () => {
       name: 'Ada',
       email: 'ada@example.com',
       emailVerifiedAt: '2026-11-27T08:00:00.000Z',
+      deactivatedAt: null,
       roles: ['applicant'],
     };
 

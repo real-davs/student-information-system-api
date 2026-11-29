@@ -64,8 +64,10 @@ export const users = snakeCase.table(
     id: id(),
     email: text().notNull().unique(),
     name: text().notNull(),
-    password: text().notNull(),
+    // Null until a staff-created account sets one through its welcome link.
+    password: text(),
     emailVerifiedAt: timestampColumn(),
+    deactivatedAt: timestampColumn(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

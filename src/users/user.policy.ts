@@ -21,11 +21,12 @@ export class UserPolicy {
     return this.selfOrAdmin(user, id);
   }
 
-  delete(user: User | null, id: string) {
-    return this.selfOrAdmin(user, id);
+  manageRoles(user: User | null) {
+    return hasRole(user, role.Admin);
   }
 
-  manageRoles(user: User | null) {
+  /** Deactivate and activate. */
+  manageStatus(user: User | null) {
     return hasRole(user, role.Admin);
   }
 

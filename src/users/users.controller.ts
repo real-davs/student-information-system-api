@@ -13,12 +13,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import z from 'zod';
 import type { ListQuery } from '../lib/list-query.js';
 import { role, type RoleEnum } from '../lib/enums/role.js';
@@ -80,13 +75,22 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @ApiNoContentResponse()
-  @ApiRuleViolations(ruleCode.LastAdmin)
-  @Delete(':id')
-  @HttpCode(204)
-  @Can(UserPolicy, 'delete', idParam)
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(id);
+  // Accounts are never deleted, so audit entries keep their causer.
+  @ApiOkResponse({ standardSchema: userSchema })
+  @ApiRuleViolations(ruleCode.CannotDeactivateSelf)
+  @Post(':id/deactivate')
+  @HttpCode(200)
+  @Can(UserPolicy, 'manageStatus')
+  deactivate(@Param('id') id: string, @CurrentUser() caller: User) {
+    return this.usersService.deactivate(id, caller);
+  }
+
+  @ApiOkResponse({ standardSchema: userSchema })
+  @Post(':id/activate')
+  @HttpCode(200)
+  @Can(UserPolicy, 'manageStatus')
+  activate(@Param('id') id: string) {
+    return this.usersService.activate(id);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })

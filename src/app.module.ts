@@ -18,6 +18,7 @@ import { accountEmail } from './auth/account-email.js';
 import { AuthModule } from './auth/auth.module.js';
 import apiConfig from './config/api.js';
 import appConfig from './config/app.js';
+import authConfig from './config/auth.js';
 import databaseConfig from './config/database.js';
 import storageConfig from './config/storage.js';
 import { HealthModule } from './health/health.module.js';
@@ -28,7 +29,7 @@ import { UsersModule } from './users/users.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, apiConfig, databaseConfig, storageConfig],
+      load: [appConfig, apiConfig, databaseConfig, storageConfig, authConfig],
       cache: true,
     }),
     StorageModule.forRootAsync({
@@ -72,7 +73,10 @@ import { UsersModule } from './users/users.module.js';
           },
           // The pages the emailed links open
           emailVerification: { url: new URL('/verify-email', appUrl).href },
-          passwordReset: { url: new URL('/reset-password', appUrl).href },
+          passwordReset: {
+            url: new URL('/reset-password', appUrl).href,
+            ttl: `${config.getOrThrow<number>('auth.passwordLinkMinutes')}m`,
+          },
         };
       },
     }),

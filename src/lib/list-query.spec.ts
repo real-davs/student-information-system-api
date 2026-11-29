@@ -20,6 +20,7 @@ const userWith = (...roles: User['roles']): User => ({
   name: 'Ada',
   email: 'ada@example.com',
   emailVerifiedAt: null,
+  deactivatedAt: null,
   roles,
 });
 const admin = userWith('admin');

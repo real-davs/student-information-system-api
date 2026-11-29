@@ -1,28 +1,42 @@
-import { PasswordHasher } from '@nestjs/authentication';
+import { PasswordResetService, SessionService } from '@nestjs/authentication';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page } from '../lib/list-query.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import type { User } from './users.schema.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { RuleViolation } from '../lib/rule-violation.js';
 import { fullName } from '../lib/utils.js';
 import { usersList } from './users.list.js';
-import { UsersRepository } from './users.repository.js';
+import { type StatusChange, UsersRepository } from './users.repository.js';
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly usersRepository: UsersRepository,
-    private readonly passwordHasher: PasswordHasher,
+    private readonly sessions: SessionService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
+  /**
+   * A staff-created account: no password, and the roles given. The roles skip
+   * the verified-email rule of `UserRolesService.grant()`: an admin typed the
+   * address, and nobody can use the account until the welcome link sent there
+   * sets a password, which also verifies the address.
+   */
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { email, password, ...nameParts } = createUserDto;
-    const passwordHash = await this.passwordHasher.hash(password);
-    return this.usersRepository.create({
+    const { email, roles, ...nameParts } = createUserDto;
+    const user = await this.usersRepository.create({
       name: fullName(nameParts),
       email,
-      passwordHash,
+      passwordHash: null,
+      roles,
     });
+
+    // PasswordResetMailer sends the welcome email for an account with no password.
+    this.passwordReset.request(user.email);
+
+    return user;
   }
 
   async findAll(query: ListQuery, caller: User): Promise<Page<User>> {
@@ -52,9 +66,28 @@ export class UsersService {
     return user;
   }
 
-  async remove(id: string): Promise<void> {
-    const deleted = await this.usersRepository.delete(id);
+  /** Ends every session too: the provider refuses a deactivated user anyway. */
+  async deactivate(id: string, caller: User): Promise<User> {
+    if (caller.id === id) {
+      throw new RuleViolation(
+        ruleCode.CannotDeactivateSelf,
+        "You can't deactivate your own account.",
+      );
+    }
 
-    if (!deleted) throw new NotFoundException();
+    const { user } = this.found(await this.usersRepository.deactivate(id));
+    await this.sessions.revokeAll(id);
+
+    return user;
+  }
+
+  async activate(id: string): Promise<User> {
+    return this.found(await this.usersRepository.activate(id)).user;
+  }
+
+  private found(change: StatusChange | null): StatusChange {
+    if (change === null) throw new NotFoundException();
+
+    return change;
   }
 }
