@@ -37,7 +37,7 @@ describe("createStorageOptions", () => {
     );
 
     expect(options.default).toBe("private");
-    expect(options.disks?.private).toBeInstanceOf(LocalDisk);
+    expect(options.disks?.["private"]).toBeInstanceOf(LocalDisk);
   });
 
   it("reads the app url from the app config", () => {

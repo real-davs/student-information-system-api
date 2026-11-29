@@ -21,6 +21,8 @@ import { role } from "../lib/enums/role.js";
 
 /** The enum's values as the non-empty tuple that `text({ enum })` expects. */
 const values = <T extends Record<string, string>>(enumObject: T) =>
+  // Object.values() can't say the array is non-empty.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   Object.values(enumObject) as [T[keyof T], ...T[keyof T][]];
 
 // `text({ enum })` only narrows the TypeScript type, so a check enforces it too.

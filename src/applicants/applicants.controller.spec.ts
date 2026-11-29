@@ -32,27 +32,27 @@ describe("ApplicantsController", () => {
     expect(service.create).toHaveBeenCalledWith(dto);
   });
 
-  it("delegates findAll to the service", () => {
-    controller.findAll({} as never);
+  it("delegates findAll to the service", async () => {
+    await controller.findAll({} as never);
 
     expect(service.findAll).toHaveBeenCalledOnce();
   });
 
-  it("delegates findOne with the id", () => {
-    controller.findOne("a1");
+  it("delegates findOne with the id", async () => {
+    await controller.findOne("a1");
 
     expect(service.findOne).toHaveBeenCalledWith("a1");
   });
 
-  it("delegates update with the id and body", () => {
+  it("delegates update with the id and body", async () => {
     const dto = { firstName: "Ana" };
-    controller.update("a1", dto);
+    await controller.update("a1", dto);
 
     expect(service.update).toHaveBeenCalledWith("a1", dto);
   });
 
-  it("delegates remove with the id", () => {
-    controller.remove("a1");
+  it("delegates remove with the id", async () => {
+    await controller.remove("a1");
 
     expect(service.remove).toHaveBeenCalledWith("a1");
   });

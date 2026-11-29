@@ -30,33 +30,33 @@ describe("UsersController", () => {
     controller = moduleRef.get(UsersController);
   });
 
-  it("delegates create to the service", () => {
+  it("delegates create to the service", async () => {
     const dto = {} as never;
-    controller.create(dto);
+    await controller.create(dto);
 
     expect(service.create).toHaveBeenCalledWith(dto);
   });
 
-  it("delegates findAll and findOne to the service", () => {
-    controller.findAll({} as never, {} as never);
-    controller.findOne("u2");
+  it("delegates findAll and findOne to the service", async () => {
+    await controller.findAll({} as never, {} as never);
+    await controller.findOne("u2");
 
     expect(service.findAll).toHaveBeenCalledOnce();
     expect(service.findOne).toHaveBeenCalledWith("u2");
   });
 
-  it("delegates update and remove to the service", () => {
+  it("delegates update and remove to the service", async () => {
     const dto = { firstName: "Ada", lastName: "Lovelace" };
-    controller.update("u1", dto);
-    controller.remove("u1");
+    await controller.update("u1", dto);
+    await controller.remove("u1");
 
     expect(service.update).toHaveBeenCalledWith("u1", dto);
     expect(service.remove).toHaveBeenCalledWith("u1");
   });
 
-  it("delegates role changes to the role service", () => {
-    controller.grantRole("u2", "registrar");
-    controller.revokeRole("u2", "student");
+  it("delegates role changes to the role service", async () => {
+    await controller.grantRole("u2", "registrar");
+    await controller.revokeRole("u2", "student");
 
     expect(roles.grant).toHaveBeenCalledWith("u2", "registrar");
     expect(roles.revoke).toHaveBeenCalledWith("u2", "student");

@@ -78,6 +78,8 @@ describe("rejectDuplicateEmail", () => {
   });
 
   it("rethrows a value that has no error code", () => {
+    // The thrown value is null, so there is no message or class to match.
+    // oxlint-disable-next-line vitest/require-to-throw-message
     expect(() => rejectDuplicateEmail(null)).toThrow();
   });
 });

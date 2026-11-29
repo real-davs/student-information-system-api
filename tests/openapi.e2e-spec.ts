@@ -4,18 +4,19 @@ import type { OpenAPIObject } from "@nestjs/swagger";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { createOpenApiDocument } from "../src/openapi/openapi.js";
+import { defined } from "../src/lib/utils.js";
 
-const PUBLIC = [
+const PUBLIC = new Set([
   "GET /api/v1/health",
   "POST /api/v1/auth/sign-up",
   "POST /api/v1/auth/sign-in",
   "POST /api/v1/auth/email/verify",
   "POST /api/v1/auth/password/forgot",
   "POST /api/v1/auth/password/reset",
-];
+]);
 
 // Success responses that send no body.
-const EMPTY = [
+const EMPTY = new Set([
   "POST /api/v1/auth/logout",
   "POST /api/v1/auth/email/verification-notification",
   "POST /api/v1/auth/password/forgot",
@@ -23,7 +24,7 @@ const EMPTY = [
   "DELETE /api/v1/applicants/{id}",
   "DELETE /api/v1/applications/{id}",
   "DELETE /api/v1/application/documents/{id}",
-];
+]);
 
 const LISTS = [
   "GET /api/v1/users",
@@ -33,10 +34,13 @@ const LISTS = [
   "GET /api/v1/audit-log",
 ];
 
+type Operation = NonNullable<OpenAPIObject["paths"][string]["get"]>;
+type ResponseEntry = Operation["responses"][string];
+
 describe("OpenAPI document (e2e)", () => {
   let app: NestExpressApplication;
   let document: OpenAPIObject;
-  let operations: [string, any][];
+  let operations: [string, Operation][];
 
   beforeAll(async () => {
     app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -47,9 +51,9 @@ describe("OpenAPI document (e2e)", () => {
 
     document = createOpenApiDocument(app);
     operations = Object.entries(document.paths).flatMap(([path, item]) =>
-      Object.entries(item).map(([method, operation]): [string, any] => [
+      Object.entries(item).map(([method, operation]): [string, Operation] => [
         `${method.toUpperCase()} ${path}`,
-        operation,
+        operation as Operation,
       ]),
     );
   });
@@ -58,21 +62,23 @@ describe("OpenAPI document (e2e)", () => {
     await app.close();
   });
 
-  const success = (operation: any) =>
-    Object.entries<any>(operation.responses).filter(([status]) =>
+  const success = (operation: Operation) =>
+    Object.entries(operation.responses).filter(([status]) =>
       status.startsWith("2"),
     );
 
-  const schemaOf = (response: any) =>
-    response.content?.["application/json"]?.schema;
+  const schemaOf = (response: ResponseEntry) =>
+    response && "content" in response
+      ? response.content?.["application/json"]?.schema
+      : undefined;
 
   it("documents a success response for every operation", () => {
     for (const [name, operation] of operations) {
       const responses = success(operation);
       expect(responses, name).toHaveLength(1);
 
-      const schema = schemaOf(responses[0][1]);
-      if (EMPTY.includes(name)) expect(schema, name).toBeUndefined();
+      const schema = schemaOf(responses[0]?.[1]);
+      if (EMPTY.has(name)) expect(schema, name).toBeUndefined();
       else expect(schema, name).toBeDefined();
     }
   });
@@ -81,10 +87,16 @@ describe("OpenAPI document (e2e)", () => {
     const byName = new Map(operations);
 
     for (const name of LISTS) {
-      expect(schemaOf(success(byName.get(name))[0][1]), name).toMatchObject({
+      expect(
+        schemaOf(success(defined(byName.get(name)))[0]?.[1]),
+        name,
+      ).toMatchObject({
         type: "object",
         properties: {
-          data: { type: "array", items: { $ref: expect.any(String) } },
+          data: {
+            type: "array",
+            items: { $ref: expect.any(String) as unknown },
+          },
           meta: { type: "object" },
         },
       });
@@ -104,7 +116,7 @@ describe("OpenAPI document (e2e)", () => {
   it("resolves every schema reference", () => {
     const refs = [
       ...JSON.stringify(document).matchAll(/"\$ref":"([^"]+)"/g),
-    ].map(([, ref]) => ref);
+    ].map(([, ref]) => defined(ref));
 
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) {
@@ -117,7 +129,7 @@ describe("OpenAPI document (e2e)", () => {
     expect(document.components?.securitySchemes).toHaveProperty("bearer");
 
     for (const [name, operation] of operations) {
-      if (PUBLIC.includes(name)) {
+      if (PUBLIC.has(name)) {
         expect(operation.security ?? [], name).toEqual([]);
       } else {
         expect(operation.security, name).toEqual([{ bearer: [] }]);
@@ -126,9 +138,9 @@ describe("OpenAPI document (e2e)", () => {
   });
 
   it("leaves the storage path out of documents", () => {
-    expect(document.components?.schemas?.ApplicationDocument).toBeDefined();
+    expect(document.components?.schemas?.["ApplicationDocument"]).toBeDefined();
     expect(
-      document.components?.schemas?.ApplicationDocument,
+      document.components?.schemas?.["ApplicationDocument"],
     ).not.toHaveProperty("properties.path");
   });
 });

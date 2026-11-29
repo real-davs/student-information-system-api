@@ -10,7 +10,7 @@ describe("record_ownership migration", () => {
 
   beforeAll(() => {
     earlier = mkdtempSync(join(tmpdir(), "migrations-"));
-    const names = readdirSync(all).sort();
+    const names = readdirSync(all).toSorted();
     const target = names.findIndex((name) =>
       name.endsWith("_record_ownership"),
     );
@@ -56,7 +56,14 @@ describe("record_ownership migration", () => {
       "insert into applications (id, intake_school_year, status, submitted_at, consent, updated_at) values ('a1', 2027, 'draft', 0, 1, 0)",
     );
 
-    expect(() => migrate(database, { migrationsFolder: all })).toThrow();
+    // Drizzle puts the driver's error in `cause`.
+    expect(() => migrate(database, { migrationsFolder: all })).toThrow(
+      expect.objectContaining({
+        cause: expect.objectContaining({
+          message: expect.stringContaining("NOT NULL") as unknown,
+        }) as unknown,
+      }),
+    );
 
     expect(count(database, "applications")).toMatchObject({ n: 1 });
     database.$client.close();

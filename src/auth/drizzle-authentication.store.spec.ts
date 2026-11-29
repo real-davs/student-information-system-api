@@ -33,6 +33,10 @@ describe("DrizzleAuthenticationStore", () => {
   );
 
   for (const contractCase of cases) {
-    it(contractCase.name, contractCase.run);
+    // The package's case does the asserting.
+    // oxlint-disable-next-line vitest/expect-expect, vitest/valid-title
+    it(contractCase.name, async () => {
+      await contractCase.run();
+    });
   }
 });

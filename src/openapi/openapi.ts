@@ -1,4 +1,4 @@
-import { INestApplication } from "@nestjs/common";
+import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   DocumentBuilder,

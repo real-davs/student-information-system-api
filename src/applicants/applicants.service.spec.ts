@@ -81,9 +81,9 @@ describe("ApplicantsService", () => {
     signedInAs("boss", "admin");
     await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls.map(([, ownerId]) => ownerId)).toEqual(
-      ["owner", undefined],
-    );
+    expect(
+      repository.findAll.mock.calls.map(([, ownerId]): unknown => ownerId),
+    ).toEqual(["owner", undefined]);
   });
 
   it("returns a visible applicant", async () => {

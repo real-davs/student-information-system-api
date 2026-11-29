@@ -139,15 +139,17 @@ describe("defineList", () => {
     expect(() => list.window(query, applicant)).toThrow(
       UnprocessableEntityException,
     );
+    let refused: unknown;
     try {
       list.window(query, applicant);
     } catch (error) {
-      expect(
-        (error as UnprocessableEntityException).getResponse(),
-      ).toMatchObject({
-        errors: [{ path: "include" }],
-      });
+      refused = error;
     }
+    expect(refused).toMatchObject({
+      response: {
+        errors: [{ path: "include", message: '"owner" isn\'t allowed here' }],
+      },
+    });
   });
 
   it("hides deleted rows unless a caller who may restore asks for them", async () => {

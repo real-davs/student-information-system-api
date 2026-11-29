@@ -6,6 +6,7 @@ import { caller, everything, rows } from "../../tests/helpers/list.js";
 import { usersList } from "./users.list.js";
 import { userRoles, users } from "../database/schema.js";
 import { UsersRepository } from "./users.repository.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 
 describe("UsersRepository", () => {
   const { audit, asUser } = auditing();
@@ -45,7 +46,7 @@ describe("UsersRepository", () => {
     });
 
     expect(created).toEqual({
-      id: expect.any(String),
+      id: expect.any(String) as unknown,
       name: "Ada",
       email: "ada@example.com",
       emailVerifiedAt: null,
@@ -97,7 +98,7 @@ describe("UsersRepository", () => {
       repository.markEmailVerified(id, " Ada@Example.com "),
     ).resolves.toBe(true);
     await expect(repository.findById(id)).resolves.toMatchObject({
-      emailVerifiedAt: expect.any(String),
+      emailVerifiedAt: expect.any(String) as unknown,
     });
   });
 
@@ -122,7 +123,9 @@ describe("UsersRepository", () => {
 
     await expect(
       repository.update({ id, email: " Ada@Example.com " }),
-    ).resolves.toMatchObject({ emailVerifiedAt: expect.any(String) });
+    ).resolves.toMatchObject({
+      emailVerifiedAt: expect.any(String) as unknown,
+    });
 
     await expect(
       repository.update({ id, email: "new@example.com" }),
@@ -149,7 +152,7 @@ describe("UsersRepository", () => {
     await repository.update({ id, name: "Grace" });
 
     const [row] = await storedRows();
-    expect(row.updatedAt).toEqual(new Date("2026-11-27T09:00:00.000Z"));
+    expect(row?.updatedAt).toEqual(new Date("2026-11-27T09:00:00.000Z"));
   });
 
   it("reports whether a delete removed a row", async () => {
@@ -176,7 +179,10 @@ describe("UsersRepository", () => {
       "create trigger no_roles before insert on user_roles begin select raise(abort, 'no roles'); end",
     );
 
-    await expect(repository.create(input)).rejects.toThrow();
+    // Drizzle puts the driver's error in `cause`.
+    await expect(repository.create(input)).rejects.toMatchObject({
+      cause: { message: "no roles" },
+    });
     client.exec("drop trigger no_roles");
 
     await expect(storedRows()).resolves.toEqual([]);
@@ -227,7 +233,7 @@ describe("UsersRepository", () => {
       window({ "filter[role]": "teacher", sort: "-name" }),
     );
     expect(teachers.data.map((user) => user.name)).toEqual(["Cleo", "Ada"]);
-    expect(teachers.data[0].roles).toEqual(["applicant", "teacher"]);
+    expect(teachers.data[0]?.roles).toEqual(["applicant", "teacher"]);
   });
 
   it("filters by part of the name, in any case", async () => {
@@ -375,7 +381,7 @@ describe("UsersRepository", () => {
         description: "Verified email address",
         changes: {
           old: { emailVerifiedAt: null },
-          attributes: { emailVerifiedAt: expect.any(String) },
+          attributes: { emailVerifiedAt: expect.any(String) as unknown },
         },
       });
       expect(entries()).toHaveLength(2);
@@ -415,7 +421,7 @@ describe("UsersRepository", () => {
         email: "other@example.com",
       });
 
-      await expect(repository.delete(admin.id)).rejects.toThrow();
+      await expect(repository.delete(admin.id)).rejects.toThrow(RuleViolation);
       await repository.delete(other.id);
 
       const last = entries().at(-1);

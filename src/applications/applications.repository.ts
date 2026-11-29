@@ -11,7 +11,7 @@ import {
 import type { ApplicationListItem } from "./applications.list.js";
 import type { Database } from "../database/database.js";
 import { applicants, applications } from "../database/schema.js";
-import { Application } from "./entities/application.entity.js";
+import type { Application } from "./entities/application.entity.js";
 import { requireDraft } from "./require-draft.js";
 import { AuditService } from "../audit-log/audit.service.js";
 import { auditEvent } from "../lib/enums/audit-event.js";
@@ -24,6 +24,8 @@ import type { Guarded } from "../lib/record-access.js";
 import { ruleCode } from "../lib/enums/rule-code.js";
 import { RuleViolation } from "../lib/rule-violation.js";
 import {
+  defined,
+  type Patch,
   hasChanges,
   isUniqueViolation,
   rejectReferenced,
@@ -54,7 +56,7 @@ type CreateApplicationInput = Pick<
   "applicantId" | "intakeSchoolYear" | "lastCompletedStep" | "consent"
 >;
 
-type UpdateApplicationInput = Partial<
+type UpdateApplicationInput = Patch<
   Omit<CreateApplicationInput, "applicantId">
 > & { id: string };
 
@@ -90,7 +92,7 @@ export class ApplicationsRepository {
       ownerId ? eq(applicants.userId, ownerId) : undefined,
       window.where,
     );
-    const [rows, [{ total }]] = await Promise.all([
+    const [rows, totals] = await Promise.all([
       this.database
         .select({
           application: getColumns(applications),
@@ -116,7 +118,7 @@ export class ApplicationsRepository {
           applicant: toApplicant(row.applicant),
         }),
       })),
-      total,
+      defined(totals[0]).total,
       window,
     );
   }
@@ -141,7 +143,7 @@ export class ApplicationsRepository {
   }: CreateApplicationInput): Promise<Application> {
     try {
       return this.database.transaction((tx) => {
-        const row = tx
+        const rows = tx
           .insert(applications)
           .values({
             applicantId,
@@ -152,7 +154,8 @@ export class ApplicationsRepository {
             submittedAt: null,
           })
           .returning()
-          .all()[0];
+          .all();
+        const row = defined(rows[0]);
         this.audit.record(tx, {
           subject: this.subject(row.id),
           event: auditEvent.Created,
@@ -210,12 +213,13 @@ export class ApplicationsRepository {
           if (!current) return null;
           if (!hasChanges(changes)) return toApplication(current);
 
-          const row = tx
+          const rows = tx
             .update(applications)
             .set(changes)
             .where(where)
             .returning()
-            .all()[0];
+            .all();
+          const row = defined(rows[0]);
           this.audit.record(tx, {
             subject: this.subject(id),
             event: auditEvent.Updated,
@@ -249,7 +253,7 @@ export class ApplicationsRepository {
           );
         }
 
-        const row = tx
+        const rows = tx
           .update(applications)
           .set({
             status: applicationStatus.Submitted,
@@ -257,7 +261,8 @@ export class ApplicationsRepository {
           })
           .where(where)
           .returning()
-          .all()[0];
+          .all();
+        const row = defined(rows[0]);
         this.audit.record(tx, {
           subject: this.subject(id),
           event: auditEvent.Submitted,
@@ -290,12 +295,13 @@ export class ApplicationsRepository {
           );
         }
 
-        const row = tx
+        const rows = tx
           .update(applications)
           .set({ status })
           .where(where)
           .returning()
-          .all()[0];
+          .all();
+        const row = defined(rows[0]);
         this.audit.record(tx, {
           subject: this.subject(id),
           event: auditEvent.Updated,

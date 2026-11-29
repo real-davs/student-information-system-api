@@ -18,7 +18,7 @@ const KEYS = [
 describe("config", () => {
   beforeEach(() => {
     // Start from an environment without any of these variables set
-    for (const key of KEYS) vi.stubEnv(key, undefined as unknown as string);
+    for (const key of KEYS) vi.stubEnv(key, undefined);
   });
 
   afterEach(() => {

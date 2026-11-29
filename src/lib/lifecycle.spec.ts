@@ -14,6 +14,7 @@ import {
   trashedScope,
 } from "./lifecycle.js";
 import { RuleViolation } from "./rule-violation.js";
+import { defined } from "./utils.js";
 
 // A throwaway catalog table, standing in for departments and the like.
 const things = sqliteTable("things", {
@@ -81,7 +82,7 @@ describe("record lifecycle", () => {
         .where(trashedScope(things, mode))
         .all()
         .map((found) => found.id)
-        .sort();
+        .toSorted();
 
     expect(select()).toEqual(["b"]);
     expect(select("only")).toEqual(["a"]);
@@ -119,13 +120,13 @@ describe("record lifecycle", () => {
 
   it("deactivates and activates, and blocks new use while deactivated", () => {
     expect(inTransaction((tx) => deactivate(tx, things, "a"))).toBe(true);
-    const first = row("a")!.deactivatedAt;
+    const first = defined(row("a")).deactivatedAt;
     expect(first).toBeInstanceOf(Date);
 
     // Deactivating again keeps the first time.
     inTransaction((tx) => deactivate(tx, things, "a"));
-    expect(row("a")!.deactivatedAt).toEqual(first);
-    expect(() => requireActive(row("a")!, "The department")).toThrow(
+    expect(defined(row("a")).deactivatedAt).toEqual(first);
+    expect(() => requireActive(defined(row("a")), "The department")).toThrow(
       expect.objectContaining({
         rule: "record-deactivated",
         message: "The department is deactivated.",
@@ -133,7 +134,7 @@ describe("record lifecycle", () => {
     );
 
     expect(inTransaction((tx) => activate(tx, things, "a"))).toBe(true);
-    expect(() => requireActive(row("a")!)).not.toThrow();
+    expect(() => requireActive(defined(row("a")))).not.toThrow();
     expect(inTransaction((tx) => deactivate(tx, things, "zz"))).toBe(false);
   });
 });

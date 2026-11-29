@@ -94,9 +94,9 @@ describe("ApplicationsService", () => {
     signedInAs("staff", "registrar");
     await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls.map(([, ownerId]) => ownerId)).toEqual(
-      ["owner", undefined],
-    );
+    expect(
+      repository.findAll.mock.calls.map(([, ownerId]): unknown => ownerId),
+    ).toEqual(["owner", undefined]);
   });
 
   it("hides another applicant's application as not found", async () => {

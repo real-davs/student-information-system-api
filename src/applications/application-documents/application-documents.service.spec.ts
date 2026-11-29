@@ -153,9 +153,9 @@ describe("ApplicationDocumentsService", () => {
     signedInAs("staff", "registrar");
     await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls.map(([, ownerId]) => ownerId)).toEqual(
-      ["owner", undefined],
-    );
+    expect(
+      repository.findAll.mock.calls.map(([, ownerId]): unknown => ownerId),
+    ).toEqual(["owner", undefined]);
   });
 
   it("hides another user's document as not found", async () => {

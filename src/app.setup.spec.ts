@@ -7,6 +7,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import z from "zod";
 import { configureApp } from "./app.setup.js";
+import { defined } from "./lib/utils.js";
 
 describe("configureApp", () => {
   const values: Record<string, string> = {
@@ -46,7 +47,7 @@ describe("configureApp", () => {
 
   it("answers invalid input with a 422 that lists each error", async () => {
     configureApp(app as unknown as INestApplication);
-    const [pipe] = app.useGlobalPipes.mock.calls[0]!;
+    const pipe = defined(app.useGlobalPipes.mock.calls[0])[0];
     const schema = z.object({
       address: z.object({ city: z.string("Required") }),
     });

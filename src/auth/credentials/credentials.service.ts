@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { UsersRepository } from "../../users/users.repository.js";
 import { PasswordHasher } from "@nestjs/authentication";
-import { User } from "../../users/users.schema.js";
+import type { User } from "../../users/users.schema.js";
 
 @Injectable()
 export class CredentialsService {

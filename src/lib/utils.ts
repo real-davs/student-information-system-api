@@ -1,6 +1,16 @@
 import { ConflictException } from "@nestjs/common";
 import z from "zod";
 
+/** For a value that must exist, such as the row an insert returns. */
+export const defined = <T>(value: T | null | undefined): T => {
+  if (value === undefined || value === null)
+    throw new Error("Expected a value.");
+  return value;
+};
+
+/** A partial update: a key left out or `undefined` isn't changed. */
+export type Patch<T> = { [K in keyof T]?: T[K] | undefined };
+
 export const normalizeEmail = (email: string) =>
   email.trim().normalize("NFC").toLowerCase();
 
@@ -31,14 +41,18 @@ const sqliteError = (
   error: unknown,
   codes: number[],
 ): { message: string } | null => {
-  for (
-    let current = error as { errcode?: unknown; cause?: unknown } | null;
-    current;
-    current = current.cause as typeof current
-  ) {
-    if (codes.includes(current.errcode as number)) {
-      return current as { message: string };
+  let current = error;
+  while (typeof current === "object" && current !== null) {
+    if (
+      "errcode" in current &&
+      typeof current.errcode === "number" &&
+      codes.includes(current.errcode) &&
+      "message" in current &&
+      typeof current.message === "string"
+    ) {
+      return { message: current.message };
     }
+    current = "cause" in current ? current.cause : null;
   }
   return null;
 };
