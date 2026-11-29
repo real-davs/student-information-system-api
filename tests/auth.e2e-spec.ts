@@ -140,7 +140,12 @@ describe("Auth (e2e)", () => {
   });
 
   it("validates request bodies", async () => {
-    await post("auth/sign-up", { name: "Ada", email: "nope" }).expect(400);
+    await post("auth/sign-up", {
+      firstName: "Ada",
+      lastName: "Lovelace",
+      email: "nope",
+      password,
+    }).expect(400);
     await post("auth/email/verify", {}).expect(400);
   });
 
@@ -173,14 +178,15 @@ describe("Auth (e2e)", () => {
   it("registers a user, who can verify and change only their own account", async () => {
     const grace = "grace@example.com";
     const registration = await post("auth/sign-up", {
-      name: "Grace",
+      firstName: "Grace",
+      lastName: "Hopper",
       email: grace,
       password,
     }).expect(201);
 
     expect(registration.body).toEqual({
       id: expect.any(String),
-      name: "Grace",
+      name: "Grace Hopper",
       email: grace,
       emailVerifiedAt: null,
       roles: ["applicant"],
@@ -214,14 +220,20 @@ describe("Auth (e2e)", () => {
       app.get(UsersRepository).findById(ada.id),
     ).resolves.toMatchObject({ email });
 
-    await rename(registration.body.id, { name: "Grace Hopper" }).expect(200);
+    const renamed = await rename(registration.body.id, {
+      firstName: "Grace",
+      middleName: "Brewster",
+      lastName: "Hopper",
+    }).expect(200);
+    expect(renamed.body.name).toBe("Grace Brewster Hopper");
   });
 
   it("lets a user delete only their own account", async () => {
     const linus = "linus@example.com";
     const credentials = { email: linus, password };
     const registration = await post("auth/sign-up", {
-      name: "Linus",
+      firstName: "Linus",
+      lastName: "Torvalds",
       email: linus,
       password,
     }).expect(201);

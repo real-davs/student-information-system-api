@@ -4,6 +4,9 @@ import { UpdateUserDto } from "./dto/update-user.dto.js";
 import { UsersRepository } from "./users.repository.js";
 import { User } from "./users.schema.js";
 import { PasswordHasher } from "@nestjs/authentication";
+import type { ListQuery, Page } from "../lib/list-query.js";
+import { usersList } from "./users.list.js";
+import { fullName, type NameParts } from "../lib/utils.js";
 
 @Injectable()
 export class UsersService {
@@ -13,12 +16,17 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const passwordHash = await this.passwordHasher.hash(createUserDto.password);
-    return this.usersRepository.create({ ...createUserDto, passwordHash });
+    const { email, password, ...nameParts } = createUserDto;
+    const passwordHash = await this.passwordHasher.hash(password);
+    return this.usersRepository.create({
+      name: fullName(nameParts),
+      email,
+      passwordHash,
+    });
   }
 
-  async findAll(): Promise<User[]> {
-    return this.usersRepository.findAll();
+  async findAll(query: ListQuery, caller: User): Promise<Page<User>> {
+    return this.usersRepository.findAll(usersList.window(query, caller));
   }
 
   async findOne(id: string): Promise<User> {
@@ -30,7 +38,13 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
-    const user = await this.usersRepository.update({ id, ...updateUserDto });
+    const { email, ...nameParts } = updateUserDto;
+    // updateUserSchema requires the last name whenever the first is sent.
+    const name =
+      nameParts.firstName === undefined
+        ? undefined
+        : fullName(nameParts as NameParts);
+    const user = await this.usersRepository.update({ id, email, name });
 
     if (user === null) throw new NotFoundException();
 

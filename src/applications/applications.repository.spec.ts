@@ -1,5 +1,8 @@
+import { auditEntries, auditing } from "../../tests/helpers/audit.js";
 import { ConflictException } from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
+import { caller, everything, rows } from "../../tests/helpers/list.js";
+import { applicationsList } from "./applications.list.js";
 import {
   seedApplicant,
   seedApplication,
@@ -9,6 +12,7 @@ import { applicationDocuments } from "../database/schema.js";
 import { ApplicationsRepository } from "./applications.repository.js";
 
 describe("ApplicationsRepository", () => {
+  const { audit, asUser } = auditing();
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicationsRepository;
   let ownerId: string;
@@ -26,7 +30,7 @@ describe("ApplicationsRepository", () => {
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
-    repository = new ApplicationsRepository(testDatabase.database);
+    repository = new ApplicationsRepository(testDatabase.database, audit);
   });
 
   beforeEach(async () => {
@@ -58,14 +62,56 @@ describe("ApplicationsRepository", () => {
     });
   });
 
+  it("pages, filters, sorts and includes the applicant", async () => {
+    for (const year of [2025, 2026, 2027]) {
+      await seedApplication(testDatabase.database, applicantId, {
+        intakeSchoolYear: year,
+        status: year === 2026 ? "submitted" : "draft",
+      });
+    }
+    const window = (raw: Record<string, string>) =>
+      applicationsList.window(
+        applicationsList.schema.parse(raw),
+        caller("admin"),
+      );
+
+    const second = await repository.findAll(
+      window({ perPage: "2", page: "2", sort: "-intakeSchoolYear" }),
+    );
+    expect(second.meta).toEqual({ page: 2, perPage: 2, total: 3, lastPage: 2 });
+    expect(second.data.map((row) => row.intakeSchoolYear)).toEqual([2025]);
+    expect(second.data[0]).not.toHaveProperty("applicant");
+
+    const submitted = await repository.findAll(
+      window({ "filter[status]": "submitted", include: "applicant" }),
+    );
+    expect(submitted.meta.total).toBe(1);
+    expect(submitted.data[0]).toMatchObject({
+      intakeSchoolYear: 2026,
+      applicant: { id: applicantId, userId: ownerId },
+    });
+
+    const others = await repository.findAll(window({}), missingId);
+    expect(others).toEqual({
+      data: [],
+      meta: { page: 1, perPage: 15, total: 0, lastPage: 1 },
+    });
+  });
+
   it("lists everyone's applications, or one owner's", async () => {
     const mine = await repository.create(input());
     const otherApplicant = await seedApplicant(testDatabase.database);
     await seedApplication(testDatabase.database, otherApplicant);
 
-    await expect(repository.findAll()).resolves.toHaveLength(2);
-    await expect(repository.findAll(ownerId)).resolves.toEqual([mine]);
-    await expect(repository.findAll(missingId)).resolves.toEqual([]);
+    await expect(rows(repository.findAll(everything()))).resolves.toHaveLength(
+      2,
+    );
+    await expect(
+      rows(repository.findAll(everything(), ownerId)),
+    ).resolves.toEqual([mine]);
+    await expect(
+      rows(repository.findAll(everything(), missingId)),
+    ).resolves.toEqual([]);
   });
 
   it("allows one application per applicant per school year", async () => {
@@ -197,5 +243,60 @@ describe("ApplicationsRepository", () => {
 
     await expect(repository.delete(id, any)).resolves.toBe(true);
     await expect(repository.delete(id, any)).resolves.toBe(false);
+  });
+
+  describe("audit log", () => {
+    const entries = () => auditEntries(testDatabase.database);
+
+    it("logs create, update, submit, status change and delete", async () => {
+      const created = await asUser(ownerId, () => repository.create(input()));
+      await repository.update({ id: created.id, lastCompletedStep: 2 }, open);
+      await repository.update({ id: created.id, lastCompletedStep: 2 }, open);
+      await repository.submit(created.id);
+      await repository.changeStatus(created.id, "admitted");
+      await repository.delete(created.id, any);
+
+      expect(entries().map((entry) => entry.event)).toEqual([
+        "created",
+        "updated",
+        "submitted",
+        "updated",
+        "deleted",
+      ]);
+      expect(entries()[0]).toMatchObject({
+        subjectType: "application",
+        subjectId: created.id,
+        causerId: ownerId,
+      });
+      expect(entries()[1].changes).toEqual({
+        old: { lastCompletedStep: 1 },
+        attributes: { lastCompletedStep: 2 },
+      });
+      expect(entries()[2]).toMatchObject({
+        description: "Submitted application",
+        changes: {
+          old: { status: "draft", submittedAt: null },
+          attributes: { status: "submitted", submittedAt: expect.any(String) },
+        },
+      });
+      expect(entries()[3].changes).toEqual({
+        old: { status: "submitted" },
+        attributes: { status: "admitted" },
+      });
+    });
+
+    it("logs nothing when a rule refuses the write", async () => {
+      const id = await seedApplication(testDatabase.database, applicantId, {
+        status: "submitted",
+      });
+
+      await expect(
+        repository.update({ id, lastCompletedStep: 3 }, open),
+      ).rejects.toThrow();
+      await expect(repository.submit(id)).rejects.toThrow();
+      await expect(repository.delete(id, open)).rejects.toThrow();
+
+      expect(entries()).toEqual([]);
+    });
   });
 });

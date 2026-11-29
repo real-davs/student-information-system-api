@@ -1,0 +1,31 @@
+import { and, eq, exists, sql } from "drizzle-orm";
+import z from "zod";
+import { userRoles, users } from "../database/schema.js";
+import { role } from "../lib/enums/role.js";
+import { defineList, filterBy } from "../lib/list-query.js";
+
+/** `GET /users`. */
+export const usersList = defineList({
+  sort: {
+    name: users.name,
+    email: users.email,
+    createdAt: users.createdAt,
+  },
+  defaultSort: "name",
+  tiebreaker: users.id,
+  filter: {
+    // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.
+    name: filterBy(
+      z.string().trim().min(1),
+      (part) => sql`instr(lower(${users.name}), lower(${part})) > 0`,
+    ),
+    role: filterBy(z.enum(role), (held) =>
+      exists(
+        sql`(select 1 from ${userRoles} where ${and(
+          eq(userRoles.userId, users.id),
+          eq(userRoles.role, held),
+        )})`,
+      ),
+    ),
+  },
+});

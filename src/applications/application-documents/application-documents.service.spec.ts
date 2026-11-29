@@ -1,3 +1,4 @@
+import { listQuery } from "../../../tests/helpers/list.js";
 import { ConflictException, Logger, NotFoundException } from "@nestjs/common";
 import { AuthenticationContext } from "@nestjs/authentication";
 import { AuthorizationModule } from "@nestjs/authorization";
@@ -148,11 +149,13 @@ describe("ApplicationDocumentsService", () => {
   });
 
   it("limits an applicant's list to their own", async () => {
-    await service.findAll();
+    await service.findAll(listQuery());
     signedInAs("staff", "registrar");
-    await service.findAll();
+    await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls).toEqual([["owner"], [undefined]]);
+    expect(repository.findAll.mock.calls.map(([, ownerId]) => ownerId)).toEqual(
+      ["owner", undefined],
+    );
   });
 
   it("hides another user's document as not found", async () => {

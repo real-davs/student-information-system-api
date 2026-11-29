@@ -1,8 +1,11 @@
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
+import type { ListQuery, Page } from "../lib/list-query.js";
 import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+  type ApplicationListItem,
+  applicationsList,
+} from "./applications.list.js";
 import { AuthenticationContext } from "@nestjs/authentication";
 import { AuthorizationService } from "@nestjs/authorization";
 import { CreateApplicationDto } from "./dto/create-application.dto.js";
@@ -31,7 +34,10 @@ export class ApplicationsService {
     );
 
     if (applicantId === null) {
-      throw new ConflictException("Create your applicant profile first.");
+      throw new RuleViolation(
+        ruleCode.ApplicantProfileMissing,
+        "Create your applicant profile first.",
+      );
     }
 
     return this.applicationsRepository.create({
@@ -40,8 +46,13 @@ export class ApplicationsService {
     });
   }
 
-  findAll(): Promise<Application[]> {
-    return this.applicationsRepository.findAll(listScope(this.user()));
+  findAll(query: ListQuery): Promise<Page<ApplicationListItem>> {
+    const user = this.user();
+
+    return this.applicationsRepository.findAll(
+      applicationsList.window(query, user),
+      listScope(user),
+    );
   }
 
   async findOne(id: string): Promise<Application> {

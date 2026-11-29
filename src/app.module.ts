@@ -23,6 +23,7 @@ import {
 } from "@nestjs/throttler";
 import { accountEmail } from "./auth/account-email.js";
 import { ApplicantsModule } from "./applicants/applicants.module.js";
+import { AuditLogModule } from "./audit-log/audit-log.module.js";
 import { ApplicationsModule } from "./applications/applications.module.js";
 import { ApplicationDocumentsModule } from "./applications/application-documents/application-documents.module.js";
 import appConfig from "./config/app.js";
@@ -31,6 +32,7 @@ import databaseConfig from "./config/database.js";
 import storageConfig from "./config/storage.js";
 import { StorageModule } from "@nestjs/storage";
 import { createStorageOptions } from "./storage/storage.config.js";
+import { validationException } from "./lib/validation-errors.js";
 
 @Module({
   imports: [
@@ -98,6 +100,7 @@ import { createStorageOptions } from "./storage/storage.config.js";
         return { drizzle, connection: { path, timeout: 5000 } };
       },
     }),
+    AuditLogModule,
     HealthModule,
     UsersModule,
     AuthModule,
@@ -107,7 +110,12 @@ import { createStorageOptions } from "./storage/storage.config.js";
   ],
   providers: [
     // Registered here rather than in main.ts, so tests get it too
-    { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },
+    {
+      provide: APP_PIPE,
+      useValue: new StandardSchemaValidationPipe({
+        exceptionFactory: validationException,
+      }),
+    },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

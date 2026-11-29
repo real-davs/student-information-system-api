@@ -15,6 +15,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from "@nestjs/common";
@@ -30,7 +31,9 @@ import {
   updateApplicationDocumentSchema,
 } from "./dto/update-application-document.dto.js";
 import { applicationDocument } from "./entities/application-document.entity.js";
-import z from "zod";
+import type { ListQuery } from "../../lib/list-query.js";
+import { ApiValidationError, paginated } from "../../openapi/responses.js";
+import { applicationDocumentsList } from "./application-documents.list.js";
 
 @ApiBearerAuth()
 @Authenticate({ verifiedEmail: true })
@@ -71,11 +74,14 @@ export class ApplicationDocumentsController {
     );
   }
 
-  @ApiOkResponse({ standardSchema: z.array(applicationDocument) })
+  @ApiOkResponse({ standardSchema: paginated(applicationDocument) })
+  @ApiValidationError()
   @Get()
   @Can(ApplicationDocumentPolicy, "read")
-  findAll() {
-    return this.applicationDocumentsService.findAll();
+  findAll(
+    @Query({ schema: applicationDocumentsList.schema }) query: ListQuery,
+  ) {
+    return this.applicationDocumentsService.findAll(query);
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })

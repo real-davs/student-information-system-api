@@ -9,6 +9,8 @@ import { ApplicationDocument } from "./entities/application-document.entity.js";
 import { UpdateApplicationDocumentDto } from "./dto/update-application-document.dto.js";
 import { isAdmin, listScope } from "../../lib/record-access.js";
 import type { User } from "../../users/users.schema.js";
+import type { ListQuery, Page } from "../../lib/list-query.js";
+import { applicationDocumentsList } from "./application-documents.list.js";
 
 @Injectable()
 export class ApplicationDocumentsService {
@@ -45,8 +47,13 @@ export class ApplicationDocumentsService {
     }
   }
 
-  findAll(): Promise<ApplicationDocument[]> {
-    return this.applicationDocumentsRepository.findAll(listScope(this.user()));
+  findAll(query: ListQuery): Promise<Page<ApplicationDocument>> {
+    const user = this.user();
+
+    return this.applicationDocumentsRepository.findAll(
+      applicationDocumentsList.window(query, user),
+      listScope(user),
+    );
   }
 
   async findOne(id: string): Promise<ApplicationDocument> {

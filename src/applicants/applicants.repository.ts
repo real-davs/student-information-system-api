@@ -1,9 +1,28 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq, ne } from "drizzle-orm";
+import { and, count, eq, getColumns, inArray, ne } from "drizzle-orm";
 import type { Database, Transaction } from "../database/database.js";
-import { applicants, applications } from "../database/schema.js";
+import {
+  applicants,
+  applications,
+  userRoles,
+  users,
+} from "../database/schema.js";
+import type { RoleEnum } from "../lib/enums/role.js";
+import { AuditService } from "../audit-log/audit.service.js";
+import { auditEvent } from "../lib/enums/audit-event.js";
+import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
+import {
+  type ListWindow,
+  offsetOf,
+  type Page,
+  toPage,
+} from "../lib/list-query.js";
+import { toUser } from "../users/users.repository.js";
+import type { ApplicantListItem } from "./applicants.list.js";
 import { applicationStatus } from "../lib/enums/application-status.js";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 import type { Guarded } from "../lib/record-access.js";
 import { Applicant } from "./entities/applicant.entity.js";
 import {
@@ -14,7 +33,7 @@ import {
   rejectReferenced,
 } from "../lib/utils.js";
 
-const toApplicant = ({
+export const toApplicant = ({
   id,
   userId,
   firstName,
@@ -66,7 +85,8 @@ const isLocked = (tx: Database | Transaction, applicantId: string) =>
 
 const requireUnlocked = (tx: Transaction, applicantId: string) => {
   if (isLocked(tx, applicantId)) {
-    throw new ConflictException(
+    throw new RuleViolation(
+      ruleCode.ProfileLocked,
       "The profile is locked: an application has been submitted.",
     );
   }
@@ -82,16 +102,60 @@ const rejectDuplicateApplicant = (error: unknown): never => {
 
 @Injectable()
 export class ApplicantsRepository {
-  constructor(@InjectDrizzle() private readonly database: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
 
-  /** Only `ownerId`'s profile when given, otherwise everyone's. */
-  async findAll(ownerId?: string): Promise<Applicant[]> {
+  /** One page, of only `ownerId`'s profile when given. */
+  async findAll(
+    window: ListWindow<"user">,
+    ownerId?: string,
+  ): Promise<Page<ApplicantListItem>> {
+    const where = and(
+      ownerId ? eq(applicants.userId, ownerId) : undefined,
+      window.where,
+    );
+    const [rows, [{ total }]] = await Promise.all([
+      this.database
+        .select({ applicant: getColumns(applicants), user: getColumns(users) })
+        .from(applicants)
+        .innerJoin(users, eq(applicants.userId, users.id))
+        .where(where)
+        .orderBy(...window.orderBy)
+        .limit(window.perPage)
+        .offset(offsetOf(window)),
+      this.database.select({ total: count() }).from(applicants).where(where),
+    ]);
+
+    const roles = window.include.has("user")
+      ? await this.rolesOf(rows.map((row) => row.user.id))
+      : new Map<string, RoleEnum[]>();
+
+    return toPage(
+      rows.map((row) => ({
+        ...toApplicant(row.applicant),
+        ...(window.include.has("user") && {
+          user: toUser(row.user, roles.get(row.user.id) ?? []),
+        }),
+      })),
+      total,
+      window,
+    );
+  }
+
+  private async rolesOf(userIds: string[]): Promise<Map<string, RoleEnum[]>> {
+    const held = new Map<string, RoleEnum[]>();
+    if (userIds.length === 0) return held;
+
     const rows = await this.database
       .select()
-      .from(applicants)
-      .where(ownerId ? eq(applicants.userId, ownerId) : undefined);
-
-    return rows.map((row) => toApplicant(row));
+      .from(userRoles)
+      .where(inArray(userRoles.userId, userIds));
+    for (const { userId, role } of rows) {
+      held.set(userId, [...(held.get(userId) ?? []), role]);
+    }
+    return held;
   }
 
   async create({
@@ -108,24 +172,36 @@ export class ApplicantsRepository {
   }: CreateApplicantInput): Promise<Applicant> {
     const normalized = normalizeEmail(email);
 
-    const [row] = await this.database
-      .insert(applicants)
-      .values({
-        userId,
-        firstName,
-        middleName,
-        lastName,
-        suffix,
-        gender,
-        birthDate,
-        civilStatus,
-        email: normalized,
-        contactNumber,
-      })
-      .returning()
-      .catch(rejectDuplicateApplicant);
+    try {
+      return this.database.transaction((tx) => {
+        const row = tx
+          .insert(applicants)
+          .values({
+            userId,
+            firstName,
+            middleName,
+            lastName,
+            suffix,
+            gender,
+            birthDate,
+            civilStatus,
+            email: normalized,
+            contactNumber,
+          })
+          .returning()
+          .all()[0];
+        this.audit.record(tx, {
+          subject: { type: auditSubjectType.Applicant, id: row.id },
+          event: auditEvent.Created,
+          description: "Created applicant profile",
+          attributes: row,
+        });
 
-    return toApplicant(row);
+        return toApplicant(row);
+      });
+    } catch (error) {
+      return rejectDuplicateApplicant(error);
+    }
   }
 
   async findById(id: string): Promise<Guarded<Applicant> | null> {
@@ -178,11 +254,25 @@ export class ApplicantsRepository {
           if (requireOpen) requireUnlocked(tx, id);
 
           const where = eq(applicants.id, id);
-          const row = hasChanges(changes)
-            ? tx.update(applicants).set(changes).where(where).returning().get()
-            : tx.select().from(applicants).where(where).get();
+          const current = tx.select().from(applicants).where(where).get();
+          if (!current) return null;
+          if (!hasChanges(changes)) return toApplicant(current);
 
-          return row ? toApplicant(row) : null;
+          const row = tx
+            .update(applicants)
+            .set(changes)
+            .where(where)
+            .returning()
+            .all()[0];
+          this.audit.record(tx, {
+            subject: { type: auditSubjectType.Applicant, id },
+            event: auditEvent.Updated,
+            description: "Updated applicant profile",
+            old: current,
+            attributes: row,
+          });
+
+          return toApplicant(row);
         },
         { behavior: "immediate" },
       );
@@ -197,13 +287,20 @@ export class ApplicantsRepository {
         (tx) => {
           if (requireOpen) requireUnlocked(tx, id);
 
-          const rows = tx
+          const [row] = tx
             .delete(applicants)
             .where(eq(applicants.id, id))
-            .returning({ id: applicants.id })
+            .returning()
             .all();
+          if (!row) return false;
 
-          return rows.length > 0;
+          this.audit.record(tx, {
+            subject: { type: auditSubjectType.Applicant, id },
+            event: auditEvent.Deleted,
+            description: "Deleted applicant profile",
+            old: row,
+          });
+          return true;
         },
         { behavior: "immediate" },
       );

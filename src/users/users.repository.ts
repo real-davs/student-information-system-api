@@ -1,10 +1,21 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
+import {
+  type ListWindow,
+  offsetOf,
+  type Page,
+  toPage,
+} from "../lib/list-query.js";
 import { User } from "./users.schema.js";
 import type { Database, Transaction } from "../database/database.js";
 import { userRoles, users } from "../database/schema.js";
 import { role, type RoleEnum } from "../lib/enums/role.js";
+import { AuditService } from "../audit-log/audit.service.js";
+import { auditEvent } from "../lib/enums/audit-event.js";
+import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
 import {
   hasChanges,
   normalizeEmail,
@@ -12,7 +23,7 @@ import {
   rejectReferenced,
 } from "../lib/utils.js";
 
-const toUser = (
+export const toUser = (
   { id, name, email, emailVerifiedAt }: typeof users.$inferSelect,
   roles: RoleEnum[],
 ): User => ({
@@ -23,6 +34,16 @@ const toUser = (
   roles: [...roles].sort(),
 });
 
+/** The user's roles, sorted, as the transaction sees them. */
+const rolesIn = (tx: Transaction, userId: string): RoleEnum[] =>
+  tx
+    .select({ role: userRoles.role })
+    .from(userRoles)
+    .where(eq(userRoles.userId, userId))
+    .all()
+    .map((entry) => entry.role)
+    .sort();
+
 /** Throws, rolling the transaction back, if `id` is the only admin. */
 const keepAnAdmin = (tx: Transaction, id: string) => {
   const admins = tx
@@ -32,7 +53,10 @@ const keepAnAdmin = (tx: Transaction, id: string) => {
     .all();
 
   if (admins.length === 1 && admins[0].userId === id) {
-    throw new ConflictException("The last admin can't be removed.");
+    throw new RuleViolation(
+      ruleCode.LastAdmin,
+      "The last admin can't be removed.",
+    );
   }
 };
 
@@ -47,17 +71,40 @@ type UpdateUserInput = Partial<Omit<CreateUserInput, "passwordHash">> & {
 
 @Injectable()
 export class UsersRepository {
-  constructor(@InjectDrizzle() private readonly database: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
 
-  async findAll(): Promise<User[]> {
-    const rows = await this.database.select().from(users);
-    const assigned = await this.database.select().from(userRoles);
+  async findAll(window: ListWindow): Promise<Page<User>> {
+    const [rows, [{ total }]] = await Promise.all([
+      this.database
+        .select()
+        .from(users)
+        .where(window.where)
+        .orderBy(...window.orderBy)
+        .limit(window.perPage)
+        .offset(offsetOf(window)),
+      this.database.select({ total: count() }).from(users).where(window.where),
+    ]);
+
+    const ids = rows.map((row) => row.id);
+    const assigned = ids.length
+      ? await this.database
+          .select()
+          .from(userRoles)
+          .where(inArray(userRoles.userId, ids))
+      : [];
     const rolesByUser = new Map<string, RoleEnum[]>();
     for (const { userId, role: held } of assigned) {
       rolesByUser.set(userId, [...(rolesByUser.get(userId) ?? []), held]);
     }
 
-    return rows.map((user) => toUser(user, rolesByUser.get(user.id) ?? []));
+    return toPage(
+      rows.map((user) => toUser(user, rolesByUser.get(user.id) ?? [])),
+      total,
+      window,
+    );
   }
 
   async create({
@@ -86,7 +133,15 @@ export class UsersRepository {
           .values({ userId: row.id, role: role.Applicant })
           .run();
 
-        return toUser(row, [role.Applicant]);
+        const user = toUser(row, [role.Applicant]);
+        this.audit.record(tx, {
+          subject: { type: auditSubjectType.User, id: row.id },
+          event: auditEvent.Created,
+          description: "Created user",
+          attributes: user,
+        });
+
+        return user;
       });
     } catch (error) {
       return rejectDuplicateEmail(error);
@@ -110,26 +165,45 @@ export class UsersRepository {
   }
 
   async update({ id, name, email }: UpdateUserInput): Promise<User | null> {
-    const current = await this.findById(id);
-    if (!current) return null;
+    let row: typeof users.$inferSelect | undefined;
+    try {
+      row = this.database.transaction(
+        (tx) => {
+          const where = eq(users.id, id);
+          const current = tx.select().from(users).where(where).get();
+          if (!current) return undefined;
 
-    const normalized = email ? normalizeEmail(email) : undefined;
-    const emailChanged =
-      normalized !== undefined && normalized !== current.email;
+          const normalized = email ? normalizeEmail(email) : undefined;
+          const emailChanged =
+            normalized !== undefined && normalized !== current.email;
+          const changes = {
+            name,
+            email: normalized,
+            ...(emailChanged && { emailVerifiedAt: null }),
+          };
+          if (!hasChanges(changes)) return current;
 
-    const changes = {
-      name,
-      email: normalized,
-      ...(emailChanged && { emailVerifiedAt: null }),
-    };
-    if (!hasChanges(changes)) return current;
+          const updated = tx
+            .update(users)
+            .set(changes)
+            .where(where)
+            .returning()
+            .get();
+          this.audit.record(tx, {
+            subject: { type: auditSubjectType.User, id },
+            event: auditEvent.Updated,
+            description: "Updated user",
+            old: current,
+            attributes: updated,
+          });
 
-    const [row] = await this.database
-      .update(users)
-      .set(changes)
-      .where(eq(users.id, id))
-      .returning()
-      .catch(rejectDuplicateEmail);
+          return updated;
+        },
+        { behavior: "immediate" },
+      );
+    } catch (error) {
+      return rejectDuplicateEmail(error);
+    }
 
     return row ? this.withRoles(row) : null;
   }
@@ -139,15 +213,21 @@ export class UsersRepository {
       // One transaction, so two requests can't each remove the other last admin.
       return this.database.transaction(
         (tx) => {
+          const row = tx.select().from(users).where(eq(users.id, id)).get();
+          if (!row) return false;
+
           keepAnAdmin(tx, id);
+          const old = toUser(row, rolesIn(tx, id));
 
-          const rows = tx
-            .delete(users)
-            .where(eq(users.id, id))
-            .returning({ id: users.id })
-            .all();
+          tx.delete(users).where(eq(users.id, id)).run();
+          this.audit.record(tx, {
+            subject: { type: auditSubjectType.User, id },
+            event: auditEvent.Deleted,
+            description: "Deleted user",
+            old,
+          });
 
-          return rows.length > 0;
+          return true;
         },
         { behavior: "immediate" },
       );
@@ -158,12 +238,22 @@ export class UsersRepository {
     }
   }
 
-  /** Granting a role the user already has changes nothing. */
+  /** Granting a role the user already has changes nothing, and logs nothing. */
   async grantRole(userId: string, granted: RoleEnum): Promise<void> {
-    await this.database
-      .insert(userRoles)
-      .values({ userId, role: granted })
-      .onConflictDoNothing();
+    this.database.transaction(
+      (tx) => {
+        const before = rolesIn(tx, userId);
+        const inserted = tx
+          .insert(userRoles)
+          .values({ userId, role: granted })
+          .onConflictDoNothing()
+          .returning()
+          .all();
+
+        if (inserted.length > 0) this.recordRoles(tx, userId, before);
+      },
+      { behavior: "immediate" },
+    );
   }
 
   async revokeRole(userId: string, revoked: RoleEnum): Promise<void> {
@@ -171,14 +261,20 @@ export class UsersRepository {
       (tx) => {
         if (revoked === role.Admin) keepAnAdmin(tx, userId);
 
-        tx.delete(userRoles)
+        const before = rolesIn(tx, userId);
+        const deleted = tx
+          .delete(userRoles)
           .where(and(eq(userRoles.userId, userId), eq(userRoles.role, revoked)))
-          .run();
+          .returning()
+          .all();
+
+        if (deleted.length > 0) this.recordRoles(tx, userId, before);
       },
       { behavior: "immediate" },
     );
   }
 
+  /** Not audited: the password is the only column it changes, and it's never logged. */
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.database
       .update(users)
@@ -199,14 +295,40 @@ export class UsersRepository {
 
   /** Only if `email` is still the user's address: a link sent to an old one verifies nothing. */
   async markEmailVerified(id: string, email: string): Promise<boolean> {
-    // One conditional update, so the address can't change between a read and the write.
-    const rows = await this.database
-      .update(users)
-      .set({ emailVerifiedAt: new Date() })
-      .where(and(eq(users.id, id), eq(users.email, normalizeEmail(email))))
-      .returning({ id: users.id });
+    return this.database.transaction(
+      (tx) => {
+        // The address is checked by the update itself, so it can't change
+        // between a read and the write.
+        const old = tx.select().from(users).where(eq(users.id, id)).get();
+        const row = tx
+          .update(users)
+          .set({ emailVerifiedAt: new Date() })
+          .where(and(eq(users.id, id), eq(users.email, normalizeEmail(email))))
+          .returning()
+          .get();
+        if (!old || !row) return false;
 
-    return rows.length > 0;
+        this.audit.record(tx, {
+          subject: { type: auditSubjectType.User, id },
+          event: auditEvent.Updated,
+          description: "Verified email address",
+          old,
+          attributes: row,
+        });
+        return true;
+      },
+      { behavior: "immediate" },
+    );
+  }
+
+  private recordRoles(tx: Transaction, userId: string, before: RoleEnum[]) {
+    this.audit.record(tx, {
+      subject: { type: auditSubjectType.User, id: userId },
+      event: auditEvent.RolesAssigned,
+      description: "Changed roles",
+      old: { roles: before },
+      attributes: { roles: rolesIn(tx, userId) },
+    });
   }
 
   private async withRoles(row: typeof users.$inferSelect): Promise<User> {

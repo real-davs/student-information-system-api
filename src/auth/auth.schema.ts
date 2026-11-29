@@ -1,8 +1,8 @@
 import z from "zod";
 import { user } from "../users/users.schema.js";
+import { namePartsSchema } from "../lib/utils.js";
 
-export const signupSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+export const signupSchema = namePartsSchema.extend({
   email: z.email(),
   password: z.string().min(12).max(128),
 });

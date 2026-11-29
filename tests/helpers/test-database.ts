@@ -5,6 +5,7 @@ import {
   applicants,
   applicationDocuments,
   applications,
+  auditLog,
   emailTokens,
   sessions,
   userRoles,
@@ -30,6 +31,7 @@ export async function createTestDatabase() {
         users,
         sessions,
         emailTokens,
+        auditLog,
       ]) {
         await database.delete(table);
       }

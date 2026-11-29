@@ -15,13 +15,22 @@ import {
   Delete,
   HttpCode,
   Put,
+  Query,
 } from "@nestjs/common";
-import { user as userSchema } from "./users.schema.js";
+import { type User, user as userSchema } from "./users.schema.js";
+import { ruleCode } from "../lib/enums/rule-code.js";
+import type { ListQuery } from "../lib/list-query.js";
+import {
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from "../openapi/responses.js";
+import { usersList } from "./users.list.js";
 import z from "zod";
 import { UsersService } from "./users.service.js";
 import { type CreateUserDto, createUserSchema } from "./dto/create-user.dto.js";
 import { updateUserSchema, type UpdateUserDto } from "./dto/update-user.dto.js";
-import { Authenticate } from "@nestjs/authentication";
+import { Authenticate, CurrentUser } from "@nestjs/authentication";
 import { Can } from "@nestjs/authorization";
 import { UserPolicy } from "./user.policy.js";
 import { UserRolesService } from "./user-roles.service.js";
@@ -50,11 +59,15 @@ export class UsersController {
     return this.usersService.create(createUserDto);
   }
 
-  @ApiOkResponse({ standardSchema: z.array(userSchema) })
+  @ApiOkResponse({ standardSchema: paginated(userSchema) })
+  @ApiValidationError()
   @Get()
   @Can(UserPolicy, "list")
-  findAll() {
-    return this.usersService.findAll();
+  findAll(
+    @Query({ schema: usersList.schema }) query: ListQuery,
+    @CurrentUser() caller: User,
+  ) {
+    return this.usersService.findAll(query, caller);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
@@ -75,6 +88,7 @@ export class UsersController {
   }
 
   @ApiNoContentResponse()
+  @ApiRuleViolations(ruleCode.LastAdmin)
   @Delete(":id")
   @HttpCode(204)
   @Can(UserPolicy, "delete", idParam)
@@ -83,6 +97,7 @@ export class UsersController {
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
+  @ApiRuleViolations(ruleCode.EmailNotVerified)
   @Put(":id/roles/:role")
   @Can(UserPolicy, "manageRoles")
   grantRole(
@@ -93,6 +108,7 @@ export class UsersController {
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
+  @ApiRuleViolations(ruleCode.LastAdmin)
   @Delete(":id/roles/:role")
   @Can(UserPolicy, "manageRoles")
   revokeRole(
