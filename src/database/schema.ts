@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { sql } from 'drizzle-orm';
 import {
   type AnySQLiteColumn,
   check,
@@ -9,15 +8,16 @@ import {
   snakeCase,
   text,
   unique,
-} from "drizzle-orm/sqlite-core";
-import { applicationDocumentStatus } from "../lib/enums/application-document-status.js";
-import { applicationDocumentType } from "../lib/enums/application-document-type.js";
-import { applicationStatus } from "../lib/enums/application-status.js";
-import { auditEvent } from "../lib/enums/audit-event.js";
-import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
-import { civilStatus } from "../lib/enums/civil-status.js";
-import { gender } from "../lib/enums/gender.js";
-import { role } from "../lib/enums/role.js";
+} from 'drizzle-orm/sqlite-core';
+import { randomUUID } from 'node:crypto';
+import { applicationDocumentStatus } from '../lib/enums/application-document-status.js';
+import { applicationDocumentType } from '../lib/enums/application-document-type.js';
+import { applicationStatus } from '../lib/enums/application-status.js';
+import { auditEvent } from '../lib/enums/audit-event.js';
+import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
+import { civilStatus } from '../lib/enums/civil-status.js';
+import { gender } from '../lib/enums/gender.js';
+import { role } from '../lib/enums/role.js';
 
 /** The enum's values as the non-empty tuple that `text({ enum })` expects. */
 const values = <T extends Record<string, string>>(enumObject: T) =>
@@ -28,7 +28,7 @@ const values = <T extends Record<string, string>>(enumObject: T) =>
 // `text({ enum })` only narrows the TypeScript type, so a check enforces it too.
 // Pass constants only: `sql.raw` must never receive user input.
 const oneOf = (column: AnySQLiteColumn, allowed: string[]) =>
-  sql`${column} in (${sql.raw(allowed.map((value) => `'${value}'`).join(", "))})`;
+  sql`${column} in (${sql.raw(allowed.map((value) => `'${value}'`).join(', '))})`;
 
 // The primary key is declared on each table: SQLite allows NULL in a text primary
 // key, and drizzle-kit leaves out NOT NULL when `.primaryKey()` is on the column.
@@ -38,7 +38,7 @@ const id = () =>
     .$defaultFn(() => randomUUID());
 
 // SQLite has no date type: stored as UTC milliseconds since the Unix epoch.
-const timestampColumn = () => integer({ mode: "timestamp_ms" });
+const timestampColumn = () => integer({ mode: 'timestamp_ms' });
 
 const createdAt = () =>
   timestampColumn()
@@ -59,7 +59,7 @@ const updatedAt = () =>
     .$onUpdate(() => new Date());
 
 export const users = snakeCase.table(
-  "users",
+  'users',
   {
     id: id(),
     email: text().notNull().unique(),
@@ -73,27 +73,27 @@ export const users = snakeCase.table(
 );
 
 export const userRoles = snakeCase.table(
-  "user_roles",
+  'user_roles',
   {
     userId: text()
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: 'cascade' }),
     role: text({ enum: values(role) }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.role] }),
-    check("user_roles_role_check", oneOf(table.role, values(role))),
+    check('user_roles_role_check', oneOf(table.role, values(role))),
   ],
 );
 
 export const applicants = snakeCase.table(
-  "applicants",
+  'applicants',
   {
     id: id(),
     userId: text()
       .notNull()
       .unique()
-      .references(() => users.id, { onDelete: "restrict" }),
+      .references(() => users.id, { onDelete: 'restrict' }),
     firstName: text().notNull(),
     middleName: text(),
     lastName: text().notNull(),
@@ -108,27 +108,24 @@ export const applicants = snakeCase.table(
   },
   (table) => [
     primaryKey({ columns: [table.id] }),
-    check("applicants_gender_check", oneOf(table.gender, values(gender))),
-    check(
-      "applicants_civil_status_check",
-      oneOf(table.civilStatus, values(civilStatus)),
-    ),
+    check('applicants_gender_check', oneOf(table.gender, values(gender))),
+    check('applicants_civil_status_check', oneOf(table.civilStatus, values(civilStatus))),
   ],
 );
 
 export const applications = snakeCase.table(
-  "applications",
+  'applications',
   {
     id: id(),
     applicantId: text()
       .notNull()
-      .references(() => applicants.id, { onDelete: "restrict" }),
+      .references(() => applicants.id, { onDelete: 'restrict' }),
     // courseId
     intakeSchoolYear: integer().notNull(),
     status: text({ enum: values(applicationStatus) }).notNull(),
     lastCompletedStep: integer().notNull().default(0),
     submittedAt: timestampColumn(),
-    consent: integer({ mode: "boolean" }).notNull(),
+    consent: integer({ mode: 'boolean' }).notNull(),
     // createdBy
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -136,20 +133,17 @@ export const applications = snakeCase.table(
   (table) => [
     primaryKey({ columns: [table.id] }),
     unique().on(table.applicantId, table.intakeSchoolYear),
-    check(
-      "applications_status_check",
-      oneOf(table.status, values(applicationStatus)),
-    ),
+    check('applications_status_check', oneOf(table.status, values(applicationStatus))),
   ],
 );
 
 export const applicationDocuments = snakeCase.table(
-  "application_documents",
+  'application_documents',
   {
     id: id(),
     applicationId: text()
       .notNull()
-      .references(() => applications.id, { onDelete: "restrict" }),
+      .references(() => applications.id, { onDelete: 'restrict' }),
     type: text({ enum: values(applicationDocumentType) }).notNull(),
     originalName: text().notNull(),
     path: text().notNull(),
@@ -163,13 +157,10 @@ export const applicationDocuments = snakeCase.table(
   },
   (table) => [
     primaryKey({ columns: [table.id] }),
-    index("application_documents_application_id_index").on(table.applicationId),
+    index('application_documents_application_id_index').on(table.applicationId),
+    check('application_documents_type_check', oneOf(table.type, values(applicationDocumentType))),
     check(
-      "application_documents_type_check",
-      oneOf(table.type, values(applicationDocumentType)),
-    ),
-    check(
-      "application_documents_status_check",
+      'application_documents_status_check',
       oneOf(table.status, values(applicationDocumentStatus)),
     ),
   ],
@@ -184,7 +175,7 @@ export type AuditChanges = {
 // Written only by AuditService, inside the transaction of the write it records.
 // No foreign keys: entries outlive the users and records they name.
 export const auditLog = snakeCase.table(
-  "audit_log",
+  'audit_log',
   {
     // An integer, so ids follow the order entries were written in.
     id: integer().primaryKey({ autoIncrement: true }),
@@ -193,17 +184,17 @@ export const auditLog = snakeCase.table(
     subjectType: text({ enum: values(auditSubjectType) }).notNull(),
     subjectId: text().notNull(),
     causerId: text(),
-    changes: text({ mode: "json" }).$type<AuditChanges>().notNull(),
-    properties: text({ mode: "json" }).$type<Record<string, unknown>>(),
+    changes: text({ mode: 'json' }).$type<AuditChanges>().notNull(),
+    properties: text({ mode: 'json' }).$type<Record<string, unknown>>(),
     createdAt: createdAt(),
   },
   (table) => [
-    index("audit_log_subject_index").on(table.subjectType, table.subjectId),
-    index("audit_log_causer_id_index").on(table.causerId),
-    index("audit_log_created_at_index").on(table.createdAt),
+    index('audit_log_subject_index').on(table.subjectType, table.subjectId),
+    index('audit_log_causer_id_index').on(table.causerId),
+    index('audit_log_created_at_index').on(table.createdAt),
     // For `filter[applicationId]`: child records (documents, notes, decisions)
     // keep their application's id in `properties`.
-    index("audit_log_application_id_index").on(
+    index('audit_log_application_id_index').on(
       sql`json_extract(${table.properties}, '$.applicationId')`,
     ),
   ],
@@ -214,29 +205,29 @@ export const auditLog = snakeCase.table(
 // There's no foreign key to `users`: rows expire, and the package's store tests
 // use user ids that match no user.
 export const sessions = snakeCase.table(
-  "sessions",
+  'sessions',
   {
     id: text().notNull(),
     userId: text().notNull(),
     createdAt: timestampColumn().notNull(),
     expiresAt: timestampColumn().notNull(),
     lastActiveAt: timestampColumn().notNull(),
-    mfa: text({ enum: ["pending", "verified"] }),
-    metadata: text({ mode: "json" }).$type<Record<string, unknown>>(),
+    mfa: text({ enum: ['pending', 'verified'] }),
+    metadata: text({ mode: 'json' }).$type<Record<string, unknown>>(),
   },
   (table) => [
     primaryKey({ columns: [table.id] }),
-    check("sessions_mfa_check", oneOf(table.mfa, ["pending", "verified"])),
-    index("sessions_user_id_index").on(table.userId),
-    index("sessions_expires_at_index").on(table.expiresAt),
+    check('sessions_mfa_check', oneOf(table.mfa, ['pending', 'verified'])),
+    index('sessions_user_id_index').on(table.userId),
+    index('sessions_expires_at_index').on(table.expiresAt),
   ],
 );
 
 export const emailTokens = snakeCase.table(
-  "email_tokens",
+  'email_tokens',
   {
     id: text().notNull(),
-    purpose: text({ enum: ["password-reset", "email-verification"] }).notNull(),
+    purpose: text({ enum: ['password-reset', 'email-verification'] }).notNull(),
     userId: text().notNull(),
     email: text().notNull(),
     fingerprint: text(),
@@ -246,10 +237,10 @@ export const emailTokens = snakeCase.table(
   (table) => [
     primaryKey({ columns: [table.id] }),
     check(
-      "email_tokens_purpose_check",
-      oneOf(table.purpose, ["password-reset", "email-verification"]),
+      'email_tokens_purpose_check',
+      oneOf(table.purpose, ['password-reset', 'email-verification']),
     ),
-    index("email_tokens_user_id_purpose_index").on(table.userId, table.purpose),
-    index("email_tokens_expires_at_index").on(table.expiresAt),
+    index('email_tokens_user_id_purpose_index').on(table.userId, table.purpose),
+    index('email_tokens_expires_at_index').on(table.expiresAt),
   ],
 );

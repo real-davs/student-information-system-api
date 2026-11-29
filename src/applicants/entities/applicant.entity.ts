@@ -1,6 +1,6 @@
-import z from "zod";
-import { gender } from "../../lib/enums/gender.js";
-import { civilStatus } from "../../lib/enums/civil-status.js";
+import z from 'zod';
+import { civilStatus } from '../../lib/enums/civil-status.js';
+import { gender } from '../../lib/enums/gender.js';
 
 export const applicant = z
   .object({
@@ -16,6 +16,6 @@ export const applicant = z
     email: z.email(),
     contactNumber: z.string(),
   })
-  .meta({ id: "Applicant" });
+  .meta({ id: 'Applicant' });
 
 export type Applicant = z.infer<typeof applicant>;

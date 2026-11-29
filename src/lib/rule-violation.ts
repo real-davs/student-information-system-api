@@ -1,5 +1,5 @@
-import { ConflictException } from "@nestjs/common";
-import type { RuleCodeEnum } from "./enums/rule-code.js";
+import { ConflictException } from '@nestjs/common';
+import type { RuleCodeEnum } from './enums/rule-code.js';
 
 /**
  * A 409 for a broken business rule. Nest's usual error body gains a stable
@@ -18,7 +18,7 @@ export class RuleViolation extends ConflictException {
     super({
       ...context,
       statusCode: 409,
-      error: "Conflict",
+      error: 'Conflict',
       message,
       rule,
     });

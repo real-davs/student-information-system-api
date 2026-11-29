@@ -1,7 +1,7 @@
-import { Policy } from "@nestjs/authorization";
-import { role } from "../lib/enums/role.js";
-import { hasRole } from "./has-role.js";
-import type { User } from "./users.schema.js";
+import { Policy } from '@nestjs/authorization';
+import type { User } from './users.schema.js';
+import { role } from '../lib/enums/role.js';
+import { hasRole } from './has-role.js';
 
 @Policy()
 export class UserPolicy {

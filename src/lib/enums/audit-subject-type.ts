@@ -1,11 +1,11 @@
-import z from "zod";
+import z from 'zod';
 
 /** The short type names of records the audit log describes. */
 export const auditSubjectType = {
-  User: "user",
-  Applicant: "applicant",
-  Application: "application",
-  ApplicationDocument: "application-document",
+  User: 'user',
+  Applicant: 'applicant',
+  Application: 'application',
+  ApplicationDocument: 'application-document',
 } as const;
 
 const AuditSubjectTypeEnum = z.enum(auditSubjectType);

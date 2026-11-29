@@ -1,7 +1,7 @@
-import { Test } from "@nestjs/testing";
-import { HealthController } from "./health.controller.js";
+import { Test } from '@nestjs/testing';
+import { HealthController } from './health.controller.js';
 
-describe("HealthController", () => {
+describe('HealthController', () => {
   let controller: HealthController;
 
   beforeEach(async () => {
@@ -11,7 +11,7 @@ describe("HealthController", () => {
     controller = moduleRef.get(HealthController);
   });
 
-  it("reports ok", () => {
-    expect(controller.live()).toEqual({ status: "ok" });
+  it('reports ok', () => {
+    expect(controller.live()).toEqual({ status: 'ok' });
   });
 });

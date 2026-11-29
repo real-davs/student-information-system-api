@@ -1,9 +1,9 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { ruleCode } from "../lib/enums/rule-code.js";
-import { RuleViolation } from "../lib/rule-violation.js";
-import { role, type RoleEnum } from "../lib/enums/role.js";
-import { UsersRepository } from "./users.repository.js";
-import type { User } from "./users.schema.js";
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { User } from './users.schema.js';
+import { role, type RoleEnum } from '../lib/enums/role.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { RuleViolation } from '../lib/rule-violation.js';
+import { UsersRepository } from './users.repository.js';
 
 /** Roles that reach other people's records. */
 const STAFF: ReadonlySet<RoleEnum> = new Set([role.Registrar, role.Admin]);

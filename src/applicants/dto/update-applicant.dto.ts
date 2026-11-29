@@ -1,5 +1,5 @@
-import { applicant } from "../entities/applicant.entity.js";
-import z from "zod";
+import z from 'zod';
+import { applicant } from '../entities/applicant.entity.js';
 
 export const updateApplicantSchema = applicant
   .pick({

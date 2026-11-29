@@ -1,4 +1,5 @@
-import { Policy } from "@nestjs/authorization";
+import { Policy } from '@nestjs/authorization';
+import type { User } from '../users/users.schema.js';
 import {
   canChange,
   canView,
@@ -6,8 +7,7 @@ import {
   isApplicant,
   isStaff,
   type RecordAccess,
-} from "../lib/record-access.js";
-import type { User } from "../users/users.schema.js";
+} from '../lib/record-access.js';
 
 @Policy()
 export class ApplicantPolicy {

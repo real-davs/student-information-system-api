@@ -1,25 +1,22 @@
-import type { INestApplication } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import type { INestApplication } from '@nestjs/common';
+import type { core } from 'zod';
+import { ConfigService } from '@nestjs/config';
 import {
   DocumentBuilder,
   type OpenAPIObject,
   SwaggerModule,
   type StandardSchemaConverter,
-} from "@nestjs/swagger";
-import type { core } from "zod";
-import { createSchema } from "zod-openapi";
+} from '@nestjs/swagger';
+import { createSchema } from 'zod-openapi';
 
 const isZodSchema = (schema: unknown): schema is core.$ZodType =>
-  typeof schema === "object" && schema !== null && "_zod" in schema;
+  typeof schema === 'object' && schema !== null && '_zod' in schema;
 
 /**
  * Converts Zod schemas to OpenAPI schemas for `@nestjs/swagger`.
  * Returns `undefined` for non-Zod schemas so Swagger falls back to its default.
  */
-export const zodSchemaConverter: StandardSchemaConverter = (
-  schema,
-  { schemaType },
-) => {
+export const zodSchemaConverter: StandardSchemaConverter = (schema, { schemaType }) => {
   if (!isZodSchema(schema)) return undefined;
 
   const converted = createSchema(schema, { io: schemaType });
@@ -31,10 +28,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = app.get(ConfigService);
 
   const document = new DocumentBuilder()
-    .setTitle(config.getOrThrow<string>("app.name"))
-    .setVersion(config.getOrThrow<string>("api.version"))
+    .setTitle(config.getOrThrow<string>('app.name'))
+    .setVersion(config.getOrThrow<string>('api.version'))
     // Tokens are random session ids, not the JWTs Swagger assumes by default.
-    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "opaque" })
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'opaque' })
     .build();
 
   return SwaggerModule.createDocument(app, document, {
@@ -46,7 +43,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
  * Builds the OpenAPI document and serves the Swagger UI.
  */
 export function setupOpenApi(app: INestApplication): void {
-  const prefix = app.get(ConfigService).getOrThrow<string>("api.prefix");
+  const prefix = app.get(ConfigService).getOrThrow<string>('api.prefix');
 
   SwaggerModule.setup(prefix, app, () => createOpenApiDocument(app));
 }

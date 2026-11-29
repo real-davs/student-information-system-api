@@ -1,8 +1,8 @@
-import { and, eq, exists, sql } from "drizzle-orm";
-import z from "zod";
-import { userRoles, users } from "../database/schema.js";
-import { role } from "../lib/enums/role.js";
-import { defineList, filterBy } from "../lib/list-query.js";
+import { and, eq, exists, sql } from 'drizzle-orm';
+import z from 'zod';
+import { userRoles, users } from '../database/schema.js';
+import { role } from '../lib/enums/role.js';
+import { defineList, filterBy } from '../lib/list-query.js';
 
 /** `GET /users`. */
 export const usersList = defineList({
@@ -11,7 +11,7 @@ export const usersList = defineList({
     email: users.email,
     createdAt: users.createdAt,
   },
-  defaultSort: "name",
+  defaultSort: 'name',
   tiebreaker: users.id,
   filter: {
     // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.

@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { role } from "../lib/enums/role.js";
+import { z } from 'zod';
+import { role } from '../lib/enums/role.js';
 
 export const user = z
   .object({
@@ -9,6 +9,6 @@ export const user = z
     emailVerifiedAt: z.iso.datetime().nullable(),
     roles: z.array(z.enum(role)),
   })
-  .meta({ id: "User" });
+  .meta({ id: 'User' });
 
 export type User = z.infer<typeof user>;

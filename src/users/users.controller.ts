@@ -1,9 +1,5 @@
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-} from "@nestjs/swagger";
+import { Authenticate, CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import {
   Controller,
   type ExecutionContext,
@@ -16,25 +12,25 @@ import {
   HttpCode,
   Put,
   Query,
-} from "@nestjs/common";
-import { type User, user as userSchema } from "./users.schema.js";
-import { ruleCode } from "../lib/enums/rule-code.js";
-import type { ListQuery } from "../lib/list-query.js";
+} from '@nestjs/common';
 import {
-  ApiRuleViolations,
-  ApiValidationError,
-  paginated,
-} from "../openapi/responses.js";
-import { usersList } from "./users.list.js";
-import z from "zod";
-import { UsersService } from "./users.service.js";
-import { type CreateUserDto, createUserSchema } from "./dto/create-user.dto.js";
-import { updateUserSchema, type UpdateUserDto } from "./dto/update-user.dto.js";
-import { Authenticate, CurrentUser } from "@nestjs/authentication";
-import { Can } from "@nestjs/authorization";
-import { UserPolicy } from "./user.policy.js";
-import { UserRolesService } from "./user-roles.service.js";
-import { role, type RoleEnum } from "../lib/enums/role.js";
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
+import z from 'zod';
+import type { ListQuery } from '../lib/list-query.js';
+import { role, type RoleEnum } from '../lib/enums/role.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import { type CreateUserDto, createUserSchema } from './dto/create-user.dto.js';
+import { updateUserSchema, type UpdateUserDto } from './dto/update-user.dto.js';
+import { UserRolesService } from './user-roles.service.js';
+import { UserPolicy } from './user.policy.js';
+import { usersList } from './users.list.js';
+import { type User, user as userSchema } from './users.schema.js';
+import { UsersService } from './users.service.js';
 
 const roleParam = z.enum(role);
 
@@ -45,7 +41,7 @@ const idParam = (context: ExecutionContext): [string] => [
 
 @Authenticate({ verifiedEmail: true })
 @ApiBearerAuth()
-@Controller("users")
+@Controller('users')
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
@@ -54,7 +50,7 @@ export class UsersController {
 
   @ApiCreatedResponse({ standardSchema: userSchema })
   @Post()
-  @Can(UserPolicy, "create")
+  @Can(UserPolicy, 'create')
   create(@Body({ schema: createUserSchema }) createUserDto: CreateUserDto) {
     return this.usersService.create(createUserDto);
   }
@@ -62,26 +58,23 @@ export class UsersController {
   @ApiOkResponse({ standardSchema: paginated(userSchema) })
   @ApiValidationError()
   @Get()
-  @Can(UserPolicy, "list")
-  findAll(
-    @Query({ schema: usersList.schema }) query: ListQuery,
-    @CurrentUser() caller: User,
-  ) {
+  @Can(UserPolicy, 'list')
+  findAll(@Query({ schema: usersList.schema }) query: ListQuery, @CurrentUser() caller: User) {
     return this.usersService.findAll(query, caller);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
-  @Get(":id")
-  @Can(UserPolicy, "view", idParam)
-  findOne(@Param("id") id: string) {
+  @Get(':id')
+  @Can(UserPolicy, 'view', idParam)
+  findOne(@Param('id') id: string) {
     return this.usersService.findOne(id);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
-  @Patch(":id")
-  @Can(UserPolicy, "update", idParam)
+  @Patch(':id')
+  @Can(UserPolicy, 'update', idParam)
   update(
-    @Param("id") id: string,
+    @Param('id') id: string,
     @Body({ schema: updateUserSchema }) updateUserDto: UpdateUserDto,
   ) {
     return this.usersService.update(id, updateUserDto);
@@ -89,32 +82,26 @@ export class UsersController {
 
   @ApiNoContentResponse()
   @ApiRuleViolations(ruleCode.LastAdmin)
-  @Delete(":id")
+  @Delete(':id')
   @HttpCode(204)
-  @Can(UserPolicy, "delete", idParam)
-  remove(@Param("id") id: string) {
+  @Can(UserPolicy, 'delete', idParam)
+  remove(@Param('id') id: string) {
     return this.usersService.remove(id);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
   @ApiRuleViolations(ruleCode.EmailNotVerified)
-  @Put(":id/roles/:role")
-  @Can(UserPolicy, "manageRoles")
-  grantRole(
-    @Param("id") id: string,
-    @Param("role", { schema: roleParam }) granted: RoleEnum,
-  ) {
+  @Put(':id/roles/:role')
+  @Can(UserPolicy, 'manageRoles')
+  grantRole(@Param('id') id: string, @Param('role', { schema: roleParam }) granted: RoleEnum) {
     return this.userRolesService.grant(id, granted);
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
   @ApiRuleViolations(ruleCode.LastAdmin)
-  @Delete(":id/roles/:role")
-  @Can(UserPolicy, "manageRoles")
-  revokeRole(
-    @Param("id") id: string,
-    @Param("role", { schema: roleParam }) revoked: RoleEnum,
-  ) {
+  @Delete(':id/roles/:role')
+  @Can(UserPolicy, 'manageRoles')
+  revokeRole(@Param('id') id: string, @Param('role', { schema: roleParam }) revoked: RoleEnum) {
     return this.userRolesService.revoke(id, revoked);
   }
 }

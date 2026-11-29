@@ -1,26 +1,22 @@
 import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-} from "@nestjs/swagger";
-import {
   Authenticate,
   CurrentSession,
   EmailVerificationService,
   Public,
   type SessionRecord,
   SessionService,
-} from "@nestjs/authentication";
-import { Can } from "@nestjs/authorization";
-import { CredentialsService } from "./credentials/credentials.service.js";
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import { Body, Controller, HttpCode, Post, UnauthorizedException } from '@nestjs/common';
 import {
-  Body,
-  Controller,
-  HttpCode,
-  Post,
-  UnauthorizedException,
-} from "@nestjs/common";
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+} from '@nestjs/swagger';
+import { hours, minutes, SkipThrottle, Throttle } from '@nestjs/throttler';
+import { fullName } from '../lib/utils.js';
+import { type User, user as userSchema } from '../users/users.schema.js';
 import {
   type SigninDto,
   signinSchema,
@@ -28,13 +24,11 @@ import {
   signInResponseSchema,
   type SignupDto,
   signupSchema,
-} from "./auth.schema.js";
-import { type User, user as userSchema } from "../users/users.schema.js";
-import { hours, minutes, SkipThrottle, Throttle } from "@nestjs/throttler";
-import { fullName } from "../lib/utils.js";
+} from './auth.schema.js';
+import { CredentialsService } from './credentials/credentials.service.js';
 
 @Public()
-@Controller("auth")
+@Controller('auth')
 export class AuthController {
   constructor(
     private readonly credentialsService: CredentialsService,
@@ -45,14 +39,10 @@ export class AuthController {
   @SkipThrottle({ account: true })
   @Throttle({ default: { limit: 10, ttl: hours(1) } })
   @ApiCreatedResponse({ standardSchema: userSchema })
-  @Post("sign-up")
+  @Post('sign-up')
   async signUp(@Body({ schema: signupSchema }) body: SignupDto): Promise<User> {
     const { email, password, ...nameParts } = body;
-    const user = await this.credentialsService.register(
-      fullName(nameParts),
-      email,
-      password,
-    );
+    const user = await this.credentialsService.register(fullName(nameParts), email, password);
 
     // The link in this email proves the customer owns the address.
     await this.emailVerificationService.send(user);
@@ -65,18 +55,13 @@ export class AuthController {
     account: { limit: 5, ttl: minutes(15) },
   })
   @ApiOkResponse({ standardSchema: signInResponseSchema })
-  @Post("sign-in")
+  @Post('sign-in')
   @HttpCode(200)
-  async signIn(
-    @Body({ schema: signinSchema }) body: SigninDto,
-  ): Promise<SignInResponse> {
-    const user = await this.credentialsService.verify(
-      body.email,
-      body.password,
-    );
+  async signIn(@Body({ schema: signinSchema }) body: SigninDto): Promise<SignInResponse> {
+    const user = await this.credentialsService.verify(body.email, body.password);
 
     if (!user) {
-      throw new UnauthorizedException("Invalid email or password");
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     const { token, session } = await this.sessionsService.create(user.id);
@@ -87,7 +72,7 @@ export class AuthController {
   @Authenticate()
   @ApiBearerAuth()
   @ApiNoContentResponse()
-  @Post("logout")
+  @Post('logout')
   @Can.Anyone()
   @HttpCode(204)
   async logout(@CurrentSession() session: SessionRecord) {

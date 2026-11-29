@@ -1,35 +1,27 @@
-import { ConflictException, Injectable } from "@nestjs/common";
-import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, count, eq, getColumns } from "drizzle-orm";
-import { toApplicant } from "../applicants/applicants.repository.js";
-import {
-  type ListWindow,
-  offsetOf,
-  type Page,
-  toPage,
-} from "../lib/list-query.js";
-import type { ApplicationListItem } from "./applications.list.js";
-import type { Database } from "../database/database.js";
-import { applicants, applications } from "../database/schema.js";
-import type { Application } from "./entities/application.entity.js";
-import { requireDraft } from "./require-draft.js";
-import { AuditService } from "../audit-log/audit.service.js";
-import { auditEvent } from "../lib/enums/audit-event.js";
-import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
-import {
-  applicationStatus,
-  type ApplicationStatusEnum,
-} from "../lib/enums/application-status.js";
-import type { Guarded } from "../lib/record-access.js";
-import { ruleCode } from "../lib/enums/rule-code.js";
-import { RuleViolation } from "../lib/rule-violation.js";
+import { ConflictException, Injectable } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, count, eq, getColumns } from 'drizzle-orm';
+import type { Database } from '../database/database.js';
+import type { Guarded } from '../lib/record-access.js';
+import type { ApplicationListItem } from './applications.list.js';
+import type { Application } from './entities/application.entity.js';
+import { toApplicant } from '../applicants/applicants.repository.js';
+import { AuditService } from '../audit-log/audit.service.js';
+import { applicants, applications } from '../database/schema.js';
+import { applicationStatus, type ApplicationStatusEnum } from '../lib/enums/application-status.js';
+import { auditEvent } from '../lib/enums/audit-event.js';
+import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
+import { RuleViolation } from '../lib/rule-violation.js';
 import {
   defined,
   type Patch,
   hasChanges,
   isUniqueViolation,
   rejectReferenced,
-} from "../lib/utils.js";
+} from '../lib/utils.js';
+import { requireDraft } from './require-draft.js';
 
 const toApplication = ({
   id,
@@ -53,21 +45,17 @@ const toApplication = ({
 
 type CreateApplicationInput = Pick<
   Application,
-  "applicantId" | "intakeSchoolYear" | "lastCompletedStep" | "consent"
+  'applicantId' | 'intakeSchoolYear' | 'lastCompletedStep' | 'consent'
 >;
 
-type UpdateApplicationInput = Patch<
-  Omit<CreateApplicationInput, "applicantId">
-> & { id: string };
+type UpdateApplicationInput = Patch<Omit<CreateApplicationInput, 'applicantId'>> & { id: string };
 
 /** `requireOpen` refuses the write unless the application is a draft. */
 type WriteOptions = { requireOpen: boolean };
 
 const rejectDuplicateYear = (error: unknown): never => {
   if (isUniqueViolation(error)) {
-    throw new ConflictException(
-      "There is already an application for that school year.",
-    );
+    throw new ConflictException('There is already an application for that school year.');
   }
   throw error;
 };
@@ -85,13 +73,10 @@ export class ApplicationsRepository {
 
   /** One page, of only `ownerId`'s applications when given. */
   async findAll(
-    window: ListWindow<"applicant">,
+    window: ListWindow<'applicant'>,
     ownerId?: string,
   ): Promise<Page<ApplicationListItem>> {
-    const where = and(
-      ownerId ? eq(applicants.userId, ownerId) : undefined,
-      window.where,
-    );
+    const where = and(ownerId ? eq(applicants.userId, ownerId) : undefined, window.where);
     const [rows, totals] = await Promise.all([
       this.database
         .select({
@@ -114,7 +99,7 @@ export class ApplicationsRepository {
     return toPage(
       rows.map((row) => ({
         ...toApplication(row.application),
-        ...(window.include.has("applicant") && {
+        ...(window.include.has('applicant') && {
           applicant: toApplicant(row.applicant),
         }),
       })),
@@ -159,7 +144,7 @@ export class ApplicationsRepository {
         this.audit.record(tx, {
           subject: this.subject(row.id),
           event: auditEvent.Created,
-          description: "Created application",
+          description: 'Created application',
           attributes: row,
         });
 
@@ -193,12 +178,7 @@ export class ApplicationsRepository {
   }
 
   async update(
-    {
-      id,
-      intakeSchoolYear,
-      lastCompletedStep,
-      consent,
-    }: UpdateApplicationInput,
+    { id, intakeSchoolYear, lastCompletedStep, consent }: UpdateApplicationInput,
     { requireOpen }: WriteOptions,
   ): Promise<Application | null> {
     const changes = { intakeSchoolYear, lastCompletedStep, consent };
@@ -213,24 +193,19 @@ export class ApplicationsRepository {
           if (!current) return null;
           if (!hasChanges(changes)) return toApplication(current);
 
-          const rows = tx
-            .update(applications)
-            .set(changes)
-            .where(where)
-            .returning()
-            .all();
+          const rows = tx.update(applications).set(changes).where(where).returning().all();
           const row = defined(rows[0]);
           this.audit.record(tx, {
             subject: this.subject(id),
             event: auditEvent.Updated,
-            description: "Updated application",
+            description: 'Updated application',
             old: current,
             attributes: row,
           });
 
           return toApplication(row);
         },
-        { behavior: "immediate" },
+        { behavior: 'immediate' },
       );
     } catch (error) {
       return rejectDuplicateYear(error);
@@ -247,10 +222,7 @@ export class ApplicationsRepository {
 
         requireDraft(tx, id);
         if (!found.consent) {
-          throw new RuleViolation(
-            ruleCode.ConsentRequired,
-            "Give consent before submitting.",
-          );
+          throw new RuleViolation(ruleCode.ConsentRequired, 'Give consent before submitting.');
         }
 
         const rows = tx
@@ -266,22 +238,19 @@ export class ApplicationsRepository {
         this.audit.record(tx, {
           subject: this.subject(id),
           event: auditEvent.Submitted,
-          description: "Submitted application",
+          description: 'Submitted application',
           old: found,
           attributes: row,
         });
 
         return toApplication(row);
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
   /** For reviews: a draft hasn't been submitted, so it can't be reviewed. */
-  async changeStatus(
-    id: string,
-    status: ApplicationStatusEnum,
-  ): Promise<Application | null> {
+  async changeStatus(id: string, status: ApplicationStatusEnum): Promise<Application | null> {
     return this.database.transaction(
       (tx) => {
         const where = eq(applications.id, id);
@@ -295,24 +264,19 @@ export class ApplicationsRepository {
           );
         }
 
-        const rows = tx
-          .update(applications)
-          .set({ status })
-          .where(where)
-          .returning()
-          .all();
+        const rows = tx.update(applications).set({ status }).where(where).returning().all();
         const row = defined(rows[0]);
         this.audit.record(tx, {
           subject: this.subject(id),
           event: auditEvent.Updated,
-          description: "Changed application status",
+          description: 'Changed application status',
           old: found,
           attributes: row,
         });
 
         return toApplication(row);
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
@@ -322,27 +286,21 @@ export class ApplicationsRepository {
         (tx) => {
           if (requireOpen) requireDraft(tx, id);
 
-          const [row] = tx
-            .delete(applications)
-            .where(eq(applications.id, id))
-            .returning()
-            .all();
+          const [row] = tx.delete(applications).where(eq(applications.id, id)).returning().all();
           if (!row) return false;
 
           this.audit.record(tx, {
             subject: this.subject(id),
             event: auditEvent.Deleted,
-            description: "Deleted application",
+            description: 'Deleted application',
             old: row,
           });
           return true;
         },
-        { behavior: "immediate" },
+        { behavior: 'immediate' },
       );
     } catch (error) {
-      return rejectReferenced("Delete the application's documents first.")(
-        error,
-      );
+      return rejectReferenced("Delete the application's documents first.")(error);
     }
   }
 }

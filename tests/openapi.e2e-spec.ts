@@ -1,43 +1,43 @@
-import { NestFactory } from "@nestjs/core";
-import type { NestExpressApplication } from "@nestjs/platform-express";
-import type { OpenAPIObject } from "@nestjs/swagger";
-import { AppModule } from "../src/app.module.js";
-import { configureApp } from "../src/app.setup.js";
-import { createOpenApiDocument } from "../src/openapi/openapi.js";
-import { defined } from "../src/lib/utils.js";
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { OpenAPIObject } from '@nestjs/swagger';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { defined } from '../src/lib/utils.js';
+import { createOpenApiDocument } from '../src/openapi/openapi.js';
 
 const PUBLIC = new Set([
-  "GET /api/v1/health",
-  "POST /api/v1/auth/sign-up",
-  "POST /api/v1/auth/sign-in",
-  "POST /api/v1/auth/email/verify",
-  "POST /api/v1/auth/password/forgot",
-  "POST /api/v1/auth/password/reset",
+  'GET /api/v1/health',
+  'POST /api/v1/auth/sign-up',
+  'POST /api/v1/auth/sign-in',
+  'POST /api/v1/auth/email/verify',
+  'POST /api/v1/auth/password/forgot',
+  'POST /api/v1/auth/password/reset',
 ]);
 
 // Success responses that send no body.
 const EMPTY = new Set([
-  "POST /api/v1/auth/logout",
-  "POST /api/v1/auth/email/verification-notification",
-  "POST /api/v1/auth/password/forgot",
-  "DELETE /api/v1/users/{id}",
-  "DELETE /api/v1/applicants/{id}",
-  "DELETE /api/v1/applications/{id}",
-  "DELETE /api/v1/application/documents/{id}",
+  'POST /api/v1/auth/logout',
+  'POST /api/v1/auth/email/verification-notification',
+  'POST /api/v1/auth/password/forgot',
+  'DELETE /api/v1/users/{id}',
+  'DELETE /api/v1/applicants/{id}',
+  'DELETE /api/v1/applications/{id}',
+  'DELETE /api/v1/application/documents/{id}',
 ]);
 
 const LISTS = [
-  "GET /api/v1/users",
-  "GET /api/v1/applicants",
-  "GET /api/v1/applications",
-  "GET /api/v1/application/documents",
-  "GET /api/v1/audit-log",
+  'GET /api/v1/users',
+  'GET /api/v1/applicants',
+  'GET /api/v1/applications',
+  'GET /api/v1/application/documents',
+  'GET /api/v1/audit-log',
 ];
 
-type Operation = NonNullable<OpenAPIObject["paths"][string]["get"]>;
-type ResponseEntry = Operation["responses"][string];
+type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;
+type ResponseEntry = Operation['responses'][string];
 
-describe("OpenAPI document (e2e)", () => {
+describe('OpenAPI document (e2e)', () => {
   let app: NestExpressApplication;
   let document: OpenAPIObject;
   let operations: [string, Operation][];
@@ -63,16 +63,12 @@ describe("OpenAPI document (e2e)", () => {
   });
 
   const success = (operation: Operation) =>
-    Object.entries(operation.responses).filter(([status]) =>
-      status.startsWith("2"),
-    );
+    Object.entries(operation.responses).filter(([status]) => status.startsWith('2'));
 
   const schemaOf = (response: ResponseEntry) =>
-    response && "content" in response
-      ? response.content?.["application/json"]?.schema
-      : undefined;
+    response && 'content' in response ? response.content?.['application/json']?.schema : undefined;
 
-  it("documents a success response for every operation", () => {
+  it('documents a success response for every operation', () => {
     for (const [name, operation] of operations) {
       const responses = success(operation);
       expect(responses, name).toHaveLength(1);
@@ -83,50 +79,45 @@ describe("OpenAPI document (e2e)", () => {
     }
   });
 
-  it("documents lists as pages of { data, meta }", () => {
+  it('documents lists as pages of { data, meta }', () => {
     const byName = new Map(operations);
 
     for (const name of LISTS) {
-      expect(
-        schemaOf(success(defined(byName.get(name)))[0]?.[1]),
-        name,
-      ).toMatchObject({
-        type: "object",
+      expect(schemaOf(success(defined(byName.get(name)))[0]?.[1]), name).toMatchObject({
+        type: 'object',
         properties: {
           data: {
-            type: "array",
+            type: 'array',
             items: { $ref: expect.any(String) as unknown },
           },
-          meta: { type: "object" },
+          meta: { type: 'object' },
         },
       });
     }
   });
 
-  it("documents the rule codes of business-rule 409s", () => {
-    const submit = new Map(operations).get(
-      "POST /api/v1/applications/{id}/submit",
-    );
-    const conflict = JSON.stringify(submit?.responses?.["409"]);
+  it('documents the rule codes of business-rule 409s', () => {
+    const submit = new Map(operations).get('POST /api/v1/applications/{id}/submit');
+    const conflict = JSON.stringify(submit?.responses?.['409']);
 
-    expect(conflict).toContain("application-not-draft");
-    expect(conflict).toContain("consent-required");
+    expect(conflict).toContain('application-not-draft');
+    expect(conflict).toContain('consent-required');
   });
 
-  it("resolves every schema reference", () => {
-    const refs = [
-      ...JSON.stringify(document).matchAll(/"\$ref":"([^"]+)"/g),
-    ].map(([, ref]) => defined(ref));
+  it('resolves every schema reference', () => {
+    const refs = [...JSON.stringify(document).matchAll(/"\$ref":"([^"]+)"/g)].map(([, ref]) =>
+      defined(ref),
+    );
 
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) {
-      const name = ref.replace("#/components/schemas/", "");
+      const name = ref.replace('#/components/schemas/', '');
       expect(document.components?.schemas, ref).toHaveProperty([name]);
     }
   });
 
-  it("requires a bearer token on protected operations only", () => {
-    expect(document.components?.securitySchemes).toHaveProperty("bearer");
+  it('requires a bearer token on protected operations only', () => {
+    expect(document.components?.securitySchemes).toHaveProperty('bearer');
 
     for (const [name, operation] of operations) {
       if (PUBLIC.has(name)) {
@@ -137,10 +128,10 @@ describe("OpenAPI document (e2e)", () => {
     }
   });
 
-  it("leaves the storage path out of documents", () => {
-    expect(document.components?.schemas?.["ApplicationDocument"]).toBeDefined();
-    expect(
-      document.components?.schemas?.["ApplicationDocument"],
-    ).not.toHaveProperty("properties.path");
+  it('leaves the storage path out of documents', () => {
+    expect(document.components?.schemas?.['ApplicationDocument']).toBeDefined();
+    expect(document.components?.schemas?.['ApplicationDocument']).not.toHaveProperty(
+      'properties.path',
+    );
   });
 });

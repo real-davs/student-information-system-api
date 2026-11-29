@@ -1,11 +1,11 @@
-import type { ListQuery, ListWindow, Page } from "../../src/lib/list-query.js";
-import type { User } from "../../src/users/users.schema.js";
+import type { ListQuery, ListWindow, Page } from '../../src/lib/list-query.js';
+import type { User } from '../../src/users/users.schema.js';
 
 /** A caller for `list.window()`, which only reads the roles. */
-export const caller = (...roles: User["roles"]): User => ({
-  id: "00000000-0000-4000-8000-0000000000ca",
-  name: "Caller",
-  email: "caller@example.com",
+export const caller = (...roles: User['roles']): User => ({
+  id: '00000000-0000-4000-8000-0000000000ca',
+  name: 'Caller',
+  email: 'caller@example.com',
   emailVerifiedAt: null,
   roles,
 });
@@ -20,8 +20,7 @@ export const everything = <I extends string = never>(): ListWindow<I> => ({
 });
 
 /** The rows of a page. */
-export const rows = async <T>(page: Promise<Page<T>>): Promise<T[]> =>
-  (await page).data;
+export const rows = async <T>(page: Promise<Page<T>>): Promise<T[]> => (await page).data;
 
 /** A validated query string with the defaults, as the controller receives it. */
 export const listQuery = (overrides: Partial<ListQuery> = {}): ListQuery => ({

@@ -1,5 +1,5 @@
-import z from "zod";
-import { application } from "../entities/application.entity.js";
+import z from 'zod';
+import { application } from '../entities/application.entity.js';
 
 export const updateApplicationSchema = application
   .pick({

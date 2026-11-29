@@ -1,6 +1,6 @@
-import z from "zod";
-import { applicationDocumentType } from "../../../lib/enums/application-document-type.js";
-import { applicationDocumentStatus } from "../../../lib/enums/application-document-status.js";
+import z from 'zod';
+import { applicationDocumentStatus } from '../../../lib/enums/application-document-status.js';
+import { applicationDocumentType } from '../../../lib/enums/application-document-type.js';
 
 export const applicationDocument = z
   .object({
@@ -17,6 +17,6 @@ export const applicationDocument = z
     //   uploadedBy: z.uuid(),
     uploadedAt: z.iso.datetime(),
   })
-  .meta({ id: "ApplicationDocument" });
+  .meta({ id: 'ApplicationDocument' });
 
 export type ApplicationDocument = z.infer<typeof applicationDocument>;

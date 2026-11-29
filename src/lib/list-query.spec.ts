@@ -1,46 +1,37 @@
-import {
-  StandardSchemaValidationPipe,
-  UnprocessableEntityException,
-} from "@nestjs/common";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-sqlite";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import z from "zod";
-import type { User } from "../users/users.schema.js";
-import { deletedAt } from "../database/schema.js";
-import {
-  defineList,
-  filterBy,
-  type ListQuery,
-  type ListWindow,
-  toPage,
-} from "./list-query.js";
-import { validationException } from "./validation-errors.js";
+import { StandardSchemaValidationPipe, UnprocessableEntityException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-sqlite';
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import z from 'zod';
+import type { User } from '../users/users.schema.js';
+import { deletedAt } from '../database/schema.js';
+import { defineList, filterBy, type ListQuery, type ListWindow, toPage } from './list-query.js';
+import { validationException } from './validation-errors.js';
 
-const things = sqliteTable("things", {
+const things = sqliteTable('things', {
   id: text().primaryKey(),
   name: text().notNull(),
   size: integer().notNull(),
   deletedAt: deletedAt(),
 });
 
-const userWith = (...roles: User["roles"]): User => ({
-  id: "u1",
-  name: "Ada",
-  email: "ada@example.com",
+const userWith = (...roles: User['roles']): User => ({
+  id: 'u1',
+  name: 'Ada',
+  email: 'ada@example.com',
   emailVerifiedAt: null,
   roles,
 });
-const admin = userWith("admin");
-const applicant = userWith("applicant");
+const admin = userWith('admin');
+const applicant = userWith('applicant');
 
-const list = defineList<"owner">({
+const list = defineList<'owner'>({
   sort: { name: things.name, size: things.size },
-  defaultSort: "-size",
+  defaultSort: '-size',
   tiebreaker: things.id,
   filter: { name: filterBy(z.string(), (name) => eq(things.name, name)) },
-  include: { owner: (user) => user.roles.includes("admin") },
-  trashed: { table: things, allowed: (user) => user.roles.includes("admin") },
+  include: { owner: (user) => user.roles.includes('admin') },
+  trashed: { table: things, allowed: (user) => user.roles.includes('admin') },
 });
 
 const pipe = new StandardSchemaValidationPipe({
@@ -49,19 +40,19 @@ const pipe = new StandardSchemaValidationPipe({
 
 /** The query string through the global pipe, as a controller gets it. */
 const parse = (raw: Record<string, unknown>): Promise<ListQuery> =>
-  pipe.transform(raw as never, { type: "query", schema: list.schema } as never);
+  pipe.transform(raw as never, { type: 'query', schema: list.schema } as never);
 
 /** The 422 body for a query string the pipe refuses. */
 const refusal = (raw: Record<string, unknown>) =>
   parse(raw).then(
-    () => expect.fail("expected a 422"),
+    () => expect.fail('expected a 422'),
     (error: unknown) => {
       expect(error).toBeInstanceOf(UnprocessableEntityException);
       return (error as UnprocessableEntityException).getResponse();
     },
   );
 
-const database = drizzle({ connection: ":memory:" });
+const database = drizzle({ connection: ':memory:' });
 
 /** The SQL a page query over `things` would run. */
 const toSql = ({ where, orderBy }: ListWindow) =>
@@ -72,73 +63,71 @@ const toSql = ({ where, orderBy }: ListWindow) =>
     .orderBy(...orderBy)
     .toSQL();
 
-describe("defineList", () => {
-  it("defaults to the first page of 15, in the default order", async () => {
+describe('defineList', () => {
+  it('defaults to the first page of 15, in the default order', async () => {
     await expect(parse({})).resolves.toEqual({
       page: 1,
       perPage: 15,
-      sort: [{ key: "size", descending: true }],
+      sort: [{ key: 'size', descending: true }],
       include: [],
       filter: {},
     });
   });
 
-  it("reads page, perPage, sort, include and filters from the query string", async () => {
+  it('reads page, perPage, sort, include and filters from the query string', async () => {
     await expect(
       parse({
-        page: "3",
-        perPage: "100",
-        sort: "name,-size",
-        include: "owner",
-        "filter[name]": "box",
+        page: '3',
+        perPage: '100',
+        sort: 'name,-size',
+        include: 'owner',
+        'filter[name]': 'box',
       }),
     ).resolves.toEqual({
       page: 3,
       perPage: 100,
       sort: [
-        { key: "name", descending: false },
-        { key: "size", descending: true },
+        { key: 'name', descending: false },
+        { key: 'size', descending: true },
       ],
-      include: ["owner"],
-      filter: { name: "box" },
+      include: ['owner'],
+      filter: { name: 'box' },
     });
   });
 
   it.each([
-    [{ perPage: "101" }, "perPage"],
-    [{ perPage: "0" }, "perPage"],
-    [{ page: "0" }, "page"],
-    [{ sort: "colour" }, "sort"],
-    [{ sort: "name,-colour" }, "sort"],
-    [{ include: "everything" }, "include"],
-  ])("refuses %o with a 422 on %s", async (raw, field) => {
+    [{ perPage: '101' }, 'perPage'],
+    [{ perPage: '0' }, 'perPage'],
+    [{ page: '0' }, 'page'],
+    [{ sort: 'colour' }, 'sort'],
+    [{ sort: 'name,-colour' }, 'sort'],
+    [{ include: 'everything' }, 'include'],
+  ])('refuses %o with a 422 on %s', async (raw, field) => {
     await expect(refusal(raw)).resolves.toMatchObject({
       errors: [{ path: field }],
     });
   });
 
-  it("refuses an unknown filter or parameter with a 422", async () => {
-    await expect(refusal({ "filter[colour]": "red" })).resolves.toMatchObject({
-      message: "Validation failed",
+  it('refuses an unknown filter or parameter with a 422', async () => {
+    await expect(refusal({ 'filter[colour]': 'red' })).resolves.toMatchObject({
+      message: 'Validation failed',
     });
-    await expect(refusal({ limit: "5" })).resolves.toMatchObject({
-      message: "Validation failed",
+    await expect(refusal({ limit: '5' })).resolves.toMatchObject({
+      message: 'Validation failed',
     });
   });
 
-  it("refuses a repeated parameter", async () => {
-    await expect(refusal({ sort: ["name", "size"] })).resolves.toMatchObject({
-      errors: [{ path: "sort" }],
+  it('refuses a repeated parameter', async () => {
+    await expect(refusal({ sort: ['name', 'size'] })).resolves.toMatchObject({
+      errors: [{ path: 'sort' }],
     });
   });
 
   it("refuses an include the caller's role may not see", async () => {
-    const query = await parse({ include: "owner" });
+    const query = await parse({ include: 'owner' });
 
-    expect(list.window(query, admin).include).toEqual(new Set(["owner"]));
-    expect(() => list.window(query, applicant)).toThrow(
-      UnprocessableEntityException,
-    );
+    expect(list.window(query, admin).include).toEqual(new Set(['owner']));
+    expect(() => list.window(query, applicant)).toThrow(UnprocessableEntityException);
     let refused: unknown;
     try {
       list.window(query, applicant);
@@ -147,46 +136,41 @@ describe("defineList", () => {
     }
     expect(refused).toMatchObject({
       response: {
-        errors: [{ path: "include", message: '"owner" isn\'t allowed here' }],
+        errors: [{ path: 'include', message: '"owner" isn\'t allowed here' }],
       },
     });
   });
 
-  it("hides deleted rows unless a caller who may restore asks for them", async () => {
+  it('hides deleted rows unless a caller who may restore asks for them', async () => {
     const live = list.window(await parse({}), applicant);
     expect(toSql(live).sql).toContain('"deletedAt" is null');
 
-    const only = list.window(await parse({ "filter[trashed]": "only" }), admin);
+    const only = list.window(await parse({ 'filter[trashed]': 'only' }), admin);
     expect(toSql(only).sql).toContain('"deletedAt" is not null');
 
-    const all = list.window(await parse({ "filter[trashed]": "with" }), admin);
+    const all = list.window(await parse({ 'filter[trashed]': 'with' }), admin);
     expect(all.where).toBeUndefined();
 
-    await expect(refusal({ "filter[trashed]": "all" })).resolves.toMatchObject({
-      message: "Validation failed",
+    await expect(refusal({ 'filter[trashed]': 'all' })).resolves.toMatchObject({
+      message: 'Validation failed',
     });
-    const asking = await parse({ "filter[trashed]": "with" });
-    expect(() => list.window(asking, applicant)).toThrow(
-      UnprocessableEntityException,
-    );
+    const asking = await parse({ 'filter[trashed]': 'with' });
+    expect(() => list.window(asking, applicant)).toThrow(UnprocessableEntityException);
   });
 
-  it("adds filters to the conditions, and the tiebreaker to every order", async () => {
-    const window = list.window(
-      await parse({ "filter[name]": "box", sort: "name" }),
-      admin,
-    );
+  it('adds filters to the conditions, and the tiebreaker to every order', async () => {
+    const window = list.window(await parse({ 'filter[name]': 'box', sort: 'name' }), admin);
 
     const { sql, params } = toSql(window);
     expect(sql).toContain('"name" = ?');
-    expect(params).toContain("box");
+    expect(params).toContain('box');
     expect(sql).toMatch(/order by "things"\."name" asc, "things"\."id" asc$/);
   });
 });
 
-describe("toPage", () => {
-  it("counts the pages, with at least one", () => {
-    expect(toPage(["a", "b"], 31, { page: 2, perPage: 15 }).meta).toEqual({
+describe('toPage', () => {
+  it('counts the pages, with at least one', () => {
+    expect(toPage(['a', 'b'], 31, { page: 2, perPage: 15 }).meta).toEqual({
       page: 2,
       perPage: 15,
       total: 31,

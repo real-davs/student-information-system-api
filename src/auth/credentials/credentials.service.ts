@@ -1,7 +1,7 @@
-import { ConflictException, Injectable } from "@nestjs/common";
-import { UsersRepository } from "../../users/users.repository.js";
-import { PasswordHasher } from "@nestjs/authentication";
-import type { User } from "../../users/users.schema.js";
+import { PasswordHasher } from '@nestjs/authentication';
+import { ConflictException, Injectable } from '@nestjs/common';
+import type { User } from '../../users/users.schema.js';
+import { UsersRepository } from '../../users/users.repository.js';
 
 @Injectable()
 export class CredentialsService {
@@ -12,7 +12,7 @@ export class CredentialsService {
 
   async register(name: string, email: string, password: string): Promise<User> {
     if (await this.usersRepository.findByEmail(email)) {
-      throw new ConflictException("Email is already registered.");
+      throw new ConflictException('Email is already registered.');
     }
 
     // The address is unverified: anyone can type any email into a sign-up form.

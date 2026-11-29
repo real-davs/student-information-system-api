@@ -1,12 +1,12 @@
-import z from "zod";
+import z from 'zod';
 
 export const civilStatus = {
-  Single: "single",
-  Married: "married",
-  Widowed: "widowed",
-  Separated: "separated",
-  Annulled: "annulled",
-  Divorced: "divorced",
+  Single: 'single',
+  Married: 'married',
+  Widowed: 'widowed',
+  Separated: 'separated',
+  Annulled: 'annulled',
+  Divorced: 'divorced',
 } as const;
 
 const CivilStatusEnum = z.enum(civilStatus);

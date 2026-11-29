@@ -1,11 +1,5 @@
-import { Authenticate } from "@nestjs/authentication";
-import { Can } from "@nestjs/authorization";
-import { ApplicationDocumentPolicy } from "./application-document.policy.js";
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
-} from "@nestjs/swagger";
+import { Authenticate } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import {
   BadRequestException,
   Body,
@@ -18,44 +12,39 @@ import {
   Query,
   UploadedFile,
   UseInterceptors,
-} from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
-import { type StoredUpload, uploadToDisk } from "@nestjs/storage";
-import { ApplicationDocumentsService } from "./application-documents.service.js";
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { type StoredUpload, uploadToDisk } from '@nestjs/storage';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import type { ListQuery } from '../../lib/list-query.js';
+import { ApiValidationError, paginated } from '../../openapi/responses.js';
+import { ApplicationDocumentPolicy } from './application-document.policy.js';
+import { applicationDocumentsList } from './application-documents.list.js';
+import { ApplicationDocumentsService } from './application-documents.service.js';
 import {
   type CreateApplicationDocumentDto,
   createApplicationDocumentSchema,
-} from "./dto/create-application-document.dto.js";
+} from './dto/create-application-document.dto.js';
 import {
   type UpdateApplicationDocumentDto,
   updateApplicationDocumentSchema,
-} from "./dto/update-application-document.dto.js";
-import { applicationDocument } from "./entities/application-document.entity.js";
-import type { ListQuery } from "../../lib/list-query.js";
-import { ApiValidationError, paginated } from "../../openapi/responses.js";
-import { applicationDocumentsList } from "./application-documents.list.js";
+} from './dto/update-application-document.dto.js';
+import { applicationDocument } from './entities/application-document.entity.js';
 
 @ApiBearerAuth()
 @Authenticate({ verifiedEmail: true })
-@Controller("application/documents")
+@Controller('application/documents')
 export class ApplicationDocumentsController {
-  constructor(
-    private readonly applicationDocumentsService: ApplicationDocumentsService,
-  ) {}
+  constructor(private readonly applicationDocumentsService: ApplicationDocumentsService) {}
 
   @ApiCreatedResponse({ standardSchema: applicationDocument })
   @Post()
-  @Can(ApplicationDocumentPolicy, "create")
+  @Can(ApplicationDocumentPolicy, 'create')
   @UseInterceptors(
-    FileInterceptor("file", {
+    FileInterceptor('file', {
       storage: uploadToDisk({
-        disk: "private",
-        contentTypes: [
-          "application/pdf",
-          "image/jpeg",
-          "image/png",
-          "image/webp",
-        ],
+        disk: 'private',
+        contentTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
       }),
       limits: { fileSize: 5 * 1024 * 1024, files: 1 },
     }),
@@ -68,47 +57,39 @@ export class ApplicationDocumentsController {
     if (!file) {
       throw new BadRequestException('Attach the document as the "file" field');
     }
-    return this.applicationDocumentsService.create(
-      createApplicationDocumentDto,
-      file,
-    );
+    return this.applicationDocumentsService.create(createApplicationDocumentDto, file);
   }
 
   @ApiOkResponse({ standardSchema: paginated(applicationDocument) })
   @ApiValidationError()
   @Get()
-  @Can(ApplicationDocumentPolicy, "read")
-  findAll(
-    @Query({ schema: applicationDocumentsList.schema }) query: ListQuery,
-  ) {
+  @Can(ApplicationDocumentPolicy, 'read')
+  findAll(@Query({ schema: applicationDocumentsList.schema }) query: ListQuery) {
     return this.applicationDocumentsService.findAll(query);
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })
-  @Get(":id")
-  @Can(ApplicationDocumentPolicy, "read")
-  findOne(@Param("id") id: string) {
+  @Get(':id')
+  @Can(ApplicationDocumentPolicy, 'read')
+  findOne(@Param('id') id: string) {
     return this.applicationDocumentsService.findOne(id);
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })
-  @Patch(":id")
-  @Can(ApplicationDocumentPolicy, "change")
+  @Patch(':id')
+  @Can(ApplicationDocumentPolicy, 'change')
   update(
-    @Param("id") id: string,
+    @Param('id') id: string,
     @Body({ schema: updateApplicationDocumentSchema })
     updateApplicationDocumentDto: UpdateApplicationDocumentDto,
   ) {
-    return this.applicationDocumentsService.update(
-      id,
-      updateApplicationDocumentDto,
-    );
+    return this.applicationDocumentsService.update(id, updateApplicationDocumentDto);
   }
 
   @ApiOkResponse()
-  @Delete(":id")
-  @Can(ApplicationDocumentPolicy, "change")
-  remove(@Param("id") id: string) {
+  @Delete(':id')
+  @Can(ApplicationDocumentPolicy, 'change')
+  remove(@Param('id') id: string) {
     return this.applicationDocumentsService.remove(id);
   }
 }

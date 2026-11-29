@@ -1,6 +1,6 @@
-import { drizzle } from "drizzle-orm/node-sqlite";
-import { migrate } from "drizzle-orm/node-sqlite/migrator";
-import { join } from "node:path";
+import { drizzle } from 'drizzle-orm/node-sqlite';
+import { migrate } from 'drizzle-orm/node-sqlite/migrator';
+import { join } from 'node:path';
 import {
   applicants,
   applicationDocuments,
@@ -10,13 +10,13 @@ import {
   sessions,
   userRoles,
   users,
-} from "../../src/database/schema.js";
+} from '../../src/database/schema.js';
 
 /** An in-memory SQLite database with the committed migrations applied. */
 export async function createTestDatabase() {
-  const database = drizzle({ connection: ":memory:" });
+  const database = drizzle({ connection: ':memory:' });
   migrate(database, {
-    migrationsFolder: join(import.meta.dirname, "../../drizzle"),
+    migrationsFolder: join(import.meta.dirname, '../../drizzle'),
   });
 
   return {

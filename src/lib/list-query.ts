@@ -1,9 +1,9 @@
-import { and, asc, desc, type SQL, type SQLWrapper } from "drizzle-orm";
-import z from "zod";
-import type { User } from "../users/users.schema.js";
-import { validationException } from "./validation-errors.js";
-import { type SoftDeletable, trashedMode, trashedScope } from "./lifecycle.js";
-import { defined } from "./utils.js";
+import { and, asc, desc, type SQL, type SQLWrapper } from 'drizzle-orm';
+import z from 'zod';
+import type { User } from '../users/users.schema.js';
+import { type SoftDeletable, trashedMode, trashedScope } from './lifecycle.js';
+import { defined } from './utils.js';
+import { validationException } from './validation-errors.js';
 
 export const DEFAULT_PER_PAGE = 15;
 export const MAX_PER_PAGE = 100;
@@ -64,9 +64,9 @@ export type Page<T> = {
 };
 
 const parseSort = (raw: string): SortTerm[] =>
-  raw.split(",").map((term) => ({
-    key: term.replace(/^-/, ""),
-    descending: term.startsWith("-"),
+  raw.split(',').map((term) => ({
+    key: term.replace(/^-/, ''),
+    descending: term.startsWith('-'),
   }));
 
 /** A comma-separated list where every item is one of `allowed`. */
@@ -76,12 +76,12 @@ const allowList = (allowed: string[]) =>
     .optional()
     .superRefine((raw, ctx) => {
       if (raw === undefined) return;
-      for (const item of raw.split(",")) {
-        if (!allowed.includes(item.replace(/^-/, ""))) {
+      for (const item of raw.split(',')) {
+        if (!allowed.includes(item.replace(/^-/, ''))) {
           ctx.addIssue({
-            code: "custom",
+            code: 'custom',
             message: allowed.length
-              ? `"${item}" isn't one of: ${allowed.join(", ")}`
+              ? `"${item}" isn't one of: ${allowed.join(', ')}`
               : `"${item}" isn't allowed here`,
           });
         }
@@ -95,47 +95,36 @@ const allowList = (allowed: string[]) =>
  *
  * Express's simple query parser leaves `filter[status]` as a literal key.
  */
-export function defineList<Include extends string = never>(
-  spec: ListSpec<Include>,
-) {
+export function defineList<Include extends string = never>(spec: ListSpec<Include>) {
   const filters = spec.filter ?? {};
   const includes: Record<string, (user: User) => boolean> = spec.include ?? {};
-  const isInclude = (name: string): name is Include =>
-    Object.hasOwn(includes, name);
+  const isInclude = (name: string): name is Include => Object.hasOwn(includes, name);
 
   const schema = z
     .object({
       page: z.coerce.number().int().min(1).default(1),
-      perPage: z.coerce
-        .number()
-        .int()
-        .min(1)
-        .max(MAX_PER_PAGE)
-        .default(DEFAULT_PER_PAGE),
+      perPage: z.coerce.number().int().min(1).max(MAX_PER_PAGE).default(DEFAULT_PER_PAGE),
       sort: allowList(Object.keys(spec.sort)).describe(
-        `Comma-separated, "-" first for descending: ${Object.keys(spec.sort).join(", ")}. Default ${spec.defaultSort}.`,
+        `Comma-separated, "-" first for descending: ${Object.keys(spec.sort).join(', ')}. Default ${spec.defaultSort}.`,
       ),
       include: allowList(Object.keys(includes)).describe(
-        `Comma-separated: ${Object.keys(includes).join(", ") || "none"}.`,
+        `Comma-separated: ${Object.keys(includes).join(', ') || 'none'}.`,
       ),
       ...Object.fromEntries(
-        Object.entries(filters).map(([key, entry]) => [
-          `filter[${key}]`,
-          entry.schema.optional(),
-        ]),
+        Object.entries(filters).map(([key, entry]) => [`filter[${key}]`, entry.schema.optional()]),
       ),
-      ...(spec.trashed && { "filter[trashed]": trashedMode.optional() }),
+      ...(spec.trashed && { 'filter[trashed]': trashedMode.optional() }),
     })
     .strict()
     .transform(({ page, perPage, sort, include, ...rest }): ListQuery => ({
       page,
       perPage,
       sort: parseSort(sort ?? spec.defaultSort),
-      include: include ? [...new Set(include.split(","))] : [],
+      include: include ? [...new Set(include.split(','))] : [],
       filter: Object.fromEntries(
         Object.entries(rest)
           .filter(([, value]) => value !== undefined)
-          .map(([key, value]) => [key.slice("filter[".length, -1), value]),
+          .map(([key, value]) => [key.slice('filter['.length, -1), value]),
       ),
     }));
 
@@ -152,10 +141,10 @@ export function defineList<Include extends string = never>(
         .filter((name) => !includes[name]?.(user))
         .map((name) => ({
           message: `"${name}" isn't allowed here`,
-          path: ["include"],
+          path: ['include'],
         })),
       ...(trashed && !spec.trashed?.allowed(user)
-        ? [{ message: "Not allowed here", path: ["filter[trashed]"] }]
+        ? [{ message: 'Not allowed here', path: ['filter[trashed]'] }]
         : []),
     ];
     if (refused.length) throw validationException(refused);
@@ -165,9 +154,7 @@ export function defineList<Include extends string = never>(
       perPage: query.perPage,
       where: and(
         spec.trashed && trashedScope(spec.trashed.table, trashed),
-        ...Object.entries(filter).map(([key, value]) =>
-          defined(filters[key]).where(value),
-        ),
+        ...Object.entries(filter).map(([key, value]) => defined(filters[key]).where(value)),
       ),
       orderBy: [
         ...query.sort.map(({ key, descending }) =>
@@ -182,15 +169,13 @@ export function defineList<Include extends string = never>(
   return { schema, window };
 }
 
-export const offsetOf = ({
-  page,
-  perPage,
-}: Pick<ListWindow, "page" | "perPage">) => (page - 1) * perPage;
+export const offsetOf = ({ page, perPage }: Pick<ListWindow, 'page' | 'perPage'>) =>
+  (page - 1) * perPage;
 
 export const toPage = <T>(
   data: T[],
   total: number,
-  { page, perPage }: Pick<ListWindow, "page" | "perPage">,
+  { page, perPage }: Pick<ListWindow, 'page' | 'perPage'>,
 ): Page<T> => ({
   data,
   meta: {

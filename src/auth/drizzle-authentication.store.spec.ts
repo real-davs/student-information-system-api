@@ -1,14 +1,14 @@
-import { AuthenticationStorage } from "@nestjs/authentication";
-import { authenticationStoreContract } from "@nestjs/authentication/testing";
-import { createTestDatabase } from "../../tests/helpers/test-database.js";
-import { DrizzleAuthenticationStore } from "./drizzle-authentication.store.js";
+import { AuthenticationStorage } from '@nestjs/authentication';
+import { authenticationStoreContract } from '@nestjs/authentication/testing';
+import { createTestDatabase } from '../../tests/helpers/test-database.js';
+import { DrizzleAuthenticationStore } from './drizzle-authentication.store.js';
 
 /** A small limit, so the contract can fill the table. */
 class CappedStore extends DrizzleAuthenticationStore {
   protected override readonly maxPending = 3;
 }
 
-describe("DrizzleAuthenticationStore", () => {
+describe('DrizzleAuthenticationStore', () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
 
   beforeAll(async () => {
@@ -23,13 +23,10 @@ describe("DrizzleAuthenticationStore", () => {
   const cases = authenticationStoreContract(
     async () => {
       await testDatabase.clear();
-      const store = new CappedStore(
-        testDatabase.database,
-        new AuthenticationStorage(),
-      );
+      const store = new CappedStore(testDatabase.database, new AuthenticationStorage());
       return { sessions: store, emailTokens: store };
     },
-    { contracts: ["sessions", "emailTokens"], concurrent: true, maxPending: 3 },
+    { contracts: ['sessions', 'emailTokens'], concurrent: true, maxPending: 3 },
   );
 
   for (const contractCase of cases) {

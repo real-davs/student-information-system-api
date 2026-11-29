@@ -4,10 +4,10 @@ import {
   AuthenticationRegistry,
   type SessionRecord,
   SessionService,
-} from "@nestjs/authentication";
-import { type ExecutionContext, Injectable } from "@nestjs/common";
-import { UsersRepository } from "../users/users.repository.js";
-import type { User } from "../users/users.schema.js";
+} from '@nestjs/authentication';
+import { type ExecutionContext, Injectable } from '@nestjs/common';
+import type { User } from '../users/users.schema.js';
+import { UsersRepository } from '../users/users.repository.js';
 
 @Injectable()
 export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
@@ -23,17 +23,16 @@ export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
   }
 
   async authenticate(context: ExecutionContext) {
-    const [scheme, token] =
-      this.header(context, "authorization")?.split(" ") ?? [];
+    const [scheme, token] = this.header(context, 'authorization')?.split(' ') ?? [];
 
     // No bearer token means no credentials. The guard answers 401 if the route needs them.
-    if (scheme?.toLowerCase() !== "bearer") return null;
+    if (scheme?.toLowerCase() !== 'bearer') return null;
 
     const session = await this.sessions.validate(token);
 
     if (!session) {
-      throw new AuthenticationError("Invalid or expired token", {
-        challenge: "Bearer",
+      throw new AuthenticationError('Invalid or expired token', {
+        challenge: 'Bearer',
       });
     }
 
@@ -41,8 +40,8 @@ export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
 
     if (!user) {
       await this.sessions.revoke(session.id, { userId: session.userId });
-      throw new AuthenticationError("Invalid or Expired token", {
-        challenge: "Bearer",
+      throw new AuthenticationError('Invalid or Expired token', {
+        challenge: 'Bearer',
       });
     }
 
@@ -50,6 +49,6 @@ export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
   }
 
   override challenge() {
-    return "Bearer";
+    return 'Bearer';
   }
 }

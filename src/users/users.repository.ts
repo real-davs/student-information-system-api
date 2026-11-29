@@ -1,21 +1,16 @@
-import { Injectable } from "@nestjs/common";
-import { ruleCode } from "../lib/enums/rule-code.js";
-import { RuleViolation } from "../lib/rule-violation.js";
-import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, count, eq, inArray } from "drizzle-orm";
-import {
-  type ListWindow,
-  offsetOf,
-  type Page,
-  toPage,
-} from "../lib/list-query.js";
-import type { User } from "./users.schema.js";
-import type { Database, Transaction } from "../database/database.js";
-import { userRoles, users } from "../database/schema.js";
-import { role, type RoleEnum } from "../lib/enums/role.js";
-import { AuditService } from "../audit-log/audit.service.js";
-import { auditEvent } from "../lib/enums/audit-event.js";
-import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
+import { Injectable } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, count, eq, inArray } from 'drizzle-orm';
+import type { Database, Transaction } from '../database/database.js';
+import type { User } from './users.schema.js';
+import { AuditService } from '../audit-log/audit.service.js';
+import { userRoles, users } from '../database/schema.js';
+import { auditEvent } from '../lib/enums/audit-event.js';
+import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
+import { role, type RoleEnum } from '../lib/enums/role.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
+import { RuleViolation } from '../lib/rule-violation.js';
 import {
   defined,
   type Patch,
@@ -23,7 +18,7 @@ import {
   normalizeEmail,
   rejectDuplicateEmail,
   rejectReferenced,
-} from "../lib/utils.js";
+} from '../lib/utils.js';
 
 export const toUser = (
   { id, name, email, emailVerifiedAt }: typeof users.$inferSelect,
@@ -55,19 +50,16 @@ const keepAnAdmin = (tx: Transaction, id: string) => {
     .all();
 
   if (admins.length === 1 && admins[0]?.userId === id) {
-    throw new RuleViolation(
-      ruleCode.LastAdmin,
-      "The last admin can't be removed.",
-    );
+    throw new RuleViolation(ruleCode.LastAdmin, "The last admin can't be removed.");
   }
 };
 
-type CreateUserInput = Pick<User, "name" | "email"> & {
+type CreateUserInput = Pick<User, 'name' | 'email'> & {
   passwordHash: string;
   emailVerifiedAt?: Date | null;
 };
 
-type UpdateUserInput = Patch<Omit<CreateUserInput, "passwordHash">> & {
+type UpdateUserInput = Patch<Omit<CreateUserInput, 'passwordHash'>> & {
   id: string;
 };
 
@@ -92,10 +84,7 @@ export class UsersRepository {
 
     const ids = rows.map((row) => row.id);
     const assigned = ids.length
-      ? await this.database
-          .select()
-          .from(userRoles)
-          .where(inArray(userRoles.userId, ids))
+      ? await this.database.select().from(userRoles).where(inArray(userRoles.userId, ids))
       : [];
     const rolesByUser = new Map<string, RoleEnum[]>();
     for (const { userId, role: held } of assigned) {
@@ -131,15 +120,13 @@ export class UsersRepository {
           })
           .returning()
           .get();
-        tx.insert(userRoles)
-          .values({ userId: row.id, role: role.Applicant })
-          .run();
+        tx.insert(userRoles).values({ userId: row.id, role: role.Applicant }).run();
 
         const user = toUser(row, [role.Applicant]);
         this.audit.record(tx, {
           subject: { type: auditSubjectType.User, id: row.id },
           event: auditEvent.Created,
-          description: "Created user",
+          description: 'Created user',
           attributes: user,
         });
 
@@ -151,11 +138,7 @@ export class UsersRepository {
   }
 
   async findById(id: string): Promise<User | null> {
-    const [row] = await this.database
-      .select()
-      .from(users)
-      .where(eq(users.id, id))
-      .limit(1);
+    const [row] = await this.database.select().from(users).where(eq(users.id, id)).limit(1);
 
     return row ? this.withRoles(row) : null;
   }
@@ -176,8 +159,7 @@ export class UsersRepository {
           if (!current) return undefined;
 
           const normalized = email ? normalizeEmail(email) : undefined;
-          const emailChanged =
-            normalized !== undefined && normalized !== current.email;
+          const emailChanged = normalized !== undefined && normalized !== current.email;
           const changes = {
             name,
             email: normalized,
@@ -185,20 +167,18 @@ export class UsersRepository {
           };
           if (!hasChanges(changes)) return current;
 
-          const updated = defined(
-            tx.update(users).set(changes).where(where).returning().get(),
-          );
+          const updated = defined(tx.update(users).set(changes).where(where).returning().get());
           this.audit.record(tx, {
             subject: { type: auditSubjectType.User, id },
             event: auditEvent.Updated,
-            description: "Updated user",
+            description: 'Updated user',
             old: current,
             attributes: updated,
           });
 
           return updated;
         },
-        { behavior: "immediate" },
+        { behavior: 'immediate' },
       );
     } catch (error) {
       return rejectDuplicateEmail(error);
@@ -222,18 +202,16 @@ export class UsersRepository {
           this.audit.record(tx, {
             subject: { type: auditSubjectType.User, id },
             event: auditEvent.Deleted,
-            description: "Deleted user",
+            description: 'Deleted user',
             old,
           });
 
           return true;
         },
-        { behavior: "immediate" },
+        { behavior: 'immediate' },
       );
     } catch (error) {
-      return rejectReferenced("Delete the user's applicant profile first.")(
-        error,
-      );
+      return rejectReferenced("Delete the user's applicant profile first.")(error);
     }
   }
 
@@ -251,7 +229,7 @@ export class UsersRepository {
 
         if (inserted.length > 0) this.recordRoles(tx, userId, before);
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
@@ -269,27 +247,20 @@ export class UsersRepository {
 
         if (deleted.length > 0) this.recordRoles(tx, userId, before);
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
   /** Not audited: the password is the only column it changes, and it's never logged. */
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
-    await this.database
-      .update(users)
-      .set({ password: passwordHash })
-      .where(eq(users.id, id));
+    await this.database.update(users).set({ password: passwordHash }).where(eq(users.id, id));
   }
 
   /** For password sign-in only. */
-  async findCredentials(
-    email: string,
-  ): Promise<{ user: User; password: string } | null> {
+  async findCredentials(email: string): Promise<{ user: User; password: string } | null> {
     const row = await this.findRowByEmail(email);
 
-    return row
-      ? { user: await this.withRoles(row), password: row.password }
-      : null;
+    return row ? { user: await this.withRoles(row), password: row.password } : null;
   }
 
   /** Only if `email` is still the user's address: a link sent to an old one verifies nothing. */
@@ -310,13 +281,13 @@ export class UsersRepository {
         this.audit.record(tx, {
           subject: { type: auditSubjectType.User, id },
           event: auditEvent.Updated,
-          description: "Verified email address",
+          description: 'Verified email address',
           old,
           attributes: row,
         });
         return true;
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
@@ -324,7 +295,7 @@ export class UsersRepository {
     this.audit.record(tx, {
       subject: { type: auditSubjectType.User, id: userId },
       event: auditEvent.RolesAssigned,
-      description: "Changed roles",
+      description: 'Changed roles',
       old: { roles: before },
       attributes: { roles: rolesIn(tx, userId) },
     });

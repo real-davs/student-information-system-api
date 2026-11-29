@@ -1,24 +1,21 @@
-import { UnauthorizedException } from "@nestjs/common";
-import {
-  EmailVerificationService,
-  SessionService,
-} from "@nestjs/authentication";
-import { Test } from "@nestjs/testing";
-import { AuthController } from "./auth.controller.js";
-import { CredentialsService } from "./credentials/credentials.service.js";
-import type { User } from "../users/users.schema.js";
+import { EmailVerificationService, SessionService } from '@nestjs/authentication';
+import { UnauthorizedException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { User } from '../users/users.schema.js';
+import { AuthController } from './auth.controller.js';
+import { CredentialsService } from './credentials/credentials.service.js';
 
-describe("AuthController", () => {
+describe('AuthController', () => {
   const credentials = { register: vi.fn(), verify: vi.fn() };
   const sessions = { create: vi.fn(), revoke: vi.fn() };
   const verification = { send: vi.fn() };
 
   const user: User = {
-    id: "u1",
-    name: "Ada",
-    email: "ada@example.com",
+    id: 'u1',
+    name: 'Ada',
+    email: 'ada@example.com',
     emailVerifiedAt: null,
-    roles: ["applicant"],
+    roles: ['applicant'],
   };
 
   let controller: AuthController;
@@ -38,63 +35,59 @@ describe("AuthController", () => {
     controller = moduleRef.get(AuthController);
   });
 
-  it("registers the account and sends the verification email", async () => {
+  it('registers the account and sends the verification email', async () => {
     credentials.register.mockResolvedValue(user);
 
     await expect(
       controller.signUp({
-        firstName: "Ada",
+        firstName: 'Ada',
         middleName: null,
-        lastName: "Lovelace",
+        lastName: 'Lovelace',
         suffix: null,
-        email: "ada@example.com",
-        password: "correct horse battery",
+        email: 'ada@example.com',
+        password: 'correct horse battery',
       }),
     ).resolves.toBe(user);
 
-    expect(credentials.register).toHaveBeenCalledWith(
-      "Ada Lovelace",
-      "ada@example.com",
-      "correct horse battery",
-    );
+    expect(credentials.register).toHaveBeenCalledWith('Ada Lovelace', 'ada@example.com', 'correct horse battery');
     expect(verification.send).toHaveBeenCalledWith(user);
   });
 
-  it("rejects sign-in with a wrong email or password", async () => {
+  it('rejects sign-in with a wrong email or password', async () => {
     credentials.verify.mockResolvedValue(null);
 
     await expect(
       controller.signIn({
-        email: "ada@example.com",
-        password: "wrong",
+        email: 'ada@example.com',
+        password: 'wrong',
       }),
     ).rejects.toThrow(UnauthorizedException);
     expect(sessions.create).not.toHaveBeenCalled();
   });
 
-  it("opens a session and returns its token, expiry and user", async () => {
-    const expiresAt = new Date("2026-11-27T16:00:00.000Z");
+  it('opens a session and returns its token, expiry and user', async () => {
+    const expiresAt = new Date('2026-11-27T16:00:00.000Z');
     credentials.verify.mockResolvedValue(user);
-    sessions.create.mockResolvedValue({ token: "t0k", session: { expiresAt } });
+    sessions.create.mockResolvedValue({ token: 't0k', session: { expiresAt } });
 
     await expect(
       controller.signIn({
-        email: "ada@example.com",
-        password: "correct horse battery",
+        email: 'ada@example.com',
+        password: 'correct horse battery',
       }),
     ).resolves.toEqual({
-      token: "t0k",
-      expiresAt: "2026-11-27T16:00:00.000Z",
+      token: 't0k',
+      expiresAt: '2026-11-27T16:00:00.000Z',
       user,
     });
-    expect(sessions.create).toHaveBeenCalledWith("u1");
+    expect(sessions.create).toHaveBeenCalledWith('u1');
   });
 
-  it("revokes the current session on logout", async () => {
-    const session = { id: "s1", userId: "u1" } as never;
+  it('revokes the current session on logout', async () => {
+    const session = { id: 's1', userId: 'u1' } as never;
 
     await controller.logout(session);
 
-    expect(sessions.revoke).toHaveBeenCalledWith("s1", { userId: "u1" });
+    expect(sessions.revoke).toHaveBeenCalledWith('s1', { userId: 'u1' });
   });
 });

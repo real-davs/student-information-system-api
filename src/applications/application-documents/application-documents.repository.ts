@@ -1,28 +1,16 @@
-import { Injectable } from "@nestjs/common";
-import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, count, eq, getColumns } from "drizzle-orm";
-import {
-  type ListWindow,
-  offsetOf,
-  type Page,
-  toPage,
-} from "../../lib/list-query.js";
-import type { Database, Transaction } from "../../database/database.js";
-import {
-  applicants,
-  applicationDocuments,
-  applications,
-} from "../../database/schema.js";
-import { applicationStatus } from "../../lib/enums/application-status.js";
-import type { Guarded, RecordAccess } from "../../lib/record-access.js";
-import { requireDraft } from "../require-draft.js";
-import {
-  type AuditEntry,
-  AuditService,
-} from "../../audit-log/audit.service.js";
-import { auditEvent } from "../../lib/enums/audit-event.js";
-import { auditSubjectType } from "../../lib/enums/audit-subject-type.js";
-import type { ApplicationDocument } from "./entities/application-document.entity.js";
+import { Injectable } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, count, eq, getColumns } from 'drizzle-orm';
+import type { Database, Transaction } from '../../database/database.js';
+import type { Guarded, RecordAccess } from '../../lib/record-access.js';
+import type { ApplicationDocument } from './entities/application-document.entity.js';
+import { type AuditEntry, AuditService } from '../../audit-log/audit.service.js';
+import { applicants, applicationDocuments, applications } from '../../database/schema.js';
+import { applicationStatus } from '../../lib/enums/application-status.js';
+import { auditEvent } from '../../lib/enums/audit-event.js';
+import { auditSubjectType } from '../../lib/enums/audit-subject-type.js';
+import { type ListWindow, offsetOf, type Page, toPage } from '../../lib/list-query.js';
+import { requireDraft } from '../require-draft.js';
 
 const toApplicationDocument = ({
   id,
@@ -56,35 +44,27 @@ const toApplicationDocument = ({
 
 type CreateApplicationDocumentInput = Pick<
   ApplicationDocument,
-  | "applicationId"
-  | "type"
-  | "remarks"
-  | "originalName"
-  | "mimeType"
-  | "sizeBytes"
-  | "status"
-  | "uploadedAt"
+  | 'applicationId'
+  | 'type'
+  | 'remarks'
+  | 'originalName'
+  | 'mimeType'
+  | 'sizeBytes'
+  | 'status'
+  | 'uploadedAt'
 > & { path: string }; // The storage key: saved, never returned.
 
 type UpdateApplicationDocumentInput = { id: string } & Partial<
-  Pick<ApplicationDocument, "type" | "remarks">
+  Pick<ApplicationDocument, 'type' | 'remarks'>
 >;
-import { defined } from "../../lib/utils.js";
+import { defined } from '../../lib/utils.js';
 
 /** `requireOpen` refuses the write unless the application is a draft. */
 type WriteOptions = { requireOpen: boolean };
 
 /** The document's application, after checking it's a draft when asked to. */
-const findForWrite = (
-  tx: Transaction,
-  id: string,
-  { requireOpen }: WriteOptions,
-) => {
-  const found = tx
-    .select()
-    .from(applicationDocuments)
-    .where(eq(applicationDocuments.id, id))
-    .get();
+const findForWrite = (tx: Transaction, id: string, { requireOpen }: WriteOptions) => {
+  const found = tx.select().from(applicationDocuments).where(eq(applicationDocuments.id, id)).get();
   if (found && requireOpen) requireDraft(tx, found.applicationId);
 
   return found;
@@ -101,7 +81,7 @@ export class ApplicationDocumentsRepository {
   private record(
     tx: Transaction,
     row: typeof applicationDocuments.$inferSelect,
-    entry: Pick<AuditEntry, "event" | "description" | "old" | "attributes">,
+    entry: Pick<AuditEntry, 'event' | 'description' | 'old' | 'attributes'>,
   ) {
     this.audit.record(tx, {
       ...entry,
@@ -144,29 +124,20 @@ export class ApplicationDocumentsRepository {
         const row = defined(rows[0]);
         this.record(tx, row, {
           event: auditEvent.Created,
-          description: "Uploaded application document",
+          description: 'Uploaded application document',
           attributes: row,
         });
 
         return toApplicationDocument(row);
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
   /** One page, of only documents of `ownerId`'s applications when given. */
-  async findAll(
-    window: ListWindow,
-    ownerId?: string,
-  ): Promise<Page<ApplicationDocument>> {
-    const where = and(
-      ownerId ? eq(applicants.userId, ownerId) : undefined,
-      window.where,
-    );
-    const toApplication = eq(
-      applicationDocuments.applicationId,
-      applications.id,
-    );
+  async findAll(window: ListWindow, ownerId?: string): Promise<Page<ApplicationDocument>> {
+    const where = and(ownerId ? eq(applicants.userId, ownerId) : undefined, window.where);
+    const toApplication = eq(applicationDocuments.applicationId, applications.id);
     const toApplicant = eq(applications.applicantId, applicants.id);
 
     const [rows, totals] = await Promise.all([
@@ -207,9 +178,7 @@ export class ApplicationDocumentsRepository {
     return access ? { record: toApplicationDocument(row), access } : null;
   }
 
-  async findApplicationAccess(
-    applicationId: string,
-  ): Promise<RecordAccess | null> {
+  async findApplicationAccess(applicationId: string): Promise<RecordAccess | null> {
     const [row] = await this.database
       .select({ ownerId: applicants.userId, status: applications.status })
       .from(applications)
@@ -243,14 +212,14 @@ export class ApplicationDocumentsRepository {
         const row = defined(rows[0]);
         this.record(tx, row, {
           event: auditEvent.Updated,
-          description: "Updated application document",
+          description: 'Updated application document',
           old: current,
           attributes: row,
         });
 
         return toApplicationDocument(row);
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 
@@ -260,18 +229,16 @@ export class ApplicationDocumentsRepository {
         const current = findForWrite(tx, id, options);
         if (!current) return false;
 
-        tx.delete(applicationDocuments)
-          .where(eq(applicationDocuments.id, id))
-          .run();
+        tx.delete(applicationDocuments).where(eq(applicationDocuments.id, id)).run();
         this.record(tx, current, {
           event: auditEvent.Deleted,
-          description: "Deleted application document",
+          description: 'Deleted application document',
           old: current,
         });
 
         return true;
       },
-      { behavior: "immediate" },
+      { behavior: 'immediate' },
     );
   }
 }

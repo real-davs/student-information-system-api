@@ -1,5 +1,5 @@
-import z from "zod";
-import { applicationDocument } from "../entities/application-document.entity.js";
+import z from 'zod';
+import { applicationDocument } from '../entities/application-document.entity.js';
 
 export const createApplicationDocumentSchema = applicationDocument.pick({
   applicationId: true,
@@ -7,6 +7,4 @@ export const createApplicationDocumentSchema = applicationDocument.pick({
   remarks: true,
 });
 
-export type CreateApplicationDocumentDto = z.infer<
-  typeof createApplicationDocumentSchema
->;
+export type CreateApplicationDocumentDto = z.infer<typeof createApplicationDocumentSchema>;

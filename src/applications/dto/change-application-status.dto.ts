@@ -1,5 +1,5 @@
-import z from "zod";
-import { applicationStatus } from "../../lib/enums/application-status.js";
+import z from 'zod';
+import { applicationStatus } from '../../lib/enums/application-status.js';
 
 /** What a review can set. Applicants submit through their own route. */
 export const changeApplicationStatusSchema = z.object({
@@ -11,6 +11,4 @@ export const changeApplicationStatusSchema = z.object({
   ]),
 });
 
-export type ChangeApplicationStatusDto = z.infer<
-  typeof changeApplicationStatusSchema
->;
+export type ChangeApplicationStatusDto = z.infer<typeof changeApplicationStatusSchema>;

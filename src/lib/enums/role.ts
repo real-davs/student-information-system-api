@@ -1,11 +1,11 @@
-import z from "zod";
+import z from 'zod';
 
 export const role = {
-  Applicant: "applicant",
-  Registrar: "registrar",
-  Student: "student",
-  Teacher: "teacher",
-  Admin: "admin",
+  Applicant: 'applicant',
+  Registrar: 'registrar',
+  Student: 'student',
+  Teacher: 'teacher',
+  Admin: 'admin',
 } as const;
 
 const RoleEnum = z.enum(role);
