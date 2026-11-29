@@ -21,8 +21,9 @@ describe('UserPolicy', () => {
     }
     expect(policy.create(user)).toBe(false);
     expect(policy.list(user)).toBe(false);
-    expect(policy.manageRoles(user)).toBe(false);
-    expect(policy.manageStatus(user)).toBe(false);
+    expect(policy.assignRole(user)).toBe(false);
+    expect(policy.activate(user)).toBe(false);
+    expect(policy.deactivate(user)).toBe(false);
   });
 
   it('lets an admin who also holds other roles manage every account', () => {
@@ -33,8 +34,9 @@ describe('UserPolicy', () => {
     }
     expect(policy.create(admin)).toBe(true);
     expect(policy.list(admin)).toBe(true);
-    expect(policy.manageRoles(admin)).toBe(true);
-    expect(policy.manageStatus(admin)).toBe(true);
+    expect(policy.assignRole(admin)).toBe(true);
+    expect(policy.activate(admin)).toBe(true);
+    expect(policy.deactivate(admin)).toBe(true);
   });
 
   it('denies a guest', () => {

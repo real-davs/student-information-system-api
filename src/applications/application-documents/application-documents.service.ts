@@ -7,7 +7,8 @@ import type { User } from '../../users/users.schema.js';
 import type { CreateApplicationDocumentDto } from './dto/create-application-document.dto.js';
 import type { UpdateApplicationDocumentDto } from './dto/update-application-document.dto.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';
-import { isAdmin, listScope } from '../../lib/record-access.js';
+import { can } from '../../lib/permissions.js';
+import { listScope } from '../../lib/record-access.js';
 import { ApplicationDocumentPolicy } from './application-document.policy.js';
 import { applicationDocumentsList } from './application-documents.list.js';
 import { ApplicationDocumentsRepository } from './application-documents.repository.js';
@@ -52,7 +53,7 @@ export class ApplicationDocumentsService {
 
     return this.applicationDocumentsRepository.findAll(
       applicationDocumentsList.window(query, user),
-      listScope(user),
+      listScope(user, 'applicationDocuments'),
     );
   }
 
@@ -70,7 +71,7 @@ export class ApplicationDocumentsService {
 
     const document = await this.applicationDocumentsRepository.update(
       { id, ...updateApplicationDocumentDto },
-      { requireOpen: !isAdmin(user) },
+      { requireOpen: !can(user, 'applicationDocuments.update') },
     );
 
     if (document === null) throw new NotFoundException();
@@ -84,7 +85,7 @@ export class ApplicationDocumentsService {
     await this.authorization.authorize(ApplicationDocumentPolicy, 'delete', user, access);
 
     const deleted = await this.applicationDocumentsRepository.delete(id, {
-      requireOpen: !isAdmin(user),
+      requireOpen: !can(user, 'applicationDocuments.delete'),
     });
 
     if (!deleted) throw new NotFoundException();

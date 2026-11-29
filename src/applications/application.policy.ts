@@ -1,55 +1,48 @@
 import { Policy } from '@nestjs/authorization';
 import type { User } from '../users/users.schema.js';
-import {
-  canChange,
-  canView,
-  isAdmin,
-  isApplicant,
-  isStaff,
-  ownsAsApplicant,
-  type RecordAccess,
-} from '../lib/record-access.js';
+import { can } from '../lib/permissions.js';
+import { canChange, canSome, canView, owns, type RecordAccess } from '../lib/record-access.js';
 
 @Policy()
 export class ApplicationPolicy {
-  // Route abilities: does the caller's role allow the action at all?
+  // Route abilities: do the caller's permissions allow the action at all?
   read(user: User | null) {
-    return isApplicant(user) || isStaff(user);
+    return canSome(user, 'applications', 'view');
   }
 
   /** Also submitting: both are only ever done for yourself. */
   create(user: User | null) {
-    return isApplicant(user);
+    return can(user, 'applications.createOwn');
   }
 
   change(user: User | null) {
-    return isApplicant(user) || isAdmin(user);
+    return canSome(user, 'applications', 'update') || canSome(user, 'applications', 'delete');
   }
 
   review(user: User | null) {
-    return isStaff(user);
+    return can(user, 'applications.startReview');
   }
 
   // Record abilities, checked by the service.
   view(user: User | null, access: RecordAccess) {
-    return canView(user, access);
+    return canView(user, 'applications', access);
   }
 
   update(user: User | null, access: RecordAccess) {
-    return canChange(user, access);
+    return canChange(user, 'applications', 'update', access);
   }
 
   delete(user: User | null, access: RecordAccess) {
-    return canChange(user, access);
+    return canChange(user, 'applications', 'delete', access);
   }
 
   /** Only the owner, who gave the consent. Whether it's a draft is a 409. */
   submit(user: User | null, access: RecordAccess) {
-    return ownsAsApplicant(user, access);
+    return owns(user, access) && can(user, 'applications.submitOwn');
   }
 
   /** Nobody reviews their own application, whatever else they are. */
   changeStatus(user: User | null, access: RecordAccess) {
-    return isStaff(user) && user?.id !== access.ownerId;
+    return can(user, 'applications.startReview') && !owns(user, access);
   }
 }

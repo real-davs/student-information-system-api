@@ -13,16 +13,19 @@ describe('MeController', () => {
     controller = moduleRef.get(MeController);
   });
 
-  it('returns the signed-in user', () => {
+  it('returns the signed-in user with their permissions', () => {
     const user: User = {
       id: 'u1',
       name: 'Ada',
       email: 'ada@example.com',
       emailVerifiedAt: null,
       deactivatedAt: null,
-      roles: ['applicant'],
+      roles: ['student'],
     };
 
-    expect(controller.me(user)).toBe(user);
+    expect(controller.me(user)).toEqual({
+      ...user,
+      permissions: ['classAnnouncements.view', 'enrollments.view', 'students.updateOwn', 'students.viewOwn'],
+    });
   });
 });
