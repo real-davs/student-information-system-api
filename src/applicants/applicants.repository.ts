@@ -1,30 +1,19 @@
-import { ConflictException, Injectable } from "@nestjs/common";
-import { InjectDrizzle } from "@nestjs/drizzle";
-import { and, count, eq, getColumns, inArray, ne } from "drizzle-orm";
-import type { Database, Transaction } from "../database/database.js";
-import {
-  applicants,
-  applications,
-  userRoles,
-  users,
-} from "../database/schema.js";
-import type { RoleEnum } from "../lib/enums/role.js";
-import { AuditService } from "../audit-log/audit.service.js";
-import { auditEvent } from "../lib/enums/audit-event.js";
-import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
-import {
-  type ListWindow,
-  offsetOf,
-  type Page,
-  toPage,
-} from "../lib/list-query.js";
-import { toUser } from "../users/users.repository.js";
-import type { ApplicantListItem } from "./applicants.list.js";
-import { applicationStatus } from "../lib/enums/application-status.js";
-import { ruleCode } from "../lib/enums/rule-code.js";
-import { RuleViolation } from "../lib/rule-violation.js";
-import type { Guarded } from "../lib/record-access.js";
-import type { Applicant } from "./entities/applicant.entity.js";
+import { ConflictException, Injectable } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, count, eq, getColumns, inArray, ne } from 'drizzle-orm';
+import type { Database, Transaction } from '../database/database.js';
+import type { RoleEnum } from '../lib/enums/role.js';
+import type { Guarded } from '../lib/record-access.js';
+import type { ApplicantListItem } from './applicants.list.js';
+import type { Applicant } from './entities/applicant.entity.js';
+import { AuditService } from '../audit-log/audit.service.js';
+import { applicants, applications, userRoles, users } from '../database/schema.js';
+import { applicationStatus } from '../lib/enums/application-status.js';
+import { auditEvent } from '../lib/enums/audit-event.js';
+import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
+import { RuleViolation } from '../lib/rule-violation.js';
 import {
   defined,
   type Patch,
@@ -33,7 +22,8 @@ import {
   normalizeEmail,
   rejectDuplicateEmail,
   rejectReferenced,
-} from "../lib/utils.js";
+} from '../lib/utils.js';
+import { toUser } from '../users/users.repository.js';
 
 export const toApplicant = ({
   id,
@@ -63,9 +53,9 @@ export const toApplicant = ({
   };
 };
 
-type CreateApplicantInput = Omit<Applicant, "id">;
+type CreateApplicantInput = Omit<Applicant, 'id'>;
 
-type UpdateApplicantInput = Patch<Omit<CreateApplicantInput, "userId">> & {
+type UpdateApplicantInput = Patch<Omit<CreateApplicantInput, 'userId'>> & {
   id: string;
 };
 
@@ -89,15 +79,15 @@ const requireUnlocked = (tx: Transaction, applicantId: string) => {
   if (isLocked(tx, applicantId)) {
     throw new RuleViolation(
       ruleCode.ProfileLocked,
-      "The profile is locked: an application has been submitted.",
+      'The profile is locked: an application has been submitted.',
     );
   }
 };
 
 /** Both the email and the owner are unique, so say which one clashed. */
 const rejectDuplicateApplicant = (error: unknown): never => {
-  if (isUniqueViolation(error, "applicants.user_id")) {
-    throw new ConflictException("You already have an applicant profile.");
+  if (isUniqueViolation(error, 'applicants.user_id')) {
+    throw new ConflictException('You already have an applicant profile.');
   }
   return rejectDuplicateEmail(error);
 };
@@ -110,14 +100,8 @@ export class ApplicantsRepository {
   ) {}
 
   /** One page, of only `ownerId`'s profile when given. */
-  async findAll(
-    window: ListWindow<"user">,
-    ownerId?: string,
-  ): Promise<Page<ApplicantListItem>> {
-    const where = and(
-      ownerId ? eq(applicants.userId, ownerId) : undefined,
-      window.where,
-    );
+  async findAll(window: ListWindow<'user'>, ownerId?: string): Promise<Page<ApplicantListItem>> {
+    const where = and(ownerId ? eq(applicants.userId, ownerId) : undefined, window.where);
     const [rows, totals] = await Promise.all([
       this.database
         .select({ applicant: getColumns(applicants), user: getColumns(users) })
@@ -130,14 +114,14 @@ export class ApplicantsRepository {
       this.database.select({ total: count() }).from(applicants).where(where),
     ]);
 
-    const roles = window.include.has("user")
+    const roles = window.include.has('user')
       ? await this.rolesOf(rows.map((row) => row.user.id))
       : new Map<string, RoleEnum[]>();
 
     return toPage(
       rows.map((row) => ({
         ...toApplicant(row.applicant),
-        ...(window.include.has("user") && {
+        ...(window.include.has('user') && {
           user: toUser(row.user, roles.get(row.user.id) ?? []),
         }),
       })),
@@ -196,7 +180,7 @@ export class ApplicantsRepository {
         this.audit.record(tx, {
           subject: { type: auditSubjectType.Applicant, id: row.id },
           event: auditEvent.Created,
-          description: "Created applicant profile",
+          description: 'Created applicant profile',
           attributes: row,
         });
 
@@ -261,24 +245,19 @@ export class ApplicantsRepository {
           if (!current) return null;
           if (!hasChanges(changes)) return toApplicant(current);
 
-          const rows = tx
-            .update(applicants)
-            .set(changes)
-            .where(where)
-            .returning()
-            .all();
+          const rows = tx.update(applicants).set(changes).where(where).returning().all();
           const row = defined(rows[0]);
           this.audit.record(tx, {
             subject: { type: auditSubjectType.Applicant, id },
             event: auditEvent.Updated,
-            description: "Updated applicant profile",
+            description: 'Updated applicant profile',
             old: current,
             attributes: row,
           });
 
           return toApplicant(row);
         },
-        { behavior: "immediate" },
+        { behavior: 'immediate' },
       );
     } catch (error) {
       return rejectDuplicateEmail(error);
@@ -291,27 +270,21 @@ export class ApplicantsRepository {
         (tx) => {
           if (requireOpen) requireUnlocked(tx, id);
 
-          const [row] = tx
-            .delete(applicants)
-            .where(eq(applicants.id, id))
-            .returning()
-            .all();
+          const [row] = tx.delete(applicants).where(eq(applicants.id, id)).returning().all();
           if (!row) return false;
 
           this.audit.record(tx, {
             subject: { type: auditSubjectType.Applicant, id },
             event: auditEvent.Deleted,
-            description: "Deleted applicant profile",
+            description: 'Deleted applicant profile',
             old: row,
           });
           return true;
         },
-        { behavior: "immediate" },
+        { behavior: 'immediate' },
       );
     } catch (error) {
-      return rejectReferenced("Delete the applicant's applications first.")(
-        error,
-      );
+      return rejectReferenced("Delete the applicant's applications first.")(error);
     }
   }
 }

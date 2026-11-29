@@ -1,6 +1,6 @@
-import { Policy } from "@nestjs/authorization";
-import { isStaff } from "../lib/record-access.js";
-import type { User } from "../users/users.schema.js";
+import { Policy } from '@nestjs/authorization';
+import type { User } from '../users/users.schema.js';
+import { isStaff } from '../lib/record-access.js';
 
 @Policy()
 export class AuditLogPolicy {

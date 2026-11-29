@@ -1,15 +1,15 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { AuthenticationContext } from "@nestjs/authentication";
-import { AuthorizationService } from "@nestjs/authorization";
-import type { CreateApplicantDto } from "./dto/create-applicant.dto.js";
-import type { UpdateApplicantDto } from "./dto/update-applicant.dto.js";
-import { ApplicantsRepository } from "./applicants.repository.js";
-import { ApplicantPolicy } from "./applicant.policy.js";
-import type { Applicant } from "./entities/applicant.entity.js";
-import { isAdmin, listScope } from "../lib/record-access.js";
-import type { User } from "../users/users.schema.js";
-import type { ListQuery, Page } from "../lib/list-query.js";
-import { type ApplicantListItem, applicantsList } from "./applicants.list.js";
+import { AuthenticationContext } from '@nestjs/authentication';
+import { AuthorizationService } from '@nestjs/authorization';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { ListQuery, Page } from '../lib/list-query.js';
+import type { User } from '../users/users.schema.js';
+import type { CreateApplicantDto } from './dto/create-applicant.dto.js';
+import type { UpdateApplicantDto } from './dto/update-applicant.dto.js';
+import type { Applicant } from './entities/applicant.entity.js';
+import { isAdmin, listScope } from '../lib/record-access.js';
+import { ApplicantPolicy } from './applicant.policy.js';
+import { type ApplicantListItem, applicantsList } from './applicants.list.js';
+import { ApplicantsRepository } from './applicants.repository.js';
 
 @Injectable()
 export class ApplicantsService {
@@ -30,23 +30,17 @@ export class ApplicantsService {
   findAll(query: ListQuery): Promise<Page<ApplicantListItem>> {
     const user = this.user();
 
-    return this.applicantsRepository.findAll(
-      applicantsList.window(query, user),
-      listScope(user),
-    );
+    return this.applicantsRepository.findAll(applicantsList.window(query, user), listScope(user));
   }
 
   async findOne(id: string): Promise<Applicant> {
     return (await this.findVisible(id)).record;
   }
 
-  async update(
-    id: string,
-    updateApplicantDto: UpdateApplicantDto,
-  ): Promise<Applicant> {
+  async update(id: string, updateApplicantDto: UpdateApplicantDto): Promise<Applicant> {
     const user = this.user();
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicantPolicy, "update", user, access);
+    await this.authorization.authorize(ApplicantPolicy, 'update', user, access);
 
     const applicant = await this.applicantsRepository.update(
       { id, ...updateApplicantDto },
@@ -61,7 +55,7 @@ export class ApplicantsService {
   async remove(id: string): Promise<void> {
     const user = this.user();
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicantPolicy, "delete", user, access);
+    await this.authorization.authorize(ApplicantPolicy, 'delete', user, access);
 
     const deleted = await this.applicantsRepository.delete(id, {
       requireOpen: !isAdmin(user),
@@ -80,12 +74,7 @@ export class ApplicantsService {
 
     if (
       !found ||
-      !(await this.authorization.can(
-        ApplicantPolicy,
-        "view",
-        this.user(),
-        found.access,
-      ))
+      !(await this.authorization.can(ApplicantPolicy, 'view', this.user(), found.access))
     ) {
       throw new NotFoundException();
     }

@@ -1,9 +1,9 @@
-import { AuthenticationContext } from "@nestjs/authentication";
-import { asc } from "drizzle-orm";
-import { AuditService } from "../../src/audit-log/audit.service.js";
-import type { Database } from "../../src/database/database.js";
-import { auditLog } from "../../src/database/schema.js";
-import type { User } from "../../src/users/users.schema.js";
+import { AuthenticationContext } from '@nestjs/authentication';
+import { asc } from 'drizzle-orm';
+import type { Database } from '../../src/database/database.js';
+import type { User } from '../../src/users/users.schema.js';
+import { AuditService } from '../../src/audit-log/audit.service.js';
+import { auditLog } from '../../src/database/schema.js';
 
 /**
  * An AuditService for specs, and `asUser()` to run code as a causer. They share
@@ -20,8 +20,8 @@ export const auditing = () => {
         {
           user: {
             id,
-            name: "Causer",
-            email: "causer@example.com",
+            name: 'Causer',
+            email: 'causer@example.com',
             emailVerifiedAt: null,
             roles: [],
           },

@@ -1,18 +1,18 @@
-import { Injectable } from "@nestjs/common";
 import {
   AuthenticationRegistry,
   EmailVerificationHandler,
   type EmailVerificationLink,
-} from "@nestjs/authentication";
-import { Mailer, type Mailable } from "@nestjs/mail";
-import { UsersRepository } from "../../users/users.repository.js";
+} from '@nestjs/authentication';
+import { Injectable } from '@nestjs/common';
+import { Mailer, type Mailable } from '@nestjs/mail';
+import { UsersRepository } from '../../users/users.repository.js';
 
 @Injectable()
 export class VerifyEmailMail implements Mailable<EmailVerificationLink> {
   render({ url }: EmailVerificationLink) {
     return {
-      subject: "Confirm your email address",
-      template: "verify-email",
+      subject: 'Confirm your email address',
+      template: 'verify-email',
       context: { url },
     };
   }
@@ -26,7 +26,7 @@ export class EmailVerificationMailer extends EmailVerificationHandler {
     registry: AuthenticationRegistry,
   ) {
     super();
-    registry.registerHandler("emailVerification", this);
+    registry.registerHandler('emailVerification', this);
   }
 
   async send(link: EmailVerificationLink) {
@@ -40,9 +40,9 @@ export class EmailVerificationMailer extends EmailVerificationHandler {
 
   override isVerified(user: unknown): boolean | Promise<boolean> {
     return (
-      typeof user === "object" &&
+      typeof user === 'object' &&
       user !== null &&
-      "emailVerifiedAt" in user &&
+      'emailVerifiedAt' in user &&
       Boolean(user.emailVerifiedAt)
     );
   }

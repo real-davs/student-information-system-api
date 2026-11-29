@@ -1,37 +1,28 @@
-import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
-import { HealthModule } from "./health/health.module.js";
-import { UsersModule } from "./users/users.module.js";
-import { AuthModule } from "./auth/auth.module.js";
-import { DrizzleModule } from "@nestjs/drizzle";
-import { drizzle } from "drizzle-orm/node-sqlite";
-import { AuthenticationModule } from "@nestjs/authentication";
-import { AuthorizationModule } from "@nestjs/authorization";
-import { ConfigModule, ConfigService } from "@nestjs/config";
-import {
-  FileMailTransport,
-  FileTemplateEngine,
-  MailModule,
-} from "@nestjs/mail";
-import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import {
-  minutes,
-  normalizeIp,
-  ThrottlerGuard,
-  ThrottlerModule,
-} from "@nestjs/throttler";
-import { accountEmail } from "./auth/account-email.js";
-import { ApplicantsModule } from "./applicants/applicants.module.js";
-import { AuditLogModule } from "./audit-log/audit-log.module.js";
-import { ApplicationsModule } from "./applications/applications.module.js";
-import { ApplicationDocumentsModule } from "./applications/application-documents/application-documents.module.js";
-import appConfig from "./config/app.js";
-import apiConfig from "./config/api.js";
-import databaseConfig from "./config/database.js";
-import storageConfig from "./config/storage.js";
-import { StorageModule } from "@nestjs/storage";
-import { createStorageOptions } from "./storage/storage.config.js";
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { DrizzleModule } from '@nestjs/drizzle';
+import { FileMailTransport, FileTemplateEngine, MailModule } from '@nestjs/mail';
+import { StorageModule } from '@nestjs/storage';
+import { minutes, normalizeIp, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { drizzle } from 'drizzle-orm/node-sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { ApplicantsModule } from './applicants/applicants.module.js';
+import { ApplicationDocumentsModule } from './applications/application-documents/application-documents.module.js';
+import { ApplicationsModule } from './applications/applications.module.js';
+import { AuditLogModule } from './audit-log/audit-log.module.js';
+import { accountEmail } from './auth/account-email.js';
+import { AuthModule } from './auth/auth.module.js';
+import apiConfig from './config/api.js';
+import appConfig from './config/app.js';
+import databaseConfig from './config/database.js';
+import storageConfig from './config/storage.js';
+import { HealthModule } from './health/health.module.js';
+import { createStorageOptions } from './storage/storage.config.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -46,43 +37,42 @@ import { createStorageOptions } from "./storage/storage.config.js";
     }),
     ThrottlerModule.forRoot([
       // Per IP address, on every route: 100 requests a minute.
-      { name: "default", ttl: minutes(1), limit: 100 },
+      { name: 'default', ttl: minutes(1), limit: 100 },
       // Per email and IP address, wherever the request body names an account.
       {
-        name: "account",
+        name: 'account',
         ttl: minutes(15),
         limit: 5,
         skipIf: (context) => !accountEmail(context.switchToHttp().getRequest()),
-        getTracker: (req) =>
-          `${accountEmail(req)}|${normalizeIp(String(req["ip"]))}`,
+        getTracker: (req) => `${accountEmail(req)}|${normalizeIp(String(req['ip']))}`,
       },
     ]),
     MailModule.forRoot({
       // Development: every mail becomes an .eml file in var/mail instead of leaving the machine
-      transport: new FileMailTransport({ directory: "var/mail" }),
+      transport: new FileMailTransport({ directory: 'var/mail' }),
       // Mail bodies are HTML files in mail/templates, wrapped in mail/templates/layout.html
       templates: new FileTemplateEngine({
-        dir: join(import.meta.dirname, "mail/templates"),
-        layout: "layout",
+        dir: join(import.meta.dirname, 'mail/templates'),
+        layout: 'layout',
         // Development reads the files for every mail, so edits show up without a restart
-        cache: process.env["NODE_ENV"] === "production",
+        cache: process.env['NODE_ENV'] === 'production',
       }),
-      from: "Student Information System <student.information.system@example.com>",
+      from: 'Student Information System <student.information.system@example.com>',
     }),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const appUrl = config.getOrThrow<string>("app.url");
+        const appUrl = config.getOrThrow<string>('app.url');
 
         return {
           session: {
-            absoluteTtl: "8h", // Signed out after 8 hours.
-            idleTtl: "30m", // Signed out after 30 minutes.
+            absoluteTtl: '8h', // Signed out after 8 hours.
+            idleTtl: '30m', // Signed out after 30 minutes.
           },
           // The pages the emailed links open
-          emailVerification: { url: new URL("/verify-email", appUrl).href },
-          passwordReset: { url: new URL("/reset-password", appUrl).href },
+          emailVerification: { url: new URL('/verify-email', appUrl).href },
+          passwordReset: { url: new URL('/reset-password', appUrl).href },
         };
       },
     }),
@@ -92,7 +82,7 @@ import { createStorageOptions } from "./storage/storage.config.js";
     DrizzleModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const path = config.getOrThrow<string>("database.path");
+        const path = config.getOrThrow<string>('database.path');
         // SQLite creates the file, but not the folder it goes in.
         mkdirSync(dirname(path), { recursive: true });
 

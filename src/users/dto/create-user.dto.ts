@@ -1,5 +1,5 @@
-import z from "zod";
-import { namePartsSchema } from "../../lib/utils.js";
+import z from 'zod';
+import { namePartsSchema } from '../../lib/utils.js';
 
 export const createUserSchema = namePartsSchema.extend({
   email: z.email(),

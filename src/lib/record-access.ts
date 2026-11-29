@@ -1,6 +1,6 @@
-import { role } from "./enums/role.js";
-import { hasRole } from "../users/has-role.js";
-import type { User } from "../users/users.schema.js";
+import type { User } from '../users/users.schema.js';
+import { hasRole } from '../users/has-role.js';
+import { role } from './enums/role.js';
 
 /** What the policies need to know about a record. Never part of a response. */
 export type RecordAccess = {
@@ -21,8 +21,7 @@ export const isAdmin = (user: User | null) => hasRole(user, role.Admin);
 export const isApplicant = (user: User | null) => hasRole(user, role.Applicant);
 
 /** Staff who read everyone's records. */
-export const isStaff = (user: User | null) =>
-  isAdmin(user) || hasRole(user, role.Registrar);
+export const isStaff = (user: User | null) => isAdmin(user) || hasRole(user, role.Registrar);
 
 export const ownsAsApplicant = (user: User | null, access: RecordAccess) =>
   isApplicant(user) && user?.id === access.ownerId;

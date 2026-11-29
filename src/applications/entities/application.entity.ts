@@ -1,5 +1,5 @@
-import z from "zod";
-import { applicationStatus } from "../../lib/enums/application-status.js";
+import z from 'zod';
+import { applicationStatus } from '../../lib/enums/application-status.js';
 
 export const application = z
   .object({
@@ -11,6 +11,6 @@ export const application = z
     submittedAt: z.iso.datetime().nullable(),
     consent: z.boolean(),
   })
-  .meta({ id: "Application" });
+  .meta({ id: 'Application' });
 
 export type Application = z.infer<typeof application>;

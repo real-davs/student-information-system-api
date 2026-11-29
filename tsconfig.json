@@ -22,17 +22,8 @@
     "verbatimModuleSyntax": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "types": [
-      "node",
-      "vitest/globals"
-    ],
+    "types": ["node", "vitest/globals"],
     "resolveJsonModule": true
   },
-  "include": [
-    "src",
-    "tests",
-    "vitest.config.ts",
-    "vitest.config.e2e.ts",
-    "drizzle.config.ts"
-  ]
+  "include": ["src", "tests", "vitest.config.ts", "vitest.config.e2e.ts", "drizzle.config.ts"]
 }

@@ -1,10 +1,10 @@
-import { Injectable } from "@nestjs/common";
-import { AuthenticationContext } from "@nestjs/authentication";
-import type { Transaction } from "../database/database.js";
-import { type AuditChanges, auditLog } from "../database/schema.js";
-import { auditEvent, type AuditEventEnum } from "../lib/enums/audit-event.js";
-import type { AuditSubjectTypeEnum } from "../lib/enums/audit-subject-type.js";
-import type { User } from "../users/users.schema.js";
+import { AuthenticationContext } from '@nestjs/authentication';
+import { Injectable } from '@nestjs/common';
+import type { Transaction } from '../database/database.js';
+import type { AuditSubjectTypeEnum } from '../lib/enums/audit-subject-type.js';
+import type { User } from '../users/users.schema.js';
+import { type AuditChanges, auditLog } from '../database/schema.js';
+import { auditEvent, type AuditEventEnum } from '../lib/enums/audit-event.js';
 
 type Values = Record<string, unknown>;
 
@@ -26,14 +26,13 @@ export type AuditEntry = {
 
 /** Never logged: secrets, storage keys, and timestamps every write moves. */
 const isHidden = (key: string) =>
-  key === "password" ||
-  key === "path" ||
+  key === 'password' ||
+  key === 'path' ||
   /token/i.test(key) ||
-  key === "createdAt" ||
-  key === "updatedAt";
+  key === 'createdAt' ||
+  key === 'updatedAt';
 
-const toJson = (value: unknown): unknown =>
-  value instanceof Date ? value.toISOString() : value;
+const toJson = (value: unknown): unknown => (value instanceof Date ? value.toISOString() : value);
 
 /** The values worth logging, in a form JSON keeps. */
 const clean = (values: Values): Values =>
@@ -43,8 +42,7 @@ const clean = (values: Values): Values =>
       .map(([key, value]) => [key, toJson(value)]),
   );
 
-const same = (a: unknown, b: unknown) =>
-  a === b || JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Only the keys whose value the write changed, on both sides. */
 const dirty = (old: Values, attributes: Values): AuditChanges => {
@@ -53,9 +51,7 @@ const dirty = (old: Values, attributes: Values): AuditChanges => {
 
   return {
     old: Object.fromEntries(changed.map((key) => [key, old[key] ?? null])),
-    attributes: Object.fromEntries(
-      changed.map((key) => [key, attributes[key] ?? null]),
-    ),
+    attributes: Object.fromEntries(changed.map((key) => [key, attributes[key] ?? null])),
   };
 };
 
@@ -84,10 +80,7 @@ export class AuditService {
         ? dirty(old, attributes)
         : { ...(old && { old }), ...(attributes && { attributes }) };
 
-    if (
-      entry.event === auditEvent.Updated &&
-      Object.keys(changes.attributes ?? {}).length === 0
-    ) {
+    if (entry.event === auditEvent.Updated && Object.keys(changes.attributes ?? {}).length === 0) {
       return false;
     }
 

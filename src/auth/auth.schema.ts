@@ -1,6 +1,6 @@
-import z from "zod";
-import { user } from "../users/users.schema.js";
-import { namePartsSchema } from "../lib/utils.js";
+import z from 'zod';
+import { namePartsSchema } from '../lib/utils.js';
+import { user } from '../users/users.schema.js';
 
 export const signupSchema = namePartsSchema.extend({
   email: z.email(),
@@ -32,17 +32,15 @@ export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
 
 export const signInResponseSchema = z
   .object({ token: z.string(), expiresAt: z.iso.datetime(), user })
-  .meta({ id: "SignInResponse" });
+  .meta({ id: 'SignInResponse' });
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
 
 export const emailVerificationResponseSchema = z
   .object({ email: z.email(), emailVerified: z.literal(true) })
-  .meta({ id: "EmailVerificationResponse" });
-export type EmailVerificationResponse = z.infer<
-  typeof emailVerificationResponseSchema
->;
+  .meta({ id: 'EmailVerificationResponse' });
+export type EmailVerificationResponse = z.infer<typeof emailVerificationResponseSchema>;
 
 export const passwordResetResponseSchema = z
   .object({ reset: z.literal(true) })
-  .meta({ id: "PasswordResetResponse" });
+  .meta({ id: 'PasswordResetResponse' });
 export type PasswordResetResponse = z.infer<typeof passwordResetResponseSchema>;

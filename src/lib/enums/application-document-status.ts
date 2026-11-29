@@ -1,13 +1,11 @@
-import z from "zod";
+import z from 'zod';
 
 export const applicationDocumentStatus = {
-  Pending: "pending",
-  Verified: "verified",
-  Rejected: "rejected",
+  Pending: 'pending',
+  Verified: 'verified',
+  Rejected: 'rejected',
 } as const;
 
 const ApplicationDocumentStatusEnum = z.enum(applicationDocumentStatus);
 
-export type ApplicationDocumentStatusEnum = z.infer<
-  typeof ApplicationDocumentStatusEnum
->;
+export type ApplicationDocumentStatusEnum = z.infer<typeof ApplicationDocumentStatusEnum>;

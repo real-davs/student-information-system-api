@@ -1,10 +1,10 @@
-import { and, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
-import z from "zod";
-import type { Transaction } from "../database/database.js";
-import { ruleCode } from "./enums/rule-code.js";
-import { RuleViolation } from "./rule-violation.js";
-import { rejectReferenced } from "./utils.js";
+import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
+import z from 'zod';
+import type { Transaction } from '../database/database.js';
+import { ruleCode } from './enums/rule-code.js';
+import { RuleViolation } from './rule-violation.js';
+import { rejectReferenced } from './utils.js';
 
 /**
  * Record lifecycle: soft delete, restore, force delete, deactivate, activate.
@@ -29,34 +29,23 @@ export type Deactivatable = SQLiteTable & {
   deactivatedAt: SQLiteColumn;
 };
 
-export const trashedMode = z.enum(["with", "only"]);
+export const trashedMode = z.enum(['with', 'only']);
 export type TrashedMode = z.infer<typeof trashedMode>;
 
-export const notDeleted = (table: SoftDeletable): SQL =>
-  isNull(table.deletedAt);
+export const notDeleted = (table: SoftDeletable): SQL => isNull(table.deletedAt);
 
 /** Live rows by default; `with` adds the soft-deleted ones, `only` keeps just those. */
-export const trashedScope = (
-  table: SoftDeletable,
-  mode?: TrashedMode,
-): SQL | undefined => {
-  if (mode === "with") return undefined;
-  if (mode === "only") return isNotNull(table.deletedAt);
+export const trashedScope = (table: SoftDeletable, mode?: TrashedMode): SQL | undefined => {
+  if (mode === 'with') return undefined;
+  if (mode === 'only') return isNotNull(table.deletedAt);
   return notDeleted(table);
 };
 
-const findRow = (
-  tx: Transaction,
-  table: SQLiteTable & { id: SQLiteColumn },
-  id: string,
-) => tx.select().from(table).where(eq(table.id, id)).get();
+const findRow = (tx: Transaction, table: SQLiteTable & { id: SQLiteColumn }, id: string) =>
+  tx.select().from(table).where(eq(table.id, id)).get();
 
 /** Sets `deletedAt`. An already deleted record counts as missing. */
-export const softDelete = (
-  tx: Transaction,
-  table: SoftDeletable,
-  id: string,
-): boolean =>
+export const softDelete = (tx: Transaction, table: SoftDeletable, id: string): boolean =>
   tx
     .update(table)
     .set({ deletedAt: new Date() })
@@ -65,11 +54,7 @@ export const softDelete = (
     .all().length > 0;
 
 /** Clears `deletedAt`. Restoring a live record changes nothing. */
-export const restore = (
-  tx: Transaction,
-  table: SoftDeletable,
-  id: string,
-): boolean => {
+export const restore = (tx: Transaction, table: SoftDeletable, id: string): boolean => {
   if (!findRow(tx, table, id)) return false;
 
   tx.update(table).set({ deletedAt: null }).where(eq(table.id, id)).run();
@@ -89,10 +74,10 @@ export const forceDelete = (
   const row = findRow(tx, table, id);
   if (!row) return false;
 
-  if (row["deletedAt"] === null) {
+  if (row['deletedAt'] === null) {
     throw new RuleViolation(
       ruleCode.RecordNotDeleted,
-      "Delete the record before deleting it for good.",
+      'Delete the record before deleting it for good.',
     );
   }
 
@@ -105,11 +90,7 @@ export const forceDelete = (
 };
 
 /** Sets `deactivatedAt`, keeping the first time when already deactivated. */
-export const deactivate = (
-  tx: Transaction,
-  table: Deactivatable,
-  id: string,
-): boolean => {
+export const deactivate = (tx: Transaction, table: Deactivatable, id: string): boolean => {
   if (!findRow(tx, table, id)) return false;
 
   tx.update(table)
@@ -119,11 +100,7 @@ export const deactivate = (
   return true;
 };
 
-export const activate = (
-  tx: Transaction,
-  table: Deactivatable,
-  id: string,
-): boolean => {
+export const activate = (tx: Transaction, table: Deactivatable, id: string): boolean => {
   if (!findRow(tx, table, id)) return false;
 
   tx.update(table).set({ deactivatedAt: null }).where(eq(table.id, id)).run();
@@ -133,13 +110,10 @@ export const activate = (
 /** For anything new that would use the record (`record-deactivated`). */
 export const requireActive = (
   record: { deactivatedAt: Date | string | null },
-  name = "The record",
+  name = 'The record',
 ): void => {
   if (record.deactivatedAt !== null) {
-    throw new RuleViolation(
-      ruleCode.RecordDeactivated,
-      `${name} is deactivated.`,
-    );
+    throw new RuleViolation(ruleCode.RecordDeactivated, `${name} is deactivated.`);
   }
 };
 

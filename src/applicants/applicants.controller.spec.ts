@@ -1,8 +1,8 @@
-import { Test } from "@nestjs/testing";
-import { ApplicantsController } from "./applicants.controller.js";
-import { ApplicantsService } from "./applicants.service.js";
+import { Test } from '@nestjs/testing';
+import { ApplicantsController } from './applicants.controller.js';
+import { ApplicantsService } from './applicants.service.js';
 
-describe("ApplicantsController", () => {
+describe('ApplicantsController', () => {
   const service = {
     create: vi.fn(),
     findAll: vi.fn(),
@@ -24,36 +24,36 @@ describe("ApplicantsController", () => {
     controller = moduleRef.get(ApplicantsController);
   });
 
-  it("delegates create to the service", async () => {
+  it('delegates create to the service', async () => {
     const dto = {} as never;
-    service.create.mockResolvedValue("created");
+    service.create.mockResolvedValue('created');
 
-    await expect(controller.create(dto)).resolves.toBe("created");
+    await expect(controller.create(dto)).resolves.toBe('created');
     expect(service.create).toHaveBeenCalledWith(dto);
   });
 
-  it("delegates findAll to the service", async () => {
+  it('delegates findAll to the service', async () => {
     await controller.findAll({} as never);
 
     expect(service.findAll).toHaveBeenCalledOnce();
   });
 
-  it("delegates findOne with the id", async () => {
-    await controller.findOne("a1");
+  it('delegates findOne with the id', async () => {
+    await controller.findOne('a1');
 
-    expect(service.findOne).toHaveBeenCalledWith("a1");
+    expect(service.findOne).toHaveBeenCalledWith('a1');
   });
 
-  it("delegates update with the id and body", async () => {
-    const dto = { firstName: "Ana" };
-    await controller.update("a1", dto);
+  it('delegates update with the id and body', async () => {
+    const dto = { firstName: 'Ana' };
+    await controller.update('a1', dto);
 
-    expect(service.update).toHaveBeenCalledWith("a1", dto);
+    expect(service.update).toHaveBeenCalledWith('a1', dto);
   });
 
-  it("delegates remove with the id", async () => {
-    await controller.remove("a1");
+  it('delegates remove with the id', async () => {
+    await controller.remove('a1');
 
-    expect(service.remove).toHaveBeenCalledWith("a1");
+    expect(service.remove).toHaveBeenCalledWith('a1');
   });
 });

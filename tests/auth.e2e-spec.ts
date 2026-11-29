@@ -1,16 +1,16 @@
-import { PasswordHasher } from "@nestjs/authentication";
-import { getDrizzleToken } from "@nestjs/drizzle";
-import { InMemoryMailTransport, MailTransport } from "@nestjs/mail";
-import type { NestExpressApplication } from "@nestjs/platform-express";
-import { Test } from "@nestjs/testing";
-import request from "supertest";
-import { AppModule } from "../src/app.module.js";
-import { configureApp } from "../src/app.setup.js";
-import { UsersRepository } from "../src/users/users.repository.js";
-import type { User } from "../src/users/users.schema.js";
-import { createTestDatabase } from "./helpers/test-database.js";
-import { defined } from "../src/lib/utils.js";
-import { idOf, tokenBody } from "./helpers/body.js";
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { PasswordHasher } from '@nestjs/authentication';
+import { getDrizzleToken } from '@nestjs/drizzle';
+import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import type { User } from '../src/users/users.schema.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { defined } from '../src/lib/utils.js';
+import { UsersRepository } from '../src/users/users.repository.js';
+import { idOf, tokenBody } from './helpers/body.js';
+import { createTestDatabase } from './helpers/test-database.js';
 
 /** Stands in for the users table: the real repository is covered by its own spec. */
 class InMemoryUsers {
@@ -25,7 +25,7 @@ class InMemoryUsers {
       email: input.email,
       password: input.passwordHash,
       emailVerifiedAt: null,
-      roles: ["applicant" as const],
+      roles: ['applicant' as const],
     };
     this.rows.set(row.id, row);
     return toUser(row);
@@ -82,11 +82,11 @@ const toUser = ({ id, name, email, emailVerifiedAt, roles }: User): User => ({
   roles,
 });
 
-describe("Auth (e2e)", () => {
+describe('Auth (e2e)', () => {
   const mailbox = new InMemoryMailTransport();
-  const email = "ada@example.com";
-  const password = "correct horse battery";
-  const newPassword = "staple battery horse correct";
+  const email = 'ada@example.com';
+  const password = 'correct horse battery';
+  const newPassword = 'staple battery horse correct';
   let app: NestExpressApplication;
 
   beforeAll(async () => {
@@ -110,7 +110,7 @@ describe("Auth (e2e)", () => {
     await app.init();
 
     await app.get(UsersRepository).create({
-      name: "Ada",
+      name: 'Ada',
       email,
       passwordHash: await app.get(PasswordHasher).hash(password),
     });
@@ -123,35 +123,32 @@ describe("Auth (e2e)", () => {
   const post = (path: string, body: object = {}) =>
     request(app.getHttpServer()).post(`/api/v1/${path}`).send(body);
 
-  const login = (pw = password) =>
-    post("auth/sign-in", { email, password: pw });
+  const login = (pw = password) => post('auth/sign-in', { email, password: pw });
 
   const me = (token: string) =>
-    request(app.getHttpServer())
-      .get("/api/v1/me")
-      .set("Authorization", `Bearer ${token}`);
+    request(app.getHttpServer()).get('/api/v1/me').set('Authorization', `Bearer ${token}`);
 
   // The templates render here too, so a missing template or layout fails the test.
   const tokenFrom = (path: string, to = email) =>
     vi
       .waitFor(() => mailbox.assertSent({ to }).link(path))
-      .then((link) => defined(link.searchParams.get("token")));
+      .then((link) => defined(link.searchParams.get('token')));
 
-  it("rejects /me without a session", async () => {
-    await request(app.getHttpServer()).get("/api/v1/me").expect(401);
+  it('rejects /me without a session', async () => {
+    await request(app.getHttpServer()).get('/api/v1/me').expect(401);
   });
 
-  it("validates request bodies", async () => {
-    await post("auth/sign-up", {
-      firstName: "Ada",
-      lastName: "Lovelace",
-      email: "nope",
+  it('validates request bodies', async () => {
+    await post('auth/sign-up', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: 'nope',
       password,
     }).expect(422);
-    await post("auth/email/verify", {}).expect(422);
+    await post('auth/email/verify', {}).expect(422);
   });
 
-  it("issues a bearer token and revokes it on logout", async () => {
+  it('issues a bearer token and revokes it on logout', async () => {
     const response = await login().expect(200);
     const { headers } = response;
     const body = tokenBody(response);
@@ -161,142 +158,130 @@ describe("Auth (e2e)", () => {
       expiresAt: expect.any(String) as unknown,
       user: {
         id: expect.any(String) as unknown,
-        name: "Ada",
+        name: 'Ada',
         email,
         emailVerifiedAt: null,
-        roles: ["applicant"],
+        roles: ['applicant'],
       },
     });
 
-    expect(headers["set-cookie"]).toBeUndefined();
+    expect(headers['set-cookie']).toBeUndefined();
 
     await me(body.token).expect(200);
 
-    await post("auth/logout")
-      .set("Authorization", `Bearer ${body.token}`)
-      .expect(204);
+    await post('auth/logout').set('Authorization', `Bearer ${body.token}`).expect(204);
 
     await me(body.token).expect(401);
   });
 
-  it("registers a user, who can verify and change only their own account", async () => {
-    const grace = "grace@example.com";
-    const registration = await post("auth/sign-up", {
-      firstName: "Grace",
-      lastName: "Hopper",
+  it('registers a user, who can verify and change only their own account', async () => {
+    const grace = 'grace@example.com';
+    const registration = await post('auth/sign-up', {
+      firstName: 'Grace',
+      lastName: 'Hopper',
       email: grace,
       password,
     }).expect(201);
 
     expect(registration.body).toEqual({
       id: expect.any(String) as unknown,
-      name: "Grace Hopper",
+      name: 'Grace Hopper',
       email: grace,
       emailVerifiedAt: null,
-      roles: ["applicant"],
+      roles: ['applicant'],
     });
-    expect(registration.headers["set-cookie"]).toBeUndefined();
-    const verification = await tokenFrom("/verify-email", grace);
+    expect(registration.headers['set-cookie']).toBeUndefined();
+    const verification = await tokenFrom('/verify-email', grace);
 
-    const body = tokenBody(
-      await post("auth/sign-in", { email: grace, password }).expect(200),
-    );
+    const body = tokenBody(await post('auth/sign-in', { email: grace, password }).expect(200));
     const authorization = `Bearer ${body.token}`;
     const users = () =>
-      request(app.getHttpServer())
-        .get("/api/v1/users")
-        .set("Authorization", authorization);
+      request(app.getHttpServer()).get('/api/v1/users').set('Authorization', authorization);
     const rename = (id: string, changes: object) =>
       request(app.getHttpServer())
         .patch(`/api/v1/users/${id}`)
-        .set("Authorization", authorization)
+        .set('Authorization', authorization)
         .send(changes);
 
     await users().expect(403);
-    await post("auth/email/verify", { token: verification }).expect(200);
+    await post('auth/email/verify', { token: verification }).expect(200);
     // Listing every account is for admins.
     await users().expect(403);
 
     const ada = defined(await app.get(UsersRepository).findByEmail(email));
-    await rename(ada.id, { email: "taken-over@example.com" }).expect(403);
-    await expect(
-      app.get(UsersRepository).findById(ada.id),
-    ).resolves.toMatchObject({ email });
+    await rename(ada.id, { email: 'taken-over@example.com' }).expect(403);
+    await expect(app.get(UsersRepository).findById(ada.id)).resolves.toMatchObject({ email });
 
     const renamed = await rename(idOf(registration), {
-      firstName: "Grace",
-      middleName: "Brewster",
-      lastName: "Hopper",
+      firstName: 'Grace',
+      middleName: 'Brewster',
+      lastName: 'Hopper',
     }).expect(200);
-    expect(renamed.body).toMatchObject({ name: "Grace Brewster Hopper" });
+    expect(renamed.body).toMatchObject({ name: 'Grace Brewster Hopper' });
   });
 
-  it("lets a user delete only their own account", async () => {
-    const linus = "linus@example.com";
+  it('lets a user delete only their own account', async () => {
+    const linus = 'linus@example.com';
     const credentials = { email: linus, password };
-    const registration = await post("auth/sign-up", {
-      firstName: "Linus",
-      lastName: "Torvalds",
+    const registration = await post('auth/sign-up', {
+      firstName: 'Linus',
+      lastName: 'Torvalds',
       email: linus,
       password,
     }).expect(201);
-    await post("auth/email/verify", {
-      token: await tokenFrom("/verify-email", linus),
+    await post('auth/email/verify', {
+      token: await tokenFrom('/verify-email', linus),
     }).expect(200);
 
-    const body = tokenBody(await post("auth/sign-in", credentials).expect(200));
+    const body = tokenBody(await post('auth/sign-in', credentials).expect(200));
     const remove = (id: string) =>
       request(app.getHttpServer())
         .delete(`/api/v1/users/${id}`)
-        .set("Authorization", `Bearer ${body.token}`);
+        .set('Authorization', `Bearer ${body.token}`);
 
     const ada = defined(await app.get(UsersRepository).findByEmail(email));
     await remove(ada.id).expect(403);
-    await expect(
-      app.get(UsersRepository).findById(ada.id),
-    ).resolves.not.toBeNull();
+    await expect(app.get(UsersRepository).findById(ada.id)).resolves.not.toBeNull();
 
     await remove(idOf(registration)).expect(204);
-    await expect(
-      app.get(UsersRepository).findById(idOf(registration)),
-    ).resolves.toBeNull();
+    await expect(app.get(UsersRepository).findById(idOf(registration))).resolves.toBeNull();
 
     // Neither the old token nor the password works any more.
     await me(body.token).expect(401);
-    await post("auth/sign-in", credentials).expect(401);
+    await post('auth/sign-in', credentials).expect(401);
   });
 
-  it("verified the email address", async () => {
+  it('verified the email address', async () => {
     const body = tokenBody(await login().expect(200));
 
-    await post("auth/email/verification-notification")
-      .set("Authorization", `Bearer ${body.token}`)
+    await post('auth/email/verification-notification')
+      .set('Authorization', `Bearer ${body.token}`)
       .expect(202);
 
-    const token = await tokenFrom("/verify-email");
+    const token = await tokenFrom('/verify-email');
 
-    await post("auth/email/verify", { token }).expect(200);
+    await post('auth/email/verify', { token }).expect(200);
   });
 
-  it("resets a forgotten password and ends older sessions", async () => {
+  it('resets a forgotten password and ends older sessions', async () => {
     const body = tokenBody(await login().expect(200));
 
     await me(body.token).expect(200);
 
     mailbox.clear();
 
-    await post("auth/password/forgot", { email }).expect(202);
+    await post('auth/password/forgot', { email }).expect(202);
 
-    const token = await tokenFrom("reset-password");
+    const token = await tokenFrom('reset-password');
 
-    await post("auth/password/reset", {
+    await post('auth/password/reset', {
       token,
       password: newPassword,
     }).expect(200);
 
     await me(body.token).expect(401);
-    await post("auth/sign-in", { email, password }).expect(401);
-    await post("auth/sign-in", {
+    await post('auth/sign-in', { email, password }).expect(401);
+    await post('auth/sign-in', {
       email,
       password: newPassword,
     }).expect(200);

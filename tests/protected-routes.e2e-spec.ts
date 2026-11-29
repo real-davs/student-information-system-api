@@ -1,10 +1,10 @@
-import { NestFactory } from "@nestjs/core";
-import type { NestExpressApplication } from "@nestjs/platform-express";
-import request from "supertest";
-import { AppModule } from "../src/app.module.js";
-import { configureApp } from "../src/app.setup.js";
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { NestFactory } from '@nestjs/core';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
 
-describe("Protected routes (e2e)", () => {
+describe('Protected routes (e2e)', () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
@@ -20,15 +20,15 @@ describe("Protected routes (e2e)", () => {
   });
 
   it.each([
-    ["GET", "/api/v1/applicants"],
-    ["POST", "/api/v1/applicants"],
-    ["GET", "/api/v1/applications"],
-    ["POST", "/api/v1/applications"],
-    ["GET", "/api/v1/application/documents"],
-    ["POST", "/api/v1/application/documents"],
-  ])("%s %s rejects requests without a session", async (method, path) => {
+    ['GET', '/api/v1/applicants'],
+    ['POST', '/api/v1/applicants'],
+    ['GET', '/api/v1/applications'],
+    ['POST', '/api/v1/applications'],
+    ['GET', '/api/v1/application/documents'],
+    ['POST', '/api/v1/application/documents'],
+  ])('%s %s rejects requests without a session', async (method, path) => {
     const agent = request(app.getHttpServer());
 
-    await agent[method.toLowerCase() as "get" | "post"](path).expect(401);
+    await agent[method.toLowerCase() as 'get' | 'post'](path).expect(401);
   });
 });

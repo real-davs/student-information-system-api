@@ -1,21 +1,18 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { ruleCode } from "../lib/enums/rule-code.js";
-import { RuleViolation } from "../lib/rule-violation.js";
-import type { ListQuery, Page } from "../lib/list-query.js";
-import {
-  type ApplicationListItem,
-  applicationsList,
-} from "./applications.list.js";
-import { AuthenticationContext } from "@nestjs/authentication";
-import { AuthorizationService } from "@nestjs/authorization";
-import type { CreateApplicationDto } from "./dto/create-application.dto.js";
-import type { UpdateApplicationDto } from "./dto/update-application.dto.js";
-import type { ChangeApplicationStatusDto } from "./dto/change-application-status.dto.js";
-import { ApplicationsRepository } from "./applications.repository.js";
-import { ApplicationPolicy } from "./application.policy.js";
-import type { Application } from "./entities/application.entity.js";
-import { isAdmin, listScope } from "../lib/record-access.js";
-import type { User } from "../users/users.schema.js";
+import { AuthenticationContext } from '@nestjs/authentication';
+import { AuthorizationService } from '@nestjs/authorization';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { ListQuery, Page } from '../lib/list-query.js';
+import type { User } from '../users/users.schema.js';
+import type { ChangeApplicationStatusDto } from './dto/change-application-status.dto.js';
+import type { CreateApplicationDto } from './dto/create-application.dto.js';
+import type { UpdateApplicationDto } from './dto/update-application.dto.js';
+import type { Application } from './entities/application.entity.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { isAdmin, listScope } from '../lib/record-access.js';
+import { RuleViolation } from '../lib/rule-violation.js';
+import { ApplicationPolicy } from './application.policy.js';
+import { type ApplicationListItem, applicationsList } from './applications.list.js';
+import { ApplicationsRepository } from './applications.repository.js';
 
 @Injectable()
 export class ApplicationsService {
@@ -26,17 +23,13 @@ export class ApplicationsService {
   ) {}
 
   /** The application goes under the caller's own profile. */
-  async create(
-    createApplicationDto: CreateApplicationDto,
-  ): Promise<Application> {
-    const applicantId = await this.applicationsRepository.findApplicantId(
-      this.user().id,
-    );
+  async create(createApplicationDto: CreateApplicationDto): Promise<Application> {
+    const applicantId = await this.applicationsRepository.findApplicantId(this.user().id);
 
     if (applicantId === null) {
       throw new RuleViolation(
         ruleCode.ApplicantProfileMissing,
-        "Create your applicant profile first.",
+        'Create your applicant profile first.',
       );
     }
 
@@ -59,18 +52,10 @@ export class ApplicationsService {
     return (await this.findVisible(id)).record;
   }
 
-  async update(
-    id: string,
-    updateApplicationDto: UpdateApplicationDto,
-  ): Promise<Application> {
+  async update(id: string, updateApplicationDto: UpdateApplicationDto): Promise<Application> {
     const user = this.user();
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(
-      ApplicationPolicy,
-      "update",
-      user,
-      access,
-    );
+    await this.authorization.authorize(ApplicationPolicy, 'update', user, access);
 
     return this.found(
       await this.applicationsRepository.update(
@@ -82,42 +67,22 @@ export class ApplicationsService {
 
   async submit(id: string): Promise<Application> {
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(
-      ApplicationPolicy,
-      "submit",
-      this.user(),
-      access,
-    );
+    await this.authorization.authorize(ApplicationPolicy, 'submit', this.user(), access);
 
     return this.found(await this.applicationsRepository.submit(id));
   }
 
-  async changeStatus(
-    id: string,
-    { status }: ChangeApplicationStatusDto,
-  ): Promise<Application> {
+  async changeStatus(id: string, { status }: ChangeApplicationStatusDto): Promise<Application> {
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(
-      ApplicationPolicy,
-      "changeStatus",
-      this.user(),
-      access,
-    );
+    await this.authorization.authorize(ApplicationPolicy, 'changeStatus', this.user(), access);
 
-    return this.found(
-      await this.applicationsRepository.changeStatus(id, status),
-    );
+    return this.found(await this.applicationsRepository.changeStatus(id, status));
   }
 
   async remove(id: string): Promise<void> {
     const user = this.user();
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(
-      ApplicationPolicy,
-      "delete",
-      user,
-      access,
-    );
+    await this.authorization.authorize(ApplicationPolicy, 'delete', user, access);
 
     const deleted = await this.applicationsRepository.delete(id, {
       requireOpen: !isAdmin(user),
@@ -143,12 +108,7 @@ export class ApplicationsService {
 
     if (
       !found ||
-      !(await this.authorization.can(
-        ApplicationPolicy,
-        "view",
-        this.user(),
-        found.access,
-      ))
+      !(await this.authorization.can(ApplicationPolicy, 'view', this.user(), found.access))
     ) {
       throw new NotFoundException();
     }

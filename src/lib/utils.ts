@@ -1,18 +1,16 @@
-import { ConflictException } from "@nestjs/common";
-import z from "zod";
+import { ConflictException } from '@nestjs/common';
+import z from 'zod';
 
 /** For a value that must exist, such as the row an insert returns. */
 export const defined = <T>(value: T | null | undefined): T => {
-  if (value === undefined || value === null)
-    throw new Error("Expected a value.");
+  if (value === undefined || value === null) throw new Error('Expected a value.');
   return value;
 };
 
 /** A partial update: a key left out or `undefined` isn't changed. */
 export type Patch<T> = { [K in keyof T]?: T[K] | undefined };
 
-export const normalizeEmail = (email: string) =>
-  email.trim().normalize("NFC").toLowerCase();
+export const normalizeEmail = (email: string) => email.trim().normalize('NFC').toLowerCase();
 
 /** The four name fields that sign-up and `POST /users` take. */
 export const namePartsSchema = z.object({
@@ -25,34 +23,26 @@ export const namePartsSchema = z.object({
 export type NameParts = z.infer<typeof namePartsSchema>;
 
 /** "Jose Protacio Rizal Jr.": first, middle, last, then the suffix. */
-export const fullName = ({
-  firstName,
-  middleName,
-  lastName,
-  suffix,
-}: NameParts): string =>
+export const fullName = ({ firstName, middleName, lastName, suffix }: NameParts): string =>
   [firstName, middleName, lastName, suffix]
     .map((part) => part?.trim())
     .filter(Boolean)
-    .join(" ");
+    .join(' ');
 
 /** The driver's error, which Drizzle puts in `cause`, if it has one of `codes`. */
-const sqliteError = (
-  error: unknown,
-  codes: number[],
-): { message: string } | null => {
+const sqliteError = (error: unknown, codes: number[]): { message: string } | null => {
   let current = error;
-  while (typeof current === "object" && current !== null) {
+  while (typeof current === 'object' && current !== null) {
     if (
-      "errcode" in current &&
-      typeof current.errcode === "number" &&
+      'errcode' in current &&
+      typeof current.errcode === 'number' &&
       codes.includes(current.errcode) &&
-      "message" in current &&
-      typeof current.message === "string"
+      'message' in current &&
+      typeof current.message === 'string'
     ) {
       return { message: current.message };
     }
-    current = "cause" in current ? current.cause : null;
+    current = 'cause' in current ? current.cause : null;
   }
   return null;
 };
@@ -76,7 +66,7 @@ export const isUniqueViolation = (error: unknown, column?: string): boolean => {
 // For tables where the email is the only other unique column a caller supplies.
 export const rejectDuplicateEmail = (error: unknown): never => {
   if (isUniqueViolation(error)) {
-    throw new ConflictException("Email is already registered.");
+    throw new ConflictException('Email is already registered.');
   }
   throw error;
 };
@@ -86,11 +76,7 @@ export const rejectReferenced =
   (message: string) =>
   (error: unknown): never => {
     // The code alone also covers triggers of our own.
-    if (
-      sqliteError(error, FOREIGN_KEY)?.message.includes(
-        "FOREIGN KEY constraint failed",
-      )
-    ) {
+    if (sqliteError(error, FOREIGN_KEY)?.message.includes('FOREIGN KEY constraint failed')) {
       throw new ConflictException(message);
     }
     throw error;

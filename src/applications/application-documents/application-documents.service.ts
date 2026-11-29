@@ -1,16 +1,16 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { AuthenticationContext } from "@nestjs/authentication";
-import { AuthorizationService } from "@nestjs/authorization";
-import { Storage, type StoredUpload } from "@nestjs/storage";
-import { ApplicationDocumentsRepository } from "./application-documents.repository.js";
-import { ApplicationDocumentPolicy } from "./application-document.policy.js";
-import type { CreateApplicationDocumentDto } from "./dto/create-application-document.dto.js";
-import type { ApplicationDocument } from "./entities/application-document.entity.js";
-import type { UpdateApplicationDocumentDto } from "./dto/update-application-document.dto.js";
-import { isAdmin, listScope } from "../../lib/record-access.js";
-import type { User } from "../../users/users.schema.js";
-import type { ListQuery, Page } from "../../lib/list-query.js";
-import { applicationDocumentsList } from "./application-documents.list.js";
+import { AuthenticationContext } from '@nestjs/authentication';
+import { AuthorizationService } from '@nestjs/authorization';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Storage, type StoredUpload } from '@nestjs/storage';
+import type { ListQuery, Page } from '../../lib/list-query.js';
+import type { User } from '../../users/users.schema.js';
+import type { CreateApplicationDocumentDto } from './dto/create-application-document.dto.js';
+import type { UpdateApplicationDocumentDto } from './dto/update-application-document.dto.js';
+import type { ApplicationDocument } from './entities/application-document.entity.js';
+import { isAdmin, listScope } from '../../lib/record-access.js';
+import { ApplicationDocumentPolicy } from './application-document.policy.js';
+import { applicationDocumentsList } from './application-documents.list.js';
+import { ApplicationDocumentsRepository } from './application-documents.repository.js';
 
 @Injectable()
 export class ApplicationDocumentsService {
@@ -38,7 +38,7 @@ export class ApplicationDocumentsService {
         path: file.key,
         mimeType: file.contentType,
         sizeBytes: file.size,
-        status: "pending",
+        status: 'pending',
         uploadedAt: new Date().toISOString(),
       });
     } catch (error) {
@@ -66,12 +66,7 @@ export class ApplicationDocumentsService {
   ): Promise<ApplicationDocument> {
     const user = this.user();
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(
-      ApplicationDocumentPolicy,
-      "update",
-      user,
-      access,
-    );
+    await this.authorization.authorize(ApplicationDocumentPolicy, 'update', user, access);
 
     const document = await this.applicationDocumentsRepository.update(
       { id, ...updateApplicationDocumentDto },
@@ -86,12 +81,7 @@ export class ApplicationDocumentsService {
   async remove(id: string): Promise<void> {
     const user = this.user();
     const { access } = await this.findVisible(id);
-    await this.authorization.authorize(
-      ApplicationDocumentPolicy,
-      "delete",
-      user,
-      access,
-    );
+    await this.authorization.authorize(ApplicationDocumentPolicy, 'delete', user, access);
 
     const deleted = await this.applicationDocumentsRepository.delete(id, {
       requireOpen: !isAdmin(user),
@@ -106,33 +96,20 @@ export class ApplicationDocumentsService {
 
   private async authorizeAttach(applicationId: string) {
     const user = this.user();
-    const access =
-      await this.applicationDocumentsRepository.findApplicationAccess(
-        applicationId,
-      );
+    const access = await this.applicationDocumentsRepository.findApplicationAccess(applicationId);
 
     if (
       !access ||
-      !(await this.authorization.can(
-        ApplicationDocumentPolicy,
-        "view",
-        user,
-        access,
-      ))
+      !(await this.authorization.can(ApplicationDocumentPolicy, 'view', user, access))
     ) {
-      throw new NotFoundException("Application not found");
+      throw new NotFoundException('Application not found');
     }
-    await this.authorization.authorize(
-      ApplicationDocumentPolicy,
-      "attach",
-      user,
-      access,
-    );
+    await this.authorization.authorize(ApplicationDocumentPolicy, 'attach', user, access);
   }
 
   private async discard(key: string) {
     try {
-      await this.storage.disk("private").delete(key);
+      await this.storage.disk('private').delete(key);
     } catch (error) {
       // The request's own error matters more than this one.
       this.logger.error(
@@ -148,12 +125,7 @@ export class ApplicationDocumentsService {
 
     if (
       !found ||
-      !(await this.authorization.can(
-        ApplicationDocumentPolicy,
-        "view",
-        this.user(),
-        found.access,
-      ))
+      !(await this.authorization.can(ApplicationDocumentPolicy, 'view', this.user(), found.access))
     ) {
       throw new NotFoundException();
     }

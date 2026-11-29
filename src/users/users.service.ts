@@ -1,12 +1,12 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import type { CreateUserDto } from "./dto/create-user.dto.js";
-import type { UpdateUserDto } from "./dto/update-user.dto.js";
-import { UsersRepository } from "./users.repository.js";
-import type { User } from "./users.schema.js";
-import { PasswordHasher } from "@nestjs/authentication";
-import type { ListQuery, Page } from "../lib/list-query.js";
-import { usersList } from "./users.list.js";
-import { fullName } from "../lib/utils.js";
+import { PasswordHasher } from '@nestjs/authentication';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { ListQuery, Page } from '../lib/list-query.js';
+import type { CreateUserDto } from './dto/create-user.dto.js';
+import type { UpdateUserDto } from './dto/update-user.dto.js';
+import type { User } from './users.schema.js';
+import { fullName } from '../lib/utils.js';
+import { usersList } from './users.list.js';
+import { UsersRepository } from './users.repository.js';
 
 @Injectable()
 export class UsersService {

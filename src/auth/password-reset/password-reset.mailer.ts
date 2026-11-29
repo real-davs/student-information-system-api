@@ -1,18 +1,18 @@
-import { Injectable } from "@nestjs/common";
 import {
   AuthenticationRegistry,
   PasswordResetHandler,
   type PasswordResetLink,
-} from "@nestjs/authentication";
-import { Mailer, type Mailable } from "@nestjs/mail";
-import { UsersRepository } from "../../users/users.repository.js";
+} from '@nestjs/authentication';
+import { Injectable } from '@nestjs/common';
+import { Mailer, type Mailable } from '@nestjs/mail';
+import { UsersRepository } from '../../users/users.repository.js';
 
 @Injectable()
 export class PasswordResetMail implements Mailable<PasswordResetLink> {
   render({ url }: PasswordResetLink) {
     return {
-      subject: "Reset your password",
-      template: "reset-password",
+      subject: 'Reset your password',
+      template: 'reset-password',
       context: { url },
     };
   }
@@ -26,7 +26,7 @@ export class PasswordResetMailer extends PasswordResetHandler {
     registry: AuthenticationRegistry,
   ) {
     super();
-    registry.registerHandler("passwordReset", this);
+    registry.registerHandler('passwordReset', this);
   }
 
   // The link goes to the address the account has stored, and works only while
