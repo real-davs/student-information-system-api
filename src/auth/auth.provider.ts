@@ -5,9 +5,11 @@ import {
   type SessionRecord,
   SessionService,
 } from '@nestjs/authentication';
-import { type ExecutionContext, Injectable } from '@nestjs/common';
+import { type ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import type { User } from '../users/users.schema.js';
 import { UsersRepository } from '../users/users.repository.js';
+
+export const DEACTIVATED = 'This account has been deactivated.';
 
 @Injectable()
 export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
@@ -43,6 +45,12 @@ export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
       throw new AuthenticationError('Invalid or Expired token', {
         challenge: 'Bearer',
       });
+    }
+
+    // Deactivating ends every session; this covers a request that raced it.
+    if (user.deactivatedAt) {
+      await this.sessions.revoke(session.id, { userId: session.userId });
+      throw new ForbiddenException(DEACTIVATED);
     }
 
     return { user, session };

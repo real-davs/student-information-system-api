@@ -7,6 +7,7 @@ export const user = z
     name: z.string(),
     email: z.email(),
     emailVerifiedAt: z.iso.datetime().nullable(),
+    deactivatedAt: z.iso.datetime().nullable(),
     roles: z.array(z.enum(role)),
   })
   .meta({ id: 'User' });

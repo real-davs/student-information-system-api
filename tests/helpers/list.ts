@@ -7,6 +7,7 @@ export const caller = (...roles: User['roles']): User => ({
   name: 'Caller',
   email: 'caller@example.com',
   emailVerifiedAt: null,
+  deactivatedAt: null,
   roles,
 });
 

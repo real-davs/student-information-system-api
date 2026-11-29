@@ -9,7 +9,8 @@ describe('UsersController', () => {
     findAll: vi.fn(),
     findOne: vi.fn(),
     update: vi.fn(),
-    remove: vi.fn(),
+    deactivate: vi.fn(),
+    activate: vi.fn(),
   };
 
   const roles = { grant: vi.fn(), revoke: vi.fn() };
@@ -45,13 +46,16 @@ describe('UsersController', () => {
     expect(service.findOne).toHaveBeenCalledWith('u2');
   });
 
-  it('delegates update and remove to the service', async () => {
+  it('delegates update, deactivate and activate to the service', async () => {
     const dto = { firstName: 'Ada', lastName: 'Lovelace' };
+    const caller = { id: 'admin' } as never;
     await controller.update('u1', dto);
-    await controller.remove('u1');
+    await controller.deactivate('u1', caller);
+    await controller.activate('u1');
 
     expect(service.update).toHaveBeenCalledWith('u1', dto);
-    expect(service.remove).toHaveBeenCalledWith('u1');
+    expect(service.deactivate).toHaveBeenCalledWith('u1', caller);
+    expect(service.activate).toHaveBeenCalledWith('u1');
   });
 
   it('delegates role changes to the role service', async () => {

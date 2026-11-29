@@ -5,7 +5,6 @@ import { seedApplication, seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
 import { userRoles } from '../database/schema.js';
 import { RuleViolation } from '../lib/rule-violation.js';
-import { UsersRepository } from '../users/users.repository.js';
 import { applicantsList } from './applicants.list.js';
 import { ApplicantsRepository } from './applicants.repository.js';
 
@@ -187,13 +186,11 @@ describe('ApplicantsRepository', () => {
     await expect(repository.update({ id, firstName: 'Eva' }, any)).resolves.toMatchObject({ firstName: 'Eva' });
   });
 
-  it('keeps a profile that has applications, and its user', async () => {
+  it('keeps a profile that has applications', async () => {
     const { id } = await repository.create(input);
     await seedApplication(testDatabase.database, id);
-    const accounts = new UsersRepository(testDatabase.database, audit);
 
     await expect(repository.delete(id, any)).rejects.toThrow("Delete the applicant's applications first.");
-    await expect(accounts.delete(input.userId)).rejects.toThrow("Delete the user's applicant profile first.");
     await expect(repository.findById(id)).resolves.not.toBeNull();
   });
 

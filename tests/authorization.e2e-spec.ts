@@ -263,7 +263,6 @@ describe('Authorization (e2e)', () => {
     // Children have to go first.
     await call('delete', application, lea.token).expect(409);
     await call('delete', applicant, lea.token).expect(409);
-    await call('delete', `users/${lea.id}`, lea.token).expect(409);
 
     // A registrar reads drafts, but changes, creates and submits nothing.
     for (const path of [applicant, application, document]) {
@@ -358,8 +357,12 @@ describe('Authorization (e2e)', () => {
     await call('get', 'users', ada.token).expect(403);
     await call('post', 'users', ada.token).send({}).expect(403);
     await call('get', `users/${ada.id}`, ada.token).expect(200);
-    for (const method of ['get', 'patch', 'delete'] as const) {
+    for (const method of ['get', 'patch'] as const) {
       await call(method, `users/${grace.id}`, ada.token).expect(403);
+    }
+    for (const action of ['deactivate', 'activate']) {
+      await call('post', `users/${grace.id}/${action}`, ada.token).expect(403);
+      await call('post', `users/${ada.id}/${action}`, ada.token).expect(403);
     }
     await call('put', `users/${ada.id}/roles/admin`, ada.token).expect(403);
     await call('delete', `users/${grace.id}/roles/applicant`, ada.token).expect(403);
@@ -367,9 +370,14 @@ describe('Authorization (e2e)', () => {
     await app.get(UserRolesService).grant(ada.id, 'admin');
 
     await call('get', 'users', ada.token).expect(200);
-    await call('patch', `users/${grace.id}`, ada.token).send({ name: 'Grace Hopper' }).expect(200);
+    await call('patch', `users/${grace.id}`, ada.token)
+      .send({ firstName: 'Grace', lastName: 'Hopper' })
+      .expect(200);
     await call('put', `users/${grace.id}/roles/owner`, ada.token).expect(422);
-    await call('delete', `users/${grace.id}`, ada.token).expect(204);
+    await call('post', `users/${grace.id}/deactivate`, ada.token).expect(200);
+    await call('post', `users/${grace.id}/activate`, ada.token).expect(200);
+    // Accounts are deactivated, never deleted.
+    await call('delete', `users/${grace.id}`, ada.token).expect(404);
   });
 
   it('refuses to remove the last admin', async () => {
@@ -382,7 +390,8 @@ describe('Authorization (e2e)', () => {
     for (const { id } of admins) await users.revokeRole(id, 'admin');
 
     await call('delete', `users/${solo.id}/roles/admin`, solo.token).expect(409);
-    await call('delete', `users/${solo.id}`, solo.token).expect(409);
+    // Nor can the last admin lock themselves out.
+    await call('post', `users/${solo.id}/deactivate`, solo.token).expect(409);
   });
 
   it("won't make an unverified account staff", async () => {

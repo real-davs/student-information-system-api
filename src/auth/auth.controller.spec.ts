@@ -1,5 +1,5 @@
 import { EmailVerificationService, SessionService } from '@nestjs/authentication';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { User } from '../users/users.schema.js';
 import { AuthController } from './auth.controller.js';
@@ -15,6 +15,7 @@ describe('AuthController', () => {
     name: 'Ada',
     email: 'ada@example.com',
     emailVerifiedAt: null,
+    deactivatedAt: null,
     roles: ['applicant'],
   };
 
@@ -62,6 +63,18 @@ describe('AuthController', () => {
         password: 'wrong',
       }),
     ).rejects.toThrow(UnauthorizedException);
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a deactivated account, once its password matched', async () => {
+    credentials.verify.mockResolvedValue({
+      ...user,
+      deactivatedAt: '2026-11-29T08:00:00.000Z',
+    });
+
+    await expect(controller.signIn({ email: 'ada@example.com', password: 'right' })).rejects.toThrow(
+      ForbiddenException,
+    );
     expect(sessions.create).not.toHaveBeenCalled();
   });
 

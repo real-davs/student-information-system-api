@@ -9,6 +9,7 @@ import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { role, type RoleEnum } from '../lib/enums/role.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
+import { activate as activateRow, deactivate as deactivateRow } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import {
@@ -17,17 +18,17 @@ import {
   hasChanges,
   normalizeEmail,
   rejectDuplicateEmail,
-  rejectReferenced,
 } from '../lib/utils.js';
 
 export const toUser = (
-  { id, name, email, emailVerifiedAt }: typeof users.$inferSelect,
+  { id, name, email, emailVerifiedAt, deactivatedAt }: typeof users.$inferSelect,
   roles: RoleEnum[],
 ): User => ({
   id,
   name,
   email,
   emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
+  deactivatedAt: deactivatedAt?.toISOString() ?? null,
   roles: [...roles].toSorted(),
 });
 
@@ -55,13 +56,19 @@ const keepAnAdmin = (tx: Transaction, id: string) => {
 };
 
 type CreateUserInput = Pick<User, 'name' | 'email'> & {
-  passwordHash: string;
+  /** Null for an account that sets its password through a welcome link. */
+  passwordHash: string | null;
   emailVerifiedAt?: Date | null;
+  /** Sign-up's default is the applicant role. */
+  roles?: RoleEnum[];
 };
 
-type UpdateUserInput = Patch<Omit<CreateUserInput, 'passwordHash'>> & {
+type UpdateUserInput = Patch<Omit<CreateUserInput, 'passwordHash' | 'roles'>> & {
   id: string;
 };
+
+/** What `deactivate()` and `activate()` did: `changed` is false when it already was. */
+export type StatusChange = { user: User; changed: boolean };
 
 @Injectable()
 export class UsersRepository {
@@ -103,7 +110,9 @@ export class UsersRepository {
     email,
     passwordHash,
     emailVerifiedAt = null,
+    roles = [role.Applicant],
   }: CreateUserInput): Promise<User> {
+    const granted = [...new Set(roles)];
     const normalized = normalizeEmail(email);
 
     try {
@@ -120,9 +129,11 @@ export class UsersRepository {
           })
           .returning()
           .get();
-        tx.insert(userRoles).values({ userId: row.id, role: role.Applicant }).run();
+        tx.insert(userRoles)
+          .values(granted.map((held) => ({ userId: row.id, role: held })))
+          .run();
 
-        const user = toUser(row, [role.Applicant]);
+        const user = toUser(row, granted);
         this.audit.record(tx, {
           subject: { type: auditSubjectType.User, id: row.id },
           event: auditEvent.Created,
@@ -187,32 +198,13 @@ export class UsersRepository {
     return row ? this.withRoles(row) : null;
   }
 
-  async delete(id: string): Promise<boolean> {
-    try {
-      // One transaction, so two requests can't each remove the other last admin.
-      return this.database.transaction(
-        (tx) => {
-          const row = tx.select().from(users).where(eq(users.id, id)).get();
-          if (!row) return false;
+  /** Accounts are deactivated, never deleted, so audit entries keep their causer. */
+  deactivate(id: string): Promise<StatusChange | null> {
+    return this.changeStatus(id, true);
+  }
 
-          keepAnAdmin(tx, id);
-          const old = toUser(row, rolesIn(tx, id));
-
-          tx.delete(users).where(eq(users.id, id)).run();
-          this.audit.record(tx, {
-            subject: { type: auditSubjectType.User, id },
-            event: auditEvent.Deleted,
-            description: 'Deleted user',
-            old,
-          });
-
-          return true;
-        },
-        { behavior: 'immediate' },
-      );
-    } catch (error) {
-      return rejectReferenced("Delete the user's applicant profile first.")(error);
-    }
+  activate(id: string): Promise<StatusChange | null> {
+    return this.changeStatus(id, false);
   }
 
   /** Granting a role the user already has changes nothing, and logs nothing. */
@@ -257,7 +249,7 @@ export class UsersRepository {
   }
 
   /** For password sign-in only. */
-  async findCredentials(email: string): Promise<{ user: User; password: string } | null> {
+  async findCredentials(email: string): Promise<{ user: User; password: string | null } | null> {
     const row = await this.findRowByEmail(email);
 
     return row ? { user: await this.withRoles(row), password: row.password } : null;
@@ -286,6 +278,36 @@ export class UsersRepository {
           attributes: row,
         });
         return true;
+      },
+      { behavior: 'immediate' },
+    );
+  }
+
+  /** Logs only a real change, so callers (and later, account emails) can rely on `changed`. */
+  private async changeStatus(id: string, deactivated: boolean): Promise<StatusChange | null> {
+    return this.database.transaction(
+      (tx) => {
+        const old = tx.select().from(users).where(eq(users.id, id)).get();
+        if (!old) return null;
+
+        const roles = rolesIn(tx, id);
+        if ((old.deactivatedAt !== null) === deactivated) {
+          return { user: toUser(old, roles), changed: false };
+        }
+
+        if (deactivated) deactivateRow(tx, users, id);
+        else activateRow(tx, users, id);
+        const row = defined(tx.select().from(users).where(eq(users.id, id)).get());
+
+        this.audit.record(tx, {
+          subject: { type: auditSubjectType.User, id },
+          event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
+          description: deactivated ? 'Deactivated user' : 'Activated user',
+          old,
+          attributes: row,
+        });
+
+        return { user: toUser(row, roles), changed: true };
       },
       { behavior: 'immediate' },
     );

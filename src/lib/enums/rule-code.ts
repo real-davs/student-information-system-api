@@ -47,6 +47,7 @@ export const ruleCode = {
   AttendanceIncomplete: 'attendance-incomplete',
   // Accounts
   LastAdmin: 'last-admin',
+  CannotDeactivateSelf: 'cannot-deactivate-self',
   EmailNotVerified: 'email-not-verified',
   EmailAlreadyVerified: 'email-already-verified',
 } as const;

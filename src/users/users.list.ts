@@ -1,4 +1,4 @@
-import { and, eq, exists, sql } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm';
 import z from 'zod';
 import { userRoles, users } from '../database/schema.js';
 import { role } from '../lib/enums/role.js';
@@ -18,6 +18,13 @@ export const usersList = defineList({
     name: filterBy(
       z.string().trim().min(1),
       (part) => sql`instr(lower(${users.name}), lower(${part})) > 0`,
+    ),
+    email: filterBy(
+      z.string().trim().min(1),
+      (part) => sql`instr(lower(${users.email}), lower(${part})) > 0`,
+    ),
+    status: filterBy(z.enum(['active', 'deactivated']), (status) =>
+      status === 'active' ? isNull(users.deactivatedAt) : isNotNull(users.deactivatedAt),
     ),
     role: filterBy(z.enum(role), (held) =>
       exists(

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ZodError } from 'zod';
 import apiConfig from './api.js';
 import appConfig from './app.js';
+import authConfig, { describeMinutes } from './auth.js';
 import databaseConfig from './database.js';
 import storageConfig from './storage.js';
 
@@ -13,6 +15,7 @@ const KEYS = [
   'STORAGE_SIGNING_KEY',
   'DATABASE_URL',
   'DATABASE_PATH',
+  'AUTH_PASSWORD_LINK_MINUTES',
 ];
 
 describe('config', () => {
@@ -29,6 +32,21 @@ describe('config', () => {
     expect(apiConfig()).toEqual({ prefix: 'api', version: '1' });
     expect(appConfig()).toMatchObject({ url: 'http://localhost:3000' });
     expect(storageConfig()).toMatchObject({ driver: 'local', root: 'storage' });
+    expect(authConfig()).toEqual({ passwordLinkMinutes: 1440 });
+  });
+
+  it("reads the password link lifetime, and refuses one that isn't whole minutes", () => {
+    vi.stubEnv('AUTH_PASSWORD_LINK_MINUTES', '90');
+    expect(authConfig()).toEqual({ passwordLinkMinutes: 90 });
+
+    vi.stubEnv('AUTH_PASSWORD_LINK_MINUTES', 'soon');
+    expect(() => authConfig()).toThrow(ZodError);
+  });
+
+  it('describes a link lifetime for an email', () => {
+    expect(describeMinutes(1440)).toBe('24 hours');
+    expect(describeMinutes(60)).toBe('1 hour');
+    expect(describeMinutes(90)).toBe('90 minutes');
   });
 
   it('reads the api prefix and version from the environment', () => {

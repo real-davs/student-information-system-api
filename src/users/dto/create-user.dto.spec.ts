@@ -5,7 +5,7 @@ describe('createUserSchema', () => {
     firstName: 'Ada',
     lastName: 'Lovelace',
     email: 'ada@example.com',
-    password: 'x'.repeat(12),
+    roles: ['registrar'],
   };
 
   it('takes the four name parts', () => {
@@ -32,16 +32,13 @@ describe('createUserSchema', () => {
     expect(createUserSchema.safeParse({ ...rest, name: 'Ada' }).success).toBe(false);
   });
 
-  it('accepts a password of 12 to 128 characters', () => {
-    expect(createUserSchema.safeParse(valid).success).toBe(true);
-    expect(createUserSchema.safeParse({ ...valid, password: 'x'.repeat(128) }).success).toBe(true);
+  it('needs at least one role, and keeps each role once', () => {
+    expect(createUserSchema.safeParse({ ...valid, roles: [] }).success).toBe(false);
+    expect(createUserSchema.safeParse({ ...valid, roles: ['nobody'] }).success).toBe(false);
+    expect(createUserSchema.parse({ ...valid, roles: ['teacher', 'teacher'] }).roles).toEqual(['teacher']);
   });
 
-  it('rejects a password shorter than 12 characters', () => {
-    expect(createUserSchema.safeParse({ ...valid, password: 'x'.repeat(11) }).success).toBe(false);
-  });
-
-  it('rejects a password longer than 128 characters', () => {
-    expect(createUserSchema.safeParse({ ...valid, password: 'x'.repeat(129) }).success).toBe(false);
+  it('takes no password: the welcome link sets it', () => {
+    expect(createUserSchema.parse({ ...valid, password: 'x'.repeat(12) })).not.toHaveProperty('password');
   });
 });
