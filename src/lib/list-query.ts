@@ -2,12 +2,8 @@ import { and, asc, desc, type SQL, type SQLWrapper } from "drizzle-orm";
 import z from "zod";
 import type { User } from "../users/users.schema.js";
 import { validationException } from "./validation-errors.js";
-import {
-  type SoftDeletable,
-  type TrashedMode,
-  trashedMode,
-  trashedScope,
-} from "./lifecycle.js";
+import { type SoftDeletable, trashedMode, trashedScope } from "./lifecycle.js";
+import { defined } from "./utils.js";
 
 export const DEFAULT_PER_PAGE = 15;
 export const MAX_PER_PAGE = 100;
@@ -15,7 +11,8 @@ export const MAX_PER_PAGE = 100;
 /** A `filter[key]` a list accepts: how to read its value, and the condition it adds. */
 export type ListFilter<V = unknown> = {
   schema: z.ZodType<V>;
-  where: (value: V) => SQL | undefined;
+  // Method syntax, so a ListFilter<string> is also a ListFilter<unknown>.
+  where(value: V): SQL | undefined;
 };
 
 /** Keeps the value type of a filter's schema and condition in step. */
@@ -31,7 +28,7 @@ type ListSpec<Include extends string> = {
   defaultSort: string;
   /** Appended to every sort, so pages don't shift between equal values. */
   tiebreaker: SQLWrapper;
-  filter?: Record<string, ListFilter<any>>;
+  filter?: Record<string, ListFilter>;
   /** Includable relations, and whether the caller's role may see them. */
   include?: Record<Include, (user: User) => boolean>;
   /**
@@ -93,7 +90,7 @@ const allowList = (allowed: string[]) =>
 
 /**
  * One list route's query rules. `schema` validates the raw query string, so
- * anything outside an allow-list is a 400; `window()` turns the result into the
+ * anything outside an allow-list is a 422; `window()` turns the result into the
  * conditions, order and includes a repository applies.
  *
  * Express's simple query parser leaves `filter[status]` as a literal key.
@@ -102,10 +99,9 @@ export function defineList<Include extends string = never>(
   spec: ListSpec<Include>,
 ) {
   const filters = spec.filter ?? {};
-  const includes = (spec.include ?? {}) as Record<
-    string,
-    (user: User) => boolean
-  >;
+  const includes: Record<string, (user: User) => boolean> = spec.include ?? {};
+  const isInclude = (name: string): name is Include =>
+    Object.hasOwn(includes, name);
 
   const schema = z
     .object({
@@ -123,9 +119,9 @@ export function defineList<Include extends string = never>(
         `Comma-separated: ${Object.keys(includes).join(", ") || "none"}.`,
       ),
       ...Object.fromEntries(
-        Object.entries(filters).map(([key, { schema }]) => [
+        Object.entries(filters).map(([key, entry]) => [
           `filter[${key}]`,
-          schema.optional(),
+          entry.schema.optional(),
         ]),
       ),
       ...(spec.trashed && { "filter[trashed]": trashedMode.optional() }),
@@ -144,17 +140,16 @@ export function defineList<Include extends string = never>(
     }));
 
   /**
-   * An include the caller's role may not see is a 400, like an unknown one.
+   * An include the caller's role may not see is a 422, like an unknown one.
    * The repository ANDs `where` with the caller's ownership scope.
    */
   const window = (query: ListQuery, user: User): ListWindow<Include> => {
-    const { trashed, ...filter } = query.filter as {
-      trashed?: TrashedMode;
-    } & Record<string, unknown>;
+    const { trashed: rawTrashed, ...filter } = query.filter;
+    const trashed = trashedMode.optional().parse(rawTrashed);
 
     const refused = [
       ...query.include
-        .filter((name) => !includes[name](user))
+        .filter((name) => !includes[name]?.(user))
         .map((name) => ({
           message: `"${name}" isn't allowed here`,
           path: ["include"],
@@ -171,16 +166,16 @@ export function defineList<Include extends string = never>(
       where: and(
         spec.trashed && trashedScope(spec.trashed.table, trashed),
         ...Object.entries(filter).map(([key, value]) =>
-          filters[key].where(value),
+          defined(filters[key]).where(value),
         ),
       ),
       orderBy: [
         ...query.sort.map(({ key, descending }) =>
-          (descending ? desc : asc)(spec.sort[key]),
+          (descending ? desc : asc)(defined(spec.sort[key])),
         ),
         asc(spec.tiebreaker),
       ],
-      include: new Set(query.include as Include[]),
+      include: new Set(query.include.filter(isInclude)),
     };
   };
 

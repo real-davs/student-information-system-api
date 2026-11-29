@@ -1,5 +1,10 @@
-import { type INestApplication, VersioningType } from "@nestjs/common";
+import {
+  type INestApplication,
+  StandardSchemaValidationPipe,
+  VersioningType,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { validationException } from "./lib/validation-errors.js";
 
 /**
  * Applies the global route prefix and URI versioning from the `api` config.
@@ -13,4 +18,10 @@ export function configureApp(app: INestApplication): void {
     type: VersioningType.URI,
     defaultVersion: config.getOrThrow<string>("api.version"),
   });
+
+  app.useGlobalPipes(
+    new StandardSchemaValidationPipe({
+      exceptionFactory: validationException,
+    }),
+  );
 }

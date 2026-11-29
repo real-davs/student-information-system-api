@@ -1,6 +1,13 @@
-import { VersioningType, type INestApplication } from "@nestjs/common";
+import {
+  StandardSchemaValidationPipe,
+  UnprocessableEntityException,
+  VersioningType,
+  type INestApplication,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import z from "zod";
 import { configureApp } from "./app.setup.js";
+import { defined } from "./lib/utils.js";
 
 describe("configureApp", () => {
   const values: Record<string, string> = {
@@ -17,6 +24,7 @@ describe("configureApp", () => {
     get: vi.fn(() => config),
     setGlobalPrefix: vi.fn(),
     enableVersioning: vi.fn(),
+    useGlobalPipes: vi.fn<(pipe: StandardSchemaValidationPipe) => void>(),
   };
 
   beforeEach(() => {
@@ -31,6 +39,29 @@ describe("configureApp", () => {
     expect(app.enableVersioning).toHaveBeenCalledWith({
       type: VersioningType.URI,
       defaultVersion: "1",
+    });
+    expect(app.useGlobalPipes).toHaveBeenCalledWith(
+      expect.any(StandardSchemaValidationPipe),
+    );
+  });
+
+  it("answers invalid input with a 422 that lists each error", async () => {
+    configureApp(app as unknown as INestApplication);
+    const pipe = defined(app.useGlobalPipes.mock.calls[0])[0];
+    const schema = z.object({
+      address: z.object({ city: z.string("Required") }),
+    });
+
+    const error: unknown = await pipe
+      .transform({ address: {} }, { type: "body", schema })
+      .catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect(error).toMatchObject({
+      response: {
+        message: "Validation failed",
+        errors: [{ path: "address.city", message: "Required" }],
+      },
     });
   });
 

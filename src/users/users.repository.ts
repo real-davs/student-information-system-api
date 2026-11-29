@@ -9,7 +9,7 @@ import {
   type Page,
   toPage,
 } from "../lib/list-query.js";
-import { User } from "./users.schema.js";
+import type { User } from "./users.schema.js";
 import type { Database, Transaction } from "../database/database.js";
 import { userRoles, users } from "../database/schema.js";
 import { role, type RoleEnum } from "../lib/enums/role.js";
@@ -17,6 +17,8 @@ import { AuditService } from "../audit-log/audit.service.js";
 import { auditEvent } from "../lib/enums/audit-event.js";
 import { auditSubjectType } from "../lib/enums/audit-subject-type.js";
 import {
+  defined,
+  type Patch,
   hasChanges,
   normalizeEmail,
   rejectDuplicateEmail,
@@ -31,7 +33,7 @@ export const toUser = (
   name,
   email,
   emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
-  roles: [...roles].sort(),
+  roles: [...roles].toSorted(),
 });
 
 /** The user's roles, sorted, as the transaction sees them. */
@@ -42,7 +44,7 @@ const rolesIn = (tx: Transaction, userId: string): RoleEnum[] =>
     .where(eq(userRoles.userId, userId))
     .all()
     .map((entry) => entry.role)
-    .sort();
+    .toSorted();
 
 /** Throws, rolling the transaction back, if `id` is the only admin. */
 const keepAnAdmin = (tx: Transaction, id: string) => {
@@ -52,7 +54,7 @@ const keepAnAdmin = (tx: Transaction, id: string) => {
     .where(eq(userRoles.role, role.Admin))
     .all();
 
-  if (admins.length === 1 && admins[0].userId === id) {
+  if (admins.length === 1 && admins[0]?.userId === id) {
     throw new RuleViolation(
       ruleCode.LastAdmin,
       "The last admin can't be removed.",
@@ -65,7 +67,7 @@ type CreateUserInput = Pick<User, "name" | "email"> & {
   emailVerifiedAt?: Date | null;
 };
 
-type UpdateUserInput = Partial<Omit<CreateUserInput, "passwordHash">> & {
+type UpdateUserInput = Patch<Omit<CreateUserInput, "passwordHash">> & {
   id: string;
 };
 
@@ -77,7 +79,7 @@ export class UsersRepository {
   ) {}
 
   async findAll(window: ListWindow): Promise<Page<User>> {
-    const [rows, [{ total }]] = await Promise.all([
+    const [rows, totals] = await Promise.all([
       this.database
         .select()
         .from(users)
@@ -102,7 +104,7 @@ export class UsersRepository {
 
     return toPage(
       rows.map((user) => toUser(user, rolesByUser.get(user.id) ?? [])),
-      total,
+      defined(totals[0]).total,
       window,
     );
   }
@@ -183,12 +185,9 @@ export class UsersRepository {
           };
           if (!hasChanges(changes)) return current;
 
-          const updated = tx
-            .update(users)
-            .set(changes)
-            .where(where)
-            .returning()
-            .get();
+          const updated = defined(
+            tx.update(users).set(changes).where(where).returning().get(),
+          );
           this.audit.record(tx, {
             subject: { type: auditSubjectType.User, id },
             event: auditEvent.Updated,

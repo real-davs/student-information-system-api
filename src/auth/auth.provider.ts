@@ -2,12 +2,12 @@ import {
   AuthenticationError,
   AuthenticationProvider,
   AuthenticationRegistry,
-  SessionRecord,
+  type SessionRecord,
   SessionService,
 } from "@nestjs/authentication";
-import { ExecutionContext, Injectable } from "@nestjs/common";
+import { type ExecutionContext, Injectable } from "@nestjs/common";
 import { UsersRepository } from "../users/users.repository.js";
-import { User } from "../users/users.schema.js";
+import type { User } from "../users/users.schema.js";
 
 @Injectable()
 export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
@@ -49,7 +49,7 @@ export class AuthProvider extends AuthenticationProvider<User, SessionRecord> {
     return { user, session };
   }
 
-  challenge() {
+  override challenge() {
     return "Bearer";
   }
 }

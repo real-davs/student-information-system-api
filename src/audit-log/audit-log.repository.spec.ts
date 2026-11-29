@@ -60,7 +60,7 @@ describe("AuditLogRepository", () => {
     expect(page.meta).toEqual({ page: 1, perPage: 2, total: 3, lastPage: 2 });
     expect(page.data.map((entry) => entry.subjectId)).toEqual(["a3", "a2"]);
     expect(page.data[0]).toEqual({
-      id: expect.any(Number),
+      id: expect.any(Number) as unknown,
       event: "created",
       description: "Application",
       subjectType: "application",
@@ -68,7 +68,7 @@ describe("AuditLogRepository", () => {
       causerId: null,
       changes: { attributes: { status: "draft" } },
       properties: null,
-      createdAt: expect.any(String),
+      createdAt: expect.any(String) as unknown,
     });
     await expect(ids({ sort: "id" })).resolves.toEqual(["a1", "a2", "a3"]);
   });

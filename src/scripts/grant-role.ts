@@ -28,7 +28,7 @@ try {
   const user = await app.get(UserRolesService).grant(found.id, granted);
   console.log(`${user.email} now has: ${user.roles.join(", ")}`);
 } catch (error) {
-  console.error((error as Error).message);
+  console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 } finally {
   await app.close();

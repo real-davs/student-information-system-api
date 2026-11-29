@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { AuthenticationContext } from "@nestjs/authentication";
 import { AuthorizationService } from "@nestjs/authorization";
-import { CreateApplicantDto } from "./dto/create-applicant.dto.js";
-import { UpdateApplicantDto } from "./dto/update-applicant.dto.js";
+import type { CreateApplicantDto } from "./dto/create-applicant.dto.js";
+import type { UpdateApplicantDto } from "./dto/update-applicant.dto.js";
 import { ApplicantsRepository } from "./applicants.repository.js";
 import { ApplicantPolicy } from "./applicant.policy.js";
-import { Applicant } from "./entities/applicant.entity.js";
+import type { Applicant } from "./entities/applicant.entity.js";
 import { isAdmin, listScope } from "../lib/record-access.js";
 import type { User } from "../users/users.schema.js";
 import type { ListQuery, Page } from "../lib/list-query.js";

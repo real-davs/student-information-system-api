@@ -8,12 +8,12 @@ import {
 } from "./applications.list.js";
 import { AuthenticationContext } from "@nestjs/authentication";
 import { AuthorizationService } from "@nestjs/authorization";
-import { CreateApplicationDto } from "./dto/create-application.dto.js";
-import { UpdateApplicationDto } from "./dto/update-application.dto.js";
-import { ChangeApplicationStatusDto } from "./dto/change-application-status.dto.js";
+import type { CreateApplicationDto } from "./dto/create-application.dto.js";
+import type { UpdateApplicationDto } from "./dto/update-application.dto.js";
+import type { ChangeApplicationStatusDto } from "./dto/change-application-status.dto.js";
 import { ApplicationsRepository } from "./applications.repository.js";
 import { ApplicationPolicy } from "./application.policy.js";
-import { Application } from "./entities/application.entity.js";
+import type { Application } from "./entities/application.entity.js";
 import { isAdmin, listScope } from "../lib/record-access.js";
 import type { User } from "../users/users.schema.js";
 

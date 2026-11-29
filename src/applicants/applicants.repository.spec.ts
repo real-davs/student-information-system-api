@@ -1,5 +1,8 @@
 import { auditEntries, auditing } from "../../tests/helpers/audit.js";
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { createTestDatabase } from "../../tests/helpers/test-database.js";
 import { caller, everything, rows } from "../../tests/helpers/list.js";
 import { userRoles } from "../database/schema.js";
@@ -7,6 +10,7 @@ import { applicantsList } from "./applicants.list.js";
 import { seedApplication, seedUser } from "../../tests/helpers/seed.js";
 import { ApplicantsRepository } from "./applicants.repository.js";
 import { UsersRepository } from "../users/users.repository.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 
 describe("ApplicantsRepository", () => {
   const { audit, asUser } = auditing();
@@ -48,7 +52,7 @@ describe("ApplicantsRepository", () => {
 
     expect(created).toEqual({
       ...input,
-      id: expect.any(String),
+      id: expect.any(String) as unknown,
       email: "maria@example.com",
     });
     await expect(rows(repository.findAll(everything()))).resolves.toEqual([
@@ -86,11 +90,11 @@ describe("ApplicantsRepository", () => {
         user: expect.objectContaining({
           id: input.userId,
           roles: ["applicant"],
-        }),
+        }) as unknown,
       },
     ]);
     expect(() => applicantsList.window(query, caller("registrar"))).toThrow(
-      BadRequestException,
+      UnprocessableEntityException,
     );
   });
 
@@ -249,7 +253,9 @@ describe("ApplicantsRepository", () => {
           subjectId: created.id,
           causerId: input.userId,
           changes: {
-            attributes: expect.objectContaining({ firstName: "Maria" }),
+            attributes: expect.objectContaining({
+              firstName: "Maria",
+            }) as unknown,
           },
         }),
         expect.objectContaining({
@@ -263,7 +269,9 @@ describe("ApplicantsRepository", () => {
         expect.objectContaining({
           event: "deleted",
           causerId: null,
-          changes: { old: expect.objectContaining({ firstName: "Ana" }) },
+          changes: {
+            old: expect.objectContaining({ firstName: "Ana" }) as unknown,
+          },
         }),
       ]);
     });
@@ -276,8 +284,10 @@ describe("ApplicantsRepository", () => {
 
       await expect(
         repository.update({ id: created.id, firstName: "Ana" }, open),
-      ).rejects.toThrow();
-      await expect(repository.delete(created.id, any)).rejects.toThrow();
+      ).rejects.toThrow(RuleViolation);
+      await expect(repository.delete(created.id, any)).rejects.toThrow(
+        ConflictException,
+      );
 
       expect(entries().map((entry) => entry.event)).toEqual(["created"]);
     });

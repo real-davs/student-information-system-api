@@ -6,7 +6,6 @@ import {
 } from "@nestjs/authentication";
 import { Mailer, type Mailable } from "@nestjs/mail";
 import { UsersRepository } from "../../users/users.repository.js";
-import { User } from "../../users/users.schema.js";
 
 @Injectable()
 export class VerifyEmailMail implements Mailable<EmailVerificationLink> {
@@ -39,7 +38,12 @@ export class EmailVerificationMailer extends EmailVerificationHandler {
     return this.usersRepository.markEmailVerified(userId, email);
   }
 
-  isVerified(user: unknown): boolean | Promise<boolean> {
-    return Boolean((user as User).emailVerifiedAt);
+  override isVerified(user: unknown): boolean | Promise<boolean> {
+    return (
+      typeof user === "object" &&
+      user !== null &&
+      "emailVerifiedAt" in user &&
+      Boolean(user.emailVerifiedAt)
+    );
   }
 }

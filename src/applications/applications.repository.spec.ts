@@ -10,6 +10,7 @@ import {
 } from "../../tests/helpers/seed.js";
 import { applicationDocuments } from "../database/schema.js";
 import { ApplicationsRepository } from "./applications.repository.js";
+import { RuleViolation } from "../lib/rule-violation.js";
 
 describe("ApplicationsRepository", () => {
   const { audit, asUser } = auditing();
@@ -52,7 +53,7 @@ describe("ApplicationsRepository", () => {
 
     expect(created).toEqual({
       ...input(),
-      id: expect.any(String),
+      id: expect.any(String) as unknown,
       status: "draft",
       submittedAt: null,
     });
@@ -268,7 +269,7 @@ describe("ApplicationsRepository", () => {
         subjectId: created.id,
         causerId: ownerId,
       });
-      expect(entries()[1].changes).toEqual({
+      expect(entries()[1]?.changes).toEqual({
         old: { lastCompletedStep: 1 },
         attributes: { lastCompletedStep: 2 },
       });
@@ -276,10 +277,13 @@ describe("ApplicationsRepository", () => {
         description: "Submitted application",
         changes: {
           old: { status: "draft", submittedAt: null },
-          attributes: { status: "submitted", submittedAt: expect.any(String) },
+          attributes: {
+            status: "submitted",
+            submittedAt: expect.any(String) as unknown,
+          },
         },
       });
-      expect(entries()[3].changes).toEqual({
+      expect(entries()[3]?.changes).toEqual({
         old: { status: "submitted" },
         attributes: { status: "admitted" },
       });
@@ -292,9 +296,9 @@ describe("ApplicationsRepository", () => {
 
       await expect(
         repository.update({ id, lastCompletedStep: 3 }, open),
-      ).rejects.toThrow();
-      await expect(repository.submit(id)).rejects.toThrow();
-      await expect(repository.delete(id, open)).rejects.toThrow();
+      ).rejects.toThrow(RuleViolation);
+      await expect(repository.submit(id)).rejects.toThrow(RuleViolation);
+      await expect(repository.delete(id, open)).rejects.toThrow(RuleViolation);
 
       expect(entries()).toEqual([]);
     });

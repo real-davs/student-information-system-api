@@ -15,6 +15,9 @@
 # Graphify output
 graphify-out
 
+# Local planning docs
+/docs/
+
 # TypeScript build cache
 *.tsbuildinfo
 

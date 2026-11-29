@@ -26,7 +26,7 @@ describe("ApplicationDocumentsController", () => {
     controller = moduleRef.get(ApplicationDocumentsController);
   });
 
-  it("passes the form fields and the uploaded file to the service", () => {
+  it("passes the form fields and the uploaded file to the service", async () => {
     const dto = {
       applicationId: "p1",
       type: "identification",
@@ -34,12 +34,12 @@ describe("ApplicationDocumentsController", () => {
     } as const;
     const file = { key: "a1b2.pdf" } as StoredUpload;
 
-    controller.create(dto, file);
+    await controller.create(dto, file);
 
     expect(service.create).toHaveBeenCalledWith(dto, file);
   });
 
-  it("rejects a request without a file", () => {
+  it("rejects a request without a file", async () => {
     expect(() =>
       controller.create(
         { applicationId: "p1", type: "identification", remarks: null },
@@ -49,27 +49,27 @@ describe("ApplicationDocumentsController", () => {
     expect(service.create).not.toHaveBeenCalled();
   });
 
-  it("delegates findAll to the service", () => {
-    controller.findAll({} as never);
+  it("delegates findAll to the service", async () => {
+    await controller.findAll({} as never);
 
     expect(service.findAll).toHaveBeenCalledOnce();
   });
 
-  it("delegates findOne with the id", () => {
-    controller.findOne("d1");
+  it("delegates findOne with the id", async () => {
+    await controller.findOne("d1");
 
     expect(service.findOne).toHaveBeenCalledWith("d1");
   });
 
-  it("delegates update with the id from the route", () => {
+  it("delegates update with the id from the route", async () => {
     const dto = { type: "photo" as const, remarks: "blurry" };
-    controller.update("d1", dto);
+    await controller.update("d1", dto);
 
     expect(service.update).toHaveBeenCalledWith("d1", dto);
   });
 
-  it("delegates remove with the id", () => {
-    controller.remove("d1");
+  it("delegates remove with the id", async () => {
+    await controller.remove("d1");
 
     expect(service.remove).toHaveBeenCalledWith("d1");
   });

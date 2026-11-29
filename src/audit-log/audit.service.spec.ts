@@ -38,7 +38,7 @@ describe("AuditService", () => {
 
     expect(entries()).toEqual([
       {
-        id: expect.any(Number),
+        id: expect.any(Number) as unknown,
         event: "created",
         description: "Created user",
         subjectType: "user",
@@ -48,7 +48,7 @@ describe("AuditService", () => {
           attributes: { name: "Ada", emailVerifiedAt: at.toISOString() },
         },
         properties: { source: "script" },
-        createdAt: expect.any(Date),
+        createdAt: expect.any(Date) as unknown,
       },
     ]);
   });
@@ -58,7 +58,7 @@ describe("AuditService", () => {
       record({ event: "deleted", description: "Deleted user", old: {} }),
     );
 
-    expect(entries()[0].causerId).toBe("causer-1");
+    expect(entries()[0]?.causerId).toBe("causer-1");
   });
 
   it("never logs passwords, tokens, storage paths or timestamps", () => {
@@ -97,7 +97,7 @@ describe("AuditService", () => {
       },
     });
 
-    expect(entries()[0].changes).toEqual({
+    expect(entries()[0]?.changes).toEqual({
       old: { name: "Ada", note: null },
       attributes: { name: "Ada L.", note: "hi" },
     });

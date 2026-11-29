@@ -24,8 +24,10 @@ import { applicationStatus } from "../lib/enums/application-status.js";
 import { ruleCode } from "../lib/enums/rule-code.js";
 import { RuleViolation } from "../lib/rule-violation.js";
 import type { Guarded } from "../lib/record-access.js";
-import { Applicant } from "./entities/applicant.entity.js";
+import type { Applicant } from "./entities/applicant.entity.js";
 import {
+  defined,
+  type Patch,
   hasChanges,
   isUniqueViolation,
   normalizeEmail,
@@ -37,9 +39,9 @@ export const toApplicant = ({
   id,
   userId,
   firstName,
-  middleName = null,
+  middleName,
   lastName,
-  suffix = null,
+  suffix,
   gender,
   birthDate,
   civilStatus,
@@ -63,7 +65,7 @@ export const toApplicant = ({
 
 type CreateApplicantInput = Omit<Applicant, "id">;
 
-type UpdateApplicantInput = Partial<Omit<CreateApplicantInput, "userId">> & {
+type UpdateApplicantInput = Patch<Omit<CreateApplicantInput, "userId">> & {
   id: string;
 };
 
@@ -116,7 +118,7 @@ export class ApplicantsRepository {
       ownerId ? eq(applicants.userId, ownerId) : undefined,
       window.where,
     );
-    const [rows, [{ total }]] = await Promise.all([
+    const [rows, totals] = await Promise.all([
       this.database
         .select({ applicant: getColumns(applicants), user: getColumns(users) })
         .from(applicants)
@@ -139,7 +141,7 @@ export class ApplicantsRepository {
           user: toUser(row.user, roles.get(row.user.id) ?? []),
         }),
       })),
-      total,
+      defined(totals[0]).total,
       window,
     );
   }
@@ -161,9 +163,9 @@ export class ApplicantsRepository {
   async create({
     userId,
     firstName,
-    middleName = null,
+    middleName,
     lastName,
-    suffix = null,
+    suffix,
     gender,
     birthDate,
     civilStatus,
@@ -174,7 +176,7 @@ export class ApplicantsRepository {
 
     try {
       return this.database.transaction((tx) => {
-        const row = tx
+        const rows = tx
           .insert(applicants)
           .values({
             userId,
@@ -189,7 +191,8 @@ export class ApplicantsRepository {
             contactNumber,
           })
           .returning()
-          .all()[0];
+          .all();
+        const row = defined(rows[0]);
         this.audit.record(tx, {
           subject: { type: auditSubjectType.Applicant, id: row.id },
           event: auditEvent.Created,
@@ -258,12 +261,13 @@ export class ApplicantsRepository {
           if (!current) return null;
           if (!hasChanges(changes)) return toApplicant(current);
 
-          const row = tx
+          const rows = tx
             .update(applicants)
             .set(changes)
             .where(where)
             .returning()
-            .all()[0];
+            .all();
+          const row = defined(rows[0]);
           this.audit.record(tx, {
             subject: { type: auditSubjectType.Applicant, id },
             event: auditEvent.Updated,

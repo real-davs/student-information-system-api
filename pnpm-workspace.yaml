@@ -5,3 +5,9 @@ permissions:
     build: true
   '@swc/core':
     build: true
+  drizzle-kit:
+    skills: true
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills

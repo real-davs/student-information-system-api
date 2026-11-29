@@ -13,8 +13,20 @@ import { UserRolesService } from "../src/users/user-roles.service.js";
 import { UsersRepository } from "../src/users/users.repository.js";
 import { createTestDatabase } from "./helpers/test-database.js";
 import { everything } from "./helpers/list.js";
+import { idOf, tokenBody } from "./helpers/body.js";
+import z from "zod";
 
 const RECORD_ROUTES = ["applicants", "applications", "application/documents"];
+
+const historySchema = z.looseObject({
+  data: z.array(
+    z.looseObject({
+      subjectType: z.string(),
+      event: z.string(),
+      causer: z.unknown(),
+    }),
+  ),
+});
 
 describe("Authorization (e2e)", () => {
   const password = "correct horse battery";
@@ -55,16 +67,20 @@ describe("Authorization (e2e)", () => {
     readdirSync(storageRoot, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
-      .sort();
+      .toSorted();
 
   const call = (
     method: "get" | "post" | "put" | "patch" | "delete",
     path: string,
     token: string,
-  ) =>
-    request(app.getHttpServer())
-      [method](`/api/v1/${path}`)
-      .set("Authorization", `Bearer ${token}`);
+  ) => {
+    const agent = request(app.getHttpServer());
+
+    return agent[method](`/api/v1/${path}`).set(
+      "Authorization",
+      `Bearer ${token}`,
+    );
+  };
 
   /** Creates an account straight in the repository, then signs in over HTTP. */
   const account = async (email: string, { verified = true } = {}) => {
@@ -74,12 +90,12 @@ describe("Authorization (e2e)", () => {
       passwordHash: await app.get(PasswordHasher).hash(password),
       emailVerifiedAt: verified ? new Date() : null,
     });
-    const { body } = await request(app.getHttpServer())
+    const signedIn = await request(app.getHttpServer())
       .post("/api/v1/auth/sign-in")
       .send({ email, password })
       .expect(200);
 
-    return { id, token: body.token as string };
+    return { id, token: tokenBody(signedIn).token };
   };
 
   it("declares a check on every route", () => {
@@ -135,8 +151,8 @@ describe("Authorization (e2e)", () => {
 
     return {
       ...user,
-      applicantId: created.body.id as string,
-      applicationId: application.body.id as string,
+      applicantId: idOf(created),
+      applicationId: idOf(application),
     };
   };
 
@@ -148,7 +164,7 @@ describe("Authorization (e2e)", () => {
     const theirs = [
       `applicants/${maria.applicantId}`,
       `applications/${maria.applicationId}`,
-      `application/documents/${document.body.id}`,
+      `application/documents/${idOf(document)}`,
     ];
 
     for (const path of theirs) {
@@ -158,7 +174,7 @@ describe("Authorization (e2e)", () => {
         .send({})
         .expect((response) => {
           // A document update has required fields, which are checked first.
-          expect([400, 404]).toContain(response.status);
+          expect([400, 404, 422]).toContain(response.status);
         });
       await call("delete", path, juan.token).expect(404);
     }
@@ -169,8 +185,9 @@ describe("Authorization (e2e)", () => {
     ).expect(404);
 
     for (const path of RECORD_ROUTES) {
-      const { body } = await call("get", path, juan.token).expect(200);
-      expect(body.meta).toMatchObject({ page: 1, perPage: 15 });
+      const response = await call("get", path, juan.token).expect(200);
+      const body: unknown = response.body;
+      expect(body).toMatchObject({ meta: { page: 1, perPage: 15 } });
       expect(JSON.stringify(body)).not.toContain(maria.applicantId);
       expect(JSON.stringify(body)).not.toContain(maria.applicationId);
     }
@@ -179,16 +196,18 @@ describe("Authorization (e2e)", () => {
   it("pages lists, and refuses what their allow-lists don't offer", async () => {
     const eva = await applicantWithDraft("eva@example.com");
 
-    const { body } = await call(
+    const listed = await call(
       "get",
       "applications?perPage=1&sort=-createdAt&include=applicant&filter[status]=draft",
       eva.token,
     ).expect(200);
-    expect(body).toEqual({
+    expect(listed.body).toEqual({
       data: [
         expect.objectContaining({
           id: eva.applicationId,
-          applicant: expect.objectContaining({ id: eva.applicantId }),
+          applicant: expect.objectContaining({
+            id: eva.applicantId,
+          }) as unknown,
         }),
       ],
       meta: { page: 1, perPage: 1, total: 1, lastPage: 1 },
@@ -201,19 +220,19 @@ describe("Authorization (e2e)", () => {
       "limit=5",
     ]) {
       await call("get", `applications?${query}`, eva.token)
-        .expect(400)
+        .expect(422)
         .expect(({ body: error }) =>
           expect(error).toMatchObject({
-            message: expect.any(Array),
-            errors: expect.any(Object),
+            message: "Validation failed",
+            errors: expect.any(Array) as unknown,
           }),
         );
     }
     // Only admins may see the accounts behind profiles.
     await call("get", "applicants?include=user", eva.token)
-      .expect(400)
+      .expect(422)
       .expect(({ body: error }) =>
-        expect(error.errors).toHaveProperty("include"),
+        expect(error).toMatchObject({ errors: [{ path: "include" }] }),
       );
   });
 
@@ -229,28 +248,29 @@ describe("Authorization (e2e)", () => {
     const created = await call("post", "applicants", ana.token)
       .send({ ...profile("ana@example.com"), userId: "someone-else" })
       .expect(201);
-    expect(created.body.userId).toBe(ana.id);
+    expect(created.body).toMatchObject({ userId: ana.id });
     await call("post", "applicants", ana.token)
       .send(profile("ana.second@example.com"))
       .expect(409);
 
-    const { body } = await call("post", "applications", ana.token)
+    const drafted = await call("post", "applications", ana.token)
       .send({ ...draft, status: "admitted", applicantId: "someone-else" })
       .expect(201);
+    const body: unknown = drafted.body;
     expect(body).toMatchObject({
-      applicantId: created.body.id,
+      applicantId: idOf(created),
       status: "draft",
       submittedAt: null,
     });
-    await call("patch", `applications/${body.id}`, ana.token)
+    await call("patch", `applications/${idOf(drafted)}`, ana.token)
       .send({ status: "admitted" })
-      .expect(200, body);
+      .expect(200, drafted.body);
     // A duplicate is a plain 409, with no rule code.
     const duplicate = await call("post", "applications", ana.token)
       .send(draft)
       .expect(409);
     expect(duplicate.body).not.toHaveProperty("rule");
-    await call("patch", "applicants/" + created.body.id, ana.token)
+    await call("patch", "applicants/" + idOf(created), ana.token)
       .send({ email: "maria@example.com" })
       .expect(409);
   });
@@ -264,7 +284,7 @@ describe("Authorization (e2e)", () => {
     const applicant = `applicants/${lea.applicantId}`;
     const status = `${application}/status`;
     const attached = await upload(lea.token, lea.applicationId).expect(201);
-    const document = `application/documents/${attached.body.id}`;
+    const document = `application/documents/${idOf(attached)}`;
 
     // Children have to go first.
     await call("delete", application, lea.token).expect(409);
@@ -281,7 +301,7 @@ describe("Authorization (e2e)", () => {
       .send({ status: "admitted" })
       .expect(409)
       .expect(({ body }) =>
-        expect(body.rule).toBe("application-not-submitted"),
+        expect(body).toHaveProperty("rule", "application-not-submitted"),
       );
     await call("patch", status, lea.token)
       .send({ status: "admitted" })
@@ -294,11 +314,13 @@ describe("Authorization (e2e)", () => {
     ).expect(200);
     expect(submitted.body).toMatchObject({
       status: "submitted",
-      submittedAt: expect.any(String),
+      submittedAt: expect.any(String) as unknown,
     });
     await call("post", `${application}/submit`, lea.token)
       .expect(409)
-      .expect(({ body }) => expect(body.rule).toBe("application-not-draft"));
+      .expect(({ body }) =>
+        expect(body).toHaveProperty("rule", "application-not-draft"),
+      );
     await call("patch", applicant, lea.token)
       .send({ firstName: "Lea" })
       .expect(403);
@@ -315,7 +337,7 @@ describe("Authorization (e2e)", () => {
 
     await call("patch", status, registrar.token)
       .send({ status: "draft" })
-      .expect(400);
+      .expect(422);
     await call("patch", status, registrar.token)
       .send({ status: "under-review" })
       .expect(200);
@@ -351,7 +373,7 @@ describe("Authorization (e2e)", () => {
     await upload(rita.token, "00000000-0000-4000-8000-000000000000").expect(
       404,
     );
-    await upload(rita.token, "not-an-id").expect(400);
+    await upload(rita.token, "not-an-id").expect(422);
     await call(
       "post",
       `applications/${rita.applicationId}/submit`,
@@ -406,7 +428,7 @@ describe("Authorization (e2e)", () => {
     await call("patch", `users/${grace.id}`, ada.token)
       .send({ name: "Grace Hopper" })
       .expect(200);
-    await call("put", `users/${grace.id}/roles/owner`, ada.token).expect(400);
+    await call("put", `users/${grace.id}/roles/owner`, ada.token).expect(422);
     await call("delete", `users/${grace.id}`, ada.token).expect(204);
   });
 
@@ -440,7 +462,7 @@ describe("Authorization (e2e)", () => {
     const document = await upload(maria.token, maria.applicationId).expect(201);
     await call(
       "delete",
-      `application/documents/${document.body.id}`,
+      `application/documents/${idOf(document)}`,
       maria.token,
     ).expect(200);
     await call(
@@ -452,24 +474,20 @@ describe("Authorization (e2e)", () => {
     await app.get(UserRolesService).grant(registrar.id, "registrar");
 
     await call("get", "audit-log", maria.token).expect(403);
-    const { body } = await call(
+    const history = await call(
       "get",
       `audit-log?filter[applicationId]=${maria.applicationId}&include=causer&sort=id`,
       registrar.token,
     ).expect(200);
+    const body = historySchema.parse(history.body);
 
-    expect(
-      body.data.map((entry: { subjectType: string; event: string }) => [
-        entry.subjectType,
-        entry.event,
-      ]),
-    ).toEqual([
+    expect(body.data.map((entry) => [entry.subjectType, entry.event])).toEqual([
       ["application", "created"],
       ["application-document", "created"],
       ["application-document", "deleted"],
       ["application", "submitted"],
     ]);
-    expect(body.data[0].causer).toEqual({ id: maria.id, name: "Test" });
+    expect(body.data[0]?.causer).toEqual({ id: maria.id, name: "Test" });
     expect(JSON.stringify(body)).not.toMatch(/"path"|password/);
 
     for (const method of ["post", "patch", "delete"] as const) {

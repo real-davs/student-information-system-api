@@ -22,7 +22,7 @@ import {
 } from "../../audit-log/audit.service.js";
 import { auditEvent } from "../../lib/enums/audit-event.js";
 import { auditSubjectType } from "../../lib/enums/audit-subject-type.js";
-import { ApplicationDocument } from "./entities/application-document.entity.js";
+import type { ApplicationDocument } from "./entities/application-document.entity.js";
 
 const toApplicationDocument = ({
   id,
@@ -69,6 +69,7 @@ type CreateApplicationDocumentInput = Pick<
 type UpdateApplicationDocumentInput = { id: string } & Partial<
   Pick<ApplicationDocument, "type" | "remarks">
 >;
+import { defined } from "../../lib/utils.js";
 
 /** `requireOpen` refuses the write unless the application is a draft. */
 type WriteOptions = { requireOpen: boolean };
@@ -125,7 +126,7 @@ export class ApplicationDocumentsRepository {
       (tx) => {
         requireDraft(tx, applicationId);
 
-        const row = tx
+        const rows = tx
           .insert(applicationDocuments)
           .values({
             applicationId,
@@ -139,7 +140,8 @@ export class ApplicationDocumentsRepository {
             uploadedAt: new Date(uploadedAt),
           })
           .returning()
-          .all()[0];
+          .all();
+        const row = defined(rows[0]);
         this.record(tx, row, {
           event: auditEvent.Created,
           description: "Uploaded application document",
@@ -167,7 +169,7 @@ export class ApplicationDocumentsRepository {
     );
     const toApplicant = eq(applications.applicantId, applicants.id);
 
-    const [rows, [{ total }]] = await Promise.all([
+    const [rows, totals] = await Promise.all([
       this.database
         .select(getColumns(applicationDocuments))
         .from(applicationDocuments)
@@ -187,7 +189,7 @@ export class ApplicationDocumentsRepository {
 
     return toPage(
       rows.map((row) => toApplicationDocument(row)),
-      total,
+      defined(totals[0]).total,
       window,
     );
   }
@@ -232,12 +234,13 @@ export class ApplicationDocumentsRepository {
         const current = findForWrite(tx, id, options);
         if (!current) return null;
 
-        const row = tx
+        const rows = tx
           .update(applicationDocuments)
           .set({ type, remarks })
           .where(eq(applicationDocuments.id, id))
           .returning()
-          .all()[0];
+          .all();
+        const row = defined(rows[0]);
         this.record(tx, row, {
           event: auditEvent.Updated,
           description: "Updated application document",

@@ -25,7 +25,7 @@ export const auditing = () => {
             emailVerifiedAt: null,
             roles: [],
           },
-        } as Parameters<typeof context.run>[0],
+        },
         fn,
       ),
   };

@@ -49,9 +49,7 @@ const findRow = (
   tx: Transaction,
   table: SQLiteTable & { id: SQLiteColumn },
   id: string,
-) =>
-  tx.select().from(table).where(eq(table.id, id)).get() as
-    Record<string, unknown> | undefined;
+) => tx.select().from(table).where(eq(table.id, id)).get();
 
 /** Sets `deletedAt`. An already deleted record counts as missing. */
 export const softDelete = (
@@ -61,7 +59,7 @@ export const softDelete = (
 ): boolean =>
   tx
     .update(table)
-    .set({ deletedAt: new Date() } as never)
+    .set({ deletedAt: new Date() })
     .where(and(eq(table.id, id), notDeleted(table)))
     .returning({ id: table.id })
     .all().length > 0;
@@ -74,10 +72,7 @@ export const restore = (
 ): boolean => {
   if (!findRow(tx, table, id)) return false;
 
-  tx.update(table)
-    .set({ deletedAt: null } as never)
-    .where(eq(table.id, id))
-    .run();
+  tx.update(table).set({ deletedAt: null }).where(eq(table.id, id)).run();
   return true;
 };
 
@@ -94,7 +89,7 @@ export const forceDelete = (
   const row = findRow(tx, table, id);
   if (!row) return false;
 
-  if (row.deletedAt === null) {
+  if (row["deletedAt"] === null) {
     throw new RuleViolation(
       ruleCode.RecordNotDeleted,
       "Delete the record before deleting it for good.",
@@ -118,7 +113,7 @@ export const deactivate = (
   if (!findRow(tx, table, id)) return false;
 
   tx.update(table)
-    .set({ deactivatedAt: new Date() } as never)
+    .set({ deactivatedAt: new Date() })
     .where(and(eq(table.id, id), isNull(table.deactivatedAt)))
     .run();
   return true;
@@ -131,10 +126,7 @@ export const activate = (
 ): boolean => {
   if (!findRow(tx, table, id)) return false;
 
-  tx.update(table)
-    .set({ deactivatedAt: null } as never)
-    .where(eq(table.id, id))
-    .run();
+  tx.update(table).set({ deactivatedAt: null }).where(eq(table.id, id)).run();
   return true;
 };
 

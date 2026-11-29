@@ -9,6 +9,8 @@ import { configureApp } from "../src/app.setup.js";
 import { UsersRepository } from "../src/users/users.repository.js";
 import type { User } from "../src/users/users.schema.js";
 import { createTestDatabase } from "./helpers/test-database.js";
+import { defined } from "../src/lib/utils.js";
+import { idOf, tokenBody } from "./helpers/body.js";
 
 /** Stands in for the users table: the real repository is covered by its own spec. */
 class InMemoryUsers {
@@ -45,7 +47,7 @@ class InMemoryUsers {
   }
 
   async updatePasswordHash(id: string, passwordHash: string) {
-    this.rows.get(id)!.password = passwordHash;
+    defined(this.rows.get(id)).password = passwordHash;
   }
 
   async markEmailVerified(id: string, email: string) {
@@ -133,7 +135,7 @@ describe("Auth (e2e)", () => {
   const tokenFrom = (path: string, to = email) =>
     vi
       .waitFor(() => mailbox.assertSent({ to }).link(path))
-      .then((link) => link.searchParams.get("token")!);
+      .then((link) => defined(link.searchParams.get("token")));
 
   it("rejects /me without a session", async () => {
     await request(app.getHttpServer()).get("/api/v1/me").expect(401);
@@ -145,18 +147,20 @@ describe("Auth (e2e)", () => {
       lastName: "Lovelace",
       email: "nope",
       password,
-    }).expect(400);
-    await post("auth/email/verify", {}).expect(400);
+    }).expect(422);
+    await post("auth/email/verify", {}).expect(422);
   });
 
   it("issues a bearer token and revokes it on logout", async () => {
-    const { body, headers } = await login().expect(200);
+    const response = await login().expect(200);
+    const { headers } = response;
+    const body = tokenBody(response);
 
     expect(body).toEqual({
-      token: expect.any(String),
-      expiresAt: expect.any(String),
+      token: expect.any(String) as unknown,
+      expiresAt: expect.any(String) as unknown,
       user: {
-        id: expect.any(String),
+        id: expect.any(String) as unknown,
         name: "Ada",
         email,
         emailVerifiedAt: null,
@@ -185,7 +189,7 @@ describe("Auth (e2e)", () => {
     }).expect(201);
 
     expect(registration.body).toEqual({
-      id: expect.any(String),
+      id: expect.any(String) as unknown,
       name: "Grace Hopper",
       email: grace,
       emailVerifiedAt: null,
@@ -194,10 +198,9 @@ describe("Auth (e2e)", () => {
     expect(registration.headers["set-cookie"]).toBeUndefined();
     const verification = await tokenFrom("/verify-email", grace);
 
-    const { body } = await post("auth/sign-in", {
-      email: grace,
-      password,
-    }).expect(200);
+    const body = tokenBody(
+      await post("auth/sign-in", { email: grace, password }).expect(200),
+    );
     const authorization = `Bearer ${body.token}`;
     const users = () =>
       request(app.getHttpServer())
@@ -214,18 +217,18 @@ describe("Auth (e2e)", () => {
     // Listing every account is for admins.
     await users().expect(403);
 
-    const ada = (await app.get(UsersRepository).findByEmail(email))!;
+    const ada = defined(await app.get(UsersRepository).findByEmail(email));
     await rename(ada.id, { email: "taken-over@example.com" }).expect(403);
     await expect(
       app.get(UsersRepository).findById(ada.id),
     ).resolves.toMatchObject({ email });
 
-    const renamed = await rename(registration.body.id, {
+    const renamed = await rename(idOf(registration), {
       firstName: "Grace",
       middleName: "Brewster",
       lastName: "Hopper",
     }).expect(200);
-    expect(renamed.body.name).toBe("Grace Brewster Hopper");
+    expect(renamed.body).toMatchObject({ name: "Grace Brewster Hopper" });
   });
 
   it("lets a user delete only their own account", async () => {
@@ -241,21 +244,21 @@ describe("Auth (e2e)", () => {
       token: await tokenFrom("/verify-email", linus),
     }).expect(200);
 
-    const { body } = await post("auth/sign-in", credentials).expect(200);
+    const body = tokenBody(await post("auth/sign-in", credentials).expect(200));
     const remove = (id: string) =>
       request(app.getHttpServer())
         .delete(`/api/v1/users/${id}`)
         .set("Authorization", `Bearer ${body.token}`);
 
-    const ada = (await app.get(UsersRepository).findByEmail(email))!;
+    const ada = defined(await app.get(UsersRepository).findByEmail(email));
     await remove(ada.id).expect(403);
     await expect(
       app.get(UsersRepository).findById(ada.id),
     ).resolves.not.toBeNull();
 
-    await remove(registration.body.id).expect(204);
+    await remove(idOf(registration)).expect(204);
     await expect(
-      app.get(UsersRepository).findById(registration.body.id),
+      app.get(UsersRepository).findById(idOf(registration)),
     ).resolves.toBeNull();
 
     // Neither the old token nor the password works any more.
@@ -264,7 +267,7 @@ describe("Auth (e2e)", () => {
   });
 
   it("verified the email address", async () => {
-    const { body } = await login().expect(200);
+    const body = tokenBody(await login().expect(200));
 
     await post("auth/email/verification-notification")
       .set("Authorization", `Bearer ${body.token}`)
@@ -276,7 +279,7 @@ describe("Auth (e2e)", () => {
   });
 
   it("resets a forgotten password and ends older sessions", async () => {
-    const { body } = await login().expect(200);
+    const body = tokenBody(await login().expect(200));
 
     await me(body.token).expect(200);
 

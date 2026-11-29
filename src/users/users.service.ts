@@ -1,12 +1,12 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { CreateUserDto } from "./dto/create-user.dto.js";
-import { UpdateUserDto } from "./dto/update-user.dto.js";
+import type { CreateUserDto } from "./dto/create-user.dto.js";
+import type { UpdateUserDto } from "./dto/update-user.dto.js";
 import { UsersRepository } from "./users.repository.js";
-import { User } from "./users.schema.js";
+import type { User } from "./users.schema.js";
 import { PasswordHasher } from "@nestjs/authentication";
 import type { ListQuery, Page } from "../lib/list-query.js";
 import { usersList } from "./users.list.js";
-import { fullName, type NameParts } from "../lib/utils.js";
+import { fullName } from "../lib/utils.js";
 
 @Injectable()
 export class UsersService {
@@ -40,10 +40,11 @@ export class UsersService {
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
     const { email, ...nameParts } = updateUserDto;
     // updateUserSchema requires the last name whenever the first is sent.
+    const { firstName, lastName } = nameParts;
     const name =
-      nameParts.firstName === undefined
+      firstName === undefined || lastName === undefined
         ? undefined
-        : fullName(nameParts as NameParts);
+        : fullName({ ...nameParts, firstName, lastName });
     const user = await this.usersRepository.update({ id, email, name });
 
     if (user === null) throw new NotFoundException();

@@ -1,6 +1,6 @@
 import {
-  BadRequestException,
   StandardSchemaValidationPipe,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import z from "zod";
 import { validationException } from "./validation-errors.js";
@@ -13,13 +13,13 @@ describe("validationException", () => {
   const rejection = (schema: z.ZodType, value: unknown) =>
     pipe
       .transform(value, { type: "body", schema } as never)
-      .then(() => expect.fail("expected a 400"))
+      .then(() => expect.fail("expected a 422"))
       .catch((error: unknown) => {
-        expect(error).toBeInstanceOf(BadRequestException);
-        return (error as BadRequestException).getResponse();
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        return (error as UnprocessableEntityException).getResponse();
       });
 
-  it("keeps the flat message list and adds errors by field path", async () => {
+  it("lists each error with its field path", async () => {
     const schema = z.object({
       password: z.string().min(8, "Too short"),
       address: z.object({ city: z.string("Required") }),
@@ -28,20 +28,23 @@ describe("validationException", () => {
     await expect(
       rejection(schema, { password: "short", address: {} }),
     ).resolves.toEqual({
-      statusCode: 400,
-      error: "Bad Request",
-      message: ["password: Too short", "address.city: Required"],
-      errors: { password: ["Too short"], "address.city": ["Required"] },
+      message: "Validation failed",
+      errors: [
+        { path: "password", message: "Too short" },
+        { path: "address.city", message: "Required" },
+      ],
     });
   });
 
-  it('puts an issue about the whole value under ""', async () => {
+  it("gives an issue about the whole value no field path", async () => {
     const body = await rejection(z.object({}).strict(), { extra: 1 });
 
-    expect(body).toMatchObject({ errors: { "": [expect.any(String)] } });
+    expect(body).toMatchObject({
+      errors: [{ path: expect.toBeOneOf([undefined, ""]) as unknown }],
+    });
   });
 
-  it("groups several messages for one field", async () => {
+  it("keeps every message for one field", async () => {
     const schema = z.object({
       name: z
         .string()
@@ -50,7 +53,10 @@ describe("validationException", () => {
     });
 
     await expect(rejection(schema, { name: "A" })).resolves.toMatchObject({
-      errors: { name: ["Too short", "Lowercase only"] },
+      errors: [
+        { path: "name", message: "Too short" },
+        { path: "name", message: "Lowercase only" },
+      ],
     });
   });
 });

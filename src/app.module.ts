@@ -1,5 +1,5 @@
-import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
-import { APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { HealthModule } from "./health/health.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { AuthModule } from "./auth/auth.module.js";
@@ -32,7 +32,6 @@ import databaseConfig from "./config/database.js";
 import storageConfig from "./config/storage.js";
 import { StorageModule } from "@nestjs/storage";
 import { createStorageOptions } from "./storage/storage.config.js";
-import { validationException } from "./lib/validation-errors.js";
 
 @Module({
   imports: [
@@ -54,7 +53,8 @@ import { validationException } from "./lib/validation-errors.js";
         ttl: minutes(15),
         limit: 5,
         skipIf: (context) => !accountEmail(context.switchToHttp().getRequest()),
-        getTracker: (req) => `${accountEmail(req)}|${normalizeIp(req.ip)}`,
+        getTracker: (req) =>
+          `${accountEmail(req)}|${normalizeIp(String(req["ip"]))}`,
       },
     ]),
     MailModule.forRoot({
@@ -65,7 +65,7 @@ import { validationException } from "./lib/validation-errors.js";
         dir: join(import.meta.dirname, "mail/templates"),
         layout: "layout",
         // Development reads the files for every mail, so edits show up without a restart
-        cache: process.env.NODE_ENV === "production",
+        cache: process.env["NODE_ENV"] === "production",
       }),
       from: "Student Information System <student.information.system@example.com>",
     }),
@@ -73,7 +73,7 @@ import { validationException } from "./lib/validation-errors.js";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const appUrl = config.getOrThrow<string>("APP_URL");
+        const appUrl = config.getOrThrow<string>("app.url");
 
         return {
           session: {
@@ -108,15 +108,6 @@ import { validationException } from "./lib/validation-errors.js";
     ApplicationsModule,
     ApplicationDocumentsModule,
   ],
-  providers: [
-    // Registered here rather than in main.ts, so tests get it too
-    {
-      provide: APP_PIPE,
-      useValue: new StandardSchemaValidationPipe({
-        exceptionFactory: validationException,
-      }),
-    },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-  ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

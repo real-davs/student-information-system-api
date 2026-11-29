@@ -21,7 +21,7 @@
     "types:check": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
-    "lint": "oxlint src/ tests/",
+    "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
@@ -61,6 +61,7 @@
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
     "supertest": "^7.3.2",
+    "tsrs": "7.1.0-beta.tsrs5",
     "typescript": "^6.0.2",
     "unplugin-swc": "^2.0.0",
     "vitest": "^5.1.1"

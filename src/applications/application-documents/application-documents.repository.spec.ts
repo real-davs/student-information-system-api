@@ -10,6 +10,7 @@ import {
   seedUser,
 } from "../../../tests/helpers/seed.js";
 import { ApplicationDocumentsRepository } from "./application-documents.repository.js";
+import { RuleViolation } from "../../lib/rule-violation.js";
 
 describe("ApplicationDocumentsRepository", () => {
   const { audit, asUser } = auditing();
@@ -60,7 +61,7 @@ describe("ApplicationDocumentsRepository", () => {
 
     expect(created).toEqual({
       ...returned,
-      id: expect.any(String),
+      id: expect.any(String) as unknown,
       verifiedAt: null,
     });
     await expect(rows(repository.findAll(everything()))).resolves.toEqual([
@@ -216,14 +217,16 @@ describe("ApplicationDocumentsRepository", () => {
 
     it("logs nothing when the application has left draft", async () => {
       const created = await repository.create(input);
-      await testDatabase.database.$client.exec(
+      testDatabase.database.$client.exec(
         `update applications set status = 'submitted' where id = '${input.applicationId}'`,
       );
 
       await expect(
         repository.update({ id: created.id, remarks: "x" }, open),
-      ).rejects.toThrow();
-      await expect(repository.delete(created.id, open)).rejects.toThrow();
+      ).rejects.toThrow(RuleViolation);
+      await expect(repository.delete(created.id, open)).rejects.toThrow(
+        RuleViolation,
+      );
 
       expect(entries().map((entry) => entry.event)).toEqual(["created"]);
     });

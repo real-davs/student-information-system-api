@@ -6,7 +6,7 @@ import { UsersRepository } from "./users.repository.js";
 import type { User } from "./users.schema.js";
 
 /** Roles that reach other people's records. */
-const STAFF: RoleEnum[] = [role.Registrar, role.Admin];
+const STAFF: ReadonlySet<RoleEnum> = new Set([role.Registrar, role.Admin]);
 
 /** Shared by the role routes and the `roles:grant` script. */
 @Injectable()
@@ -17,7 +17,7 @@ export class UserRolesService {
     const user = await this.find(id);
 
     // Anyone can sign up with any address, so staff must prove they own theirs.
-    if (STAFF.includes(granted) && !user.emailVerifiedAt) {
+    if (STAFF.has(granted) && !user.emailVerifiedAt) {
       throw new RuleViolation(
         ruleCode.EmailNotVerified,
         `Verify the email address before granting ${granted}.`,

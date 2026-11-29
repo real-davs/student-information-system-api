@@ -10,6 +10,7 @@ import {
   toPage,
 } from "../lib/list-query.js";
 import type { AuditLogEntry } from "./entities/audit-log-entry.entity.js";
+import { defined } from "../lib/utils.js";
 
 /** Reads only: entries are written by AuditService, inside each write. */
 @Injectable()
@@ -17,7 +18,7 @@ export class AuditLogRepository {
   constructor(@InjectDrizzle() private readonly database: Database) {}
 
   async findAll(window: ListWindow<"causer">): Promise<Page<AuditLogEntry>> {
-    const [rows, [{ total }]] = await Promise.all([
+    const [rows, totals] = await Promise.all([
       this.database
         .select({
           entry: getColumns(auditLog),
@@ -41,7 +42,7 @@ export class AuditLogRepository {
         createdAt: entry.createdAt.toISOString(),
         ...(window.include.has("causer") && { causer }),
       })),
-      total,
+      defined(totals[0]).total,
       window,
     );
   }
