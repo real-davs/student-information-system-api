@@ -103,7 +103,14 @@ describe('Authorization (e2e)', () => {
     const { token } = await account('new@example.com', { verified: false });
 
     await call('get', 'me', token).expect(200);
-    await call('get', 'auth/user', token).expect(200);
+    await call('get', 'auth/user', token)
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toHaveProperty(
+          'permissions',
+          expect.arrayContaining(['applications.viewOwn']),
+        ),
+      );
     await call('post', 'auth/email/verification-notification', token).expect(202);
     for (const path of [...RECORD_ROUTES, 'users']) {
       await call('get', path, token).expect(403);

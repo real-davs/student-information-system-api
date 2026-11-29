@@ -1,6 +1,5 @@
 import type { User } from '../users/users.schema.js';
-import { hasRole } from '../users/has-role.js';
-import { role } from './enums/role.js';
+import { can } from './permissions.js';
 
 /** What the policies need to know about a record. Never part of a response. */
 export type RecordAccess = {
@@ -16,21 +15,31 @@ export type RecordAccess = {
 /** A record together with its access facts. */
 export type Guarded<T> = { record: T; access: RecordAccess };
 
-export const isAdmin = (user: User | null) => hasRole(user, role.Admin);
+/** The resources whose records have an owner. */
+export type OwnedResource = 'applicants' | 'applications' | 'applicationDocuments';
 
-export const isApplicant = (user: User | null) => hasRole(user, role.Applicant);
+export const owns = (user: User | null, access: RecordAccess) => user?.id === access.ownerId;
 
-/** Staff who read everyone's records. */
-export const isStaff = (user: User | null) => isAdmin(user) || hasRole(user, role.Registrar);
+/** Whether the caller may do it to some record: anyone's, or their own. */
+export const canSome = (
+  user: User | null,
+  resource: OwnedResource,
+  ability: 'view' | 'update' | 'delete',
+) => can(user, `${resource}.${ability}`) || can(user, `${resource}.${ability}Own`);
 
-export const ownsAsApplicant = (user: User | null, access: RecordAccess) =>
-  isApplicant(user) && user?.id === access.ownerId;
+export const canView = (user: User | null, resource: OwnedResource, access: RecordAccess) =>
+  can(user, `${resource}.view`) || (owns(user, access) && can(user, `${resource}.viewOwn`));
 
-export const canView = (user: User | null, access: RecordAccess) =>
-  isStaff(user) || ownsAsApplicant(user, access);
-
-export const canChange = (user: User | null, access: RecordAccess) =>
-  isAdmin(user) || (access.open && ownsAsApplicant(user, access));
+/** On their own record, only while it's open. */
+export const canChange = (
+  user: User | null,
+  resource: OwnedResource,
+  ability: 'update' | 'delete',
+  access: RecordAccess,
+) =>
+  can(user, `${resource}.${ability}`) ||
+  (access.open && owns(user, access) && can(user, `${resource}.${ability}Own`));
 
 /** Whose records a list may include: `undefined` means everyone's. */
-export const listScope = (user: User) => (isStaff(user) ? undefined : user.id);
+export const listScope = (user: User, resource: OwnedResource) =>
+  can(user, `${resource}.view`) ? undefined : user.id;

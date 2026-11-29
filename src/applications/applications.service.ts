@@ -8,7 +8,8 @@ import type { CreateApplicationDto } from './dto/create-application.dto.js';
 import type { UpdateApplicationDto } from './dto/update-application.dto.js';
 import type { Application } from './entities/application.entity.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { isAdmin, listScope } from '../lib/record-access.js';
+import { can } from '../lib/permissions.js';
+import { listScope } from '../lib/record-access.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { ApplicationPolicy } from './application.policy.js';
 import { type ApplicationListItem, applicationsList } from './applications.list.js';
@@ -44,7 +45,7 @@ export class ApplicationsService {
 
     return this.applicationsRepository.findAll(
       applicationsList.window(query, user),
-      listScope(user),
+      listScope(user, 'applications'),
     );
   }
 
@@ -60,7 +61,7 @@ export class ApplicationsService {
     return this.found(
       await this.applicationsRepository.update(
         { id, ...updateApplicationDto },
-        { requireOpen: !isAdmin(user) },
+        { requireOpen: !can(user, 'applications.update') },
       ),
     );
   }
@@ -85,7 +86,7 @@ export class ApplicationsService {
     await this.authorization.authorize(ApplicationPolicy, 'delete', user, access);
 
     const deleted = await this.applicationsRepository.delete(id, {
-      requireOpen: !isAdmin(user),
+      requireOpen: !can(user, 'applications.delete'),
     });
 
     if (!deleted) throw new NotFoundException();

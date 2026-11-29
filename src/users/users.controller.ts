@@ -80,7 +80,7 @@ export class UsersController {
   @ApiRuleViolations(ruleCode.CannotDeactivateSelf)
   @Post(':id/deactivate')
   @HttpCode(200)
-  @Can(UserPolicy, 'manageStatus')
+  @Can(UserPolicy, 'deactivate')
   deactivate(@Param('id') id: string, @CurrentUser() caller: User) {
     return this.usersService.deactivate(id, caller);
   }
@@ -88,7 +88,7 @@ export class UsersController {
   @ApiOkResponse({ standardSchema: userSchema })
   @Post(':id/activate')
   @HttpCode(200)
-  @Can(UserPolicy, 'manageStatus')
+  @Can(UserPolicy, 'activate')
   activate(@Param('id') id: string) {
     return this.usersService.activate(id);
   }
@@ -96,7 +96,7 @@ export class UsersController {
   @ApiOkResponse({ standardSchema: userSchema })
   @ApiRuleViolations(ruleCode.EmailNotVerified)
   @Put(':id/roles/:role')
-  @Can(UserPolicy, 'manageRoles')
+  @Can(UserPolicy, 'assignRole')
   grantRole(@Param('id') id: string, @Param('role', { schema: roleParam }) granted: RoleEnum) {
     return this.userRolesService.grant(id, granted);
   }
@@ -104,7 +104,7 @@ export class UsersController {
   @ApiOkResponse({ standardSchema: userSchema })
   @ApiRuleViolations(ruleCode.LastAdmin)
   @Delete(':id/roles/:role')
-  @Can(UserPolicy, 'manageRoles')
+  @Can(UserPolicy, 'assignRole')
   revokeRole(@Param('id') id: string, @Param('role', { schema: roleParam }) revoked: RoleEnum) {
     return this.userRolesService.revoke(id, revoked);
   }

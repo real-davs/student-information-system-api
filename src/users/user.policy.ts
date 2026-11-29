@@ -1,36 +1,35 @@
 import { Policy } from '@nestjs/authorization';
 import type { User } from './users.schema.js';
-import { role } from '../lib/enums/role.js';
-import { hasRole } from './has-role.js';
+import { can } from '../lib/permissions.js';
 
 @Policy()
 export class UserPolicy {
   create(user: User | null) {
-    return hasRole(user, role.Admin);
+    return can(user, 'users.create');
   }
 
   list(user: User | null) {
-    return hasRole(user, role.Admin);
+    return can(user, 'users.view');
   }
 
+  /** Everyone reaches their own account. */
   view(user: User | null, id: string) {
-    return this.selfOrAdmin(user, id);
+    return user?.id === id || can(user, 'users.view');
   }
 
   update(user: User | null, id: string) {
-    return this.selfOrAdmin(user, id);
+    return user?.id === id || can(user, 'users.update');
   }
 
-  manageRoles(user: User | null) {
-    return hasRole(user, role.Admin);
+  assignRole(user: User | null) {
+    return can(user, 'users.assignRole');
   }
 
-  /** Deactivate and activate. */
-  manageStatus(user: User | null) {
-    return hasRole(user, role.Admin);
+  activate(user: User | null) {
+    return can(user, 'users.activate');
   }
 
-  private selfOrAdmin(user: User | null, id: string) {
-    return user?.id === id || hasRole(user, role.Admin);
+  deactivate(user: User | null) {
+    return can(user, 'users.deactivate');
   }
 }

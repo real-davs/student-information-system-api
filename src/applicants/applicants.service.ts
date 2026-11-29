@@ -6,7 +6,8 @@ import type { User } from '../users/users.schema.js';
 import type { CreateApplicantDto } from './dto/create-applicant.dto.js';
 import type { UpdateApplicantDto } from './dto/update-applicant.dto.js';
 import type { Applicant } from './entities/applicant.entity.js';
-import { isAdmin, listScope } from '../lib/record-access.js';
+import { can } from '../lib/permissions.js';
+import { listScope } from '../lib/record-access.js';
 import { ApplicantPolicy } from './applicant.policy.js';
 import { type ApplicantListItem, applicantsList } from './applicants.list.js';
 import { ApplicantsRepository } from './applicants.repository.js';
@@ -30,7 +31,10 @@ export class ApplicantsService {
   findAll(query: ListQuery): Promise<Page<ApplicantListItem>> {
     const user = this.user();
 
-    return this.applicantsRepository.findAll(applicantsList.window(query, user), listScope(user));
+    return this.applicantsRepository.findAll(
+      applicantsList.window(query, user),
+      listScope(user, 'applicants'),
+    );
   }
 
   async findOne(id: string): Promise<Applicant> {
@@ -44,7 +48,7 @@ export class ApplicantsService {
 
     const applicant = await this.applicantsRepository.update(
       { id, ...updateApplicantDto },
-      { requireOpen: !isAdmin(user) },
+      { requireOpen: !can(user, 'applicants.update') },
     );
 
     if (applicant === null) throw new NotFoundException();
@@ -58,7 +62,7 @@ export class ApplicantsService {
     await this.authorization.authorize(ApplicantPolicy, 'delete', user, access);
 
     const deleted = await this.applicantsRepository.delete(id, {
-      requireOpen: !isAdmin(user),
+      requireOpen: !can(user, 'applicants.delete'),
     });
 
     if (!deleted) throw new NotFoundException();
