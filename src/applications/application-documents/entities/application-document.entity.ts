@@ -5,7 +5,7 @@ import { applicationDocumentStatus } from "../../../lib/enums/application-docume
 export const applicationDocument = z
   .object({
     id: z.uuid(),
-    //   applicationId: z.uuid(),
+    applicationId: z.uuid(),
     type: z.enum(applicationDocumentType),
     originalName: z.string(),
     mimeType: z.string(),

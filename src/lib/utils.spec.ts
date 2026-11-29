@@ -1,5 +1,11 @@
 import { ConflictException } from "@nestjs/common";
-import { hasChanges, normalizeEmail, rejectDuplicateEmail } from "./utils.js";
+import {
+  hasChanges,
+  isUniqueViolation,
+  normalizeEmail,
+  rejectDuplicateEmail,
+  rejectReferenced,
+} from "./utils.js";
 
 describe("normalizeEmail", () => {
   it("trims and lowercases", () => {
@@ -33,6 +39,43 @@ describe("rejectDuplicateEmail", () => {
 
   it("rethrows a value that has no error code", () => {
     expect(() => rejectDuplicateEmail(null)).toThrow();
+  });
+});
+
+describe("isUniqueViolation", () => {
+  const error = new Error("Failed query", {
+    cause: Object.assign(
+      new Error("UNIQUE constraint failed: applicants.user_id"),
+      { errcode: 2067 },
+    ),
+  });
+
+  it("can ask about one column", () => {
+    expect(isUniqueViolation(error)).toBe(true);
+    expect(isUniqueViolation(error, "applicants.user_id")).toBe(true);
+    expect(isUniqueViolation(error, "applicants.email")).toBe(false);
+  });
+});
+
+describe("rejectReferenced", () => {
+  const failure = (errcode: number, message: string) =>
+    new Error("Failed query", {
+      cause: Object.assign(new Error(message), { errcode }),
+    });
+
+  // 1811 is what `on delete restrict` raises.
+  it.each([787, 1811])("turns foreign key error %i into a conflict", (code) => {
+    expect(() =>
+      rejectReferenced("In use")(
+        failure(code, "FOREIGN KEY constraint failed"),
+      ),
+    ).toThrow(ConflictException);
+  });
+
+  it("leaves another trigger's error alone", () => {
+    const error = failure(1811, "no deletes on Sundays");
+
+    expect(() => rejectReferenced("In use")(error)).toThrow(error);
   });
 });
 

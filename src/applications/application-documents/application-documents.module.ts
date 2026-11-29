@@ -1,3 +1,4 @@
+import { ApplicationDocumentPolicy } from "./application-document.policy.js";
 import { Module } from "@nestjs/common";
 import { ApplicationDocumentsController } from "./application-documents.controller.js";
 import { ApplicationDocumentsService } from "./application-documents.service.js";
@@ -5,6 +6,10 @@ import { ApplicationDocumentsRepository } from "./application-documents.reposito
 
 @Module({
   controllers: [ApplicationDocumentsController],
-  providers: [ApplicationDocumentsService, ApplicationDocumentsRepository],
+  providers: [
+    ApplicationDocumentPolicy,
+    ApplicationDocumentsService,
+    ApplicationDocumentsRepository,
+  ],
 })
 export class ApplicationDocumentsModule {}

@@ -1,12 +1,18 @@
+import { ConflictException } from "@nestjs/common";
 import { applicationDocuments } from "../../database/schema.js";
 import { createTestDatabase } from "../../../tests/helpers/test-database.js";
+import {
+  seedApplicant,
+  seedApplication,
+  seedUser,
+} from "../../../tests/helpers/seed.js";
 import { ApplicationDocumentsRepository } from "./application-documents.repository.js";
 
 describe("ApplicationDocumentsRepository", () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicationDocumentsRepository;
 
-  const input = {
+  const fields = {
     type: "identification" as const,
     remarks: null,
     originalName: "id.pdf",
@@ -17,6 +23,10 @@ describe("ApplicationDocumentsRepository", () => {
     uploadedAt: "2026-11-27T08:00:00.000Z",
   };
   const missingId = "00000000-0000-4000-8000-000000000000";
+  const open = { requireOpen: true };
+  const any = { requireOpen: false };
+  let ownerId: string;
+  let input: typeof fields & { applicationId: string };
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
@@ -25,6 +35,12 @@ describe("ApplicationDocumentsRepository", () => {
 
   beforeEach(async () => {
     await testDatabase.clear();
+    ownerId = await seedUser(testDatabase.database);
+    const applicantId = await seedApplicant(testDatabase.database, ownerId);
+    input = {
+      ...fields,
+      applicationId: await seedApplication(testDatabase.database, applicantId),
+    };
   });
 
   afterAll(async () => {
@@ -41,7 +57,10 @@ describe("ApplicationDocumentsRepository", () => {
       verifiedAt: null,
     });
     await expect(repository.findAll()).resolves.toEqual([created]);
-    await expect(repository.findById(created.id)).resolves.toEqual(created);
+    await expect(repository.findById(created.id)).resolves.toEqual({
+      record: created,
+      access: { ownerId, open: true },
+    });
     await expect(
       testDatabase.database
         .select({ path: applicationDocuments.path })
@@ -53,14 +72,17 @@ describe("ApplicationDocumentsRepository", () => {
     const created = await repository.create(input);
 
     await expect(
-      repository.update({ id: created.id, type: "photo", remarks: "Blurry" }),
+      repository.update(
+        { id: created.id, type: "photo", remarks: "Blurry" },
+        any,
+      ),
     ).resolves.toEqual({ ...created, type: "photo", remarks: "Blurry" });
   });
 
   it("returns null when the document does not exist", async () => {
     await expect(repository.findById(missingId)).resolves.toBeNull();
     await expect(
-      repository.update({ id: missingId, remarks: "x" }),
+      repository.update({ id: missingId, remarks: "x" }, any),
     ).resolves.toBeNull();
   });
 
@@ -77,7 +99,40 @@ describe("ApplicationDocumentsRepository", () => {
   it("reports whether a delete removed a row", async () => {
     const { id } = await repository.create(input);
 
-    await expect(repository.delete(id)).resolves.toBe(true);
-    await expect(repository.delete(id)).resolves.toBe(false);
+    await expect(repository.delete(id, any)).resolves.toBe(true);
+    await expect(repository.delete(id, any)).resolves.toBe(false);
+  });
+
+  it("lists only the documents of one owner when asked to", async () => {
+    const mine = await repository.create(input);
+    const otherApplicant = await seedApplicant(testDatabase.database);
+    await repository.create({
+      ...input,
+      applicationId: await seedApplication(
+        testDatabase.database,
+        otherApplicant,
+      ),
+    });
+
+    await expect(repository.findAll()).resolves.toHaveLength(2);
+    await expect(repository.findAll(ownerId)).resolves.toEqual([mine]);
+  });
+
+  // The service saw a draft, then it was submitted before the write.
+  it("refuses draft-only writes once the application is submitted", async () => {
+    const created = await repository.create(input);
+    testDatabase.database.$client.exec(
+      "update applications set status = 'submitted'",
+    );
+
+    await expect(repository.create(input)).rejects.toThrow(ConflictException);
+    await expect(
+      repository.update({ id: created.id, remarks: "x" }, open),
+    ).rejects.toThrow(ConflictException);
+    await expect(repository.delete(created.id, open)).rejects.toThrow(
+      ConflictException,
+    );
+    await expect(repository.findAll()).resolves.toEqual([created]);
+    await expect(repository.delete(created.id, any)).resolves.toBe(true);
   });
 });

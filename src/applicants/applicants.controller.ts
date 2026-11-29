@@ -1,6 +1,6 @@
 import { Authenticate } from "@nestjs/authentication";
 import { Can } from "@nestjs/authorization";
-import { ApplicantRecordsPolicy } from "../auth/applicant-records.policy.js";
+import { ApplicantPolicy } from "./applicant.policy.js";
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -29,13 +29,13 @@ import z from "zod";
 
 @ApiBearerAuth()
 @Authenticate({ verifiedEmail: true })
-@Can(ApplicantRecordsPolicy, "manage")
 @Controller("applicants")
 export class ApplicantsController {
   constructor(private readonly applicantsService: ApplicantsService) {}
 
   @ApiCreatedResponse({ standardSchema: applicant })
   @Post()
+  @Can(ApplicantPolicy, "create")
   create(
     @Body({ schema: createApplicantSchema })
     createApplicantDto: CreateApplicantDto,
@@ -45,18 +45,21 @@ export class ApplicantsController {
 
   @ApiOkResponse({ standardSchema: z.array(applicant) })
   @Get()
+  @Can(ApplicantPolicy, "read")
   findAll() {
     return this.applicantsService.findAll();
   }
 
   @ApiOkResponse({ standardSchema: applicant })
   @Get(":id")
+  @Can(ApplicantPolicy, "read")
   findOne(@Param("id") id: string) {
     return this.applicantsService.findOne(id);
   }
 
   @ApiOkResponse({ standardSchema: applicant })
   @Patch(":id")
+  @Can(ApplicantPolicy, "change")
   update(
     @Param("id") id: string,
     @Body({ schema: updateApplicantSchema })
@@ -67,6 +70,7 @@ export class ApplicantsController {
 
   @ApiOkResponse()
   @Delete(":id")
+  @Can(ApplicantPolicy, "change")
   remove(@Param("id") id: string) {
     return this.applicantsService.remove(id);
   }

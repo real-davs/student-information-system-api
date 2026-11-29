@@ -1,37 +1,50 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
+import { AuthenticationContext } from "@nestjs/authentication";
+import { AuthorizationService } from "@nestjs/authorization";
 import { CreateApplicantDto } from "./dto/create-applicant.dto.js";
 import { UpdateApplicantDto } from "./dto/update-applicant.dto.js";
 import { ApplicantsRepository } from "./applicants.repository.js";
+import { ApplicantPolicy } from "./applicant.policy.js";
 import { Applicant } from "./entities/applicant.entity.js";
+import { isAdmin, listScope } from "../lib/record-access.js";
+import type { User } from "../users/users.schema.js";
 
 @Injectable()
 export class ApplicantsService {
-  constructor(private readonly applicantsRepository: ApplicantsRepository) {}
+  constructor(
+    private readonly applicantsRepository: ApplicantsRepository,
+    private readonly authorization: AuthorizationService,
+    private readonly context: AuthenticationContext<User>,
+  ) {}
 
-  async create(createApplicantDto: CreateApplicantDto): Promise<Applicant> {
-    return await this.applicantsRepository.create(createApplicantDto);
+  /** The profile belongs to whoever creates it. */
+  create(createApplicantDto: CreateApplicantDto): Promise<Applicant> {
+    return this.applicantsRepository.create({
+      ...createApplicantDto,
+      userId: this.user().id,
+    });
   }
 
-  async findAll(): Promise<Applicant[]> {
-    return await this.applicantsRepository.findAll();
+  findAll(): Promise<Applicant[]> {
+    return this.applicantsRepository.findAll(listScope(this.user()));
   }
 
   async findOne(id: string): Promise<Applicant> {
-    const applicant = await this.applicantsRepository.findById(id);
-
-    if (applicant === null) throw new NotFoundException();
-
-    return applicant;
+    return (await this.findVisible(id)).record;
   }
 
   async update(
     id: string,
     updateApplicantDto: UpdateApplicantDto,
   ): Promise<Applicant> {
-    const applicant = await this.applicantsRepository.update({
-      id,
-      ...updateApplicantDto,
-    });
+    const user = this.user();
+    const { access } = await this.findVisible(id);
+    await this.authorization.authorize(ApplicantPolicy, "update", user, access);
+
+    const applicant = await this.applicantsRepository.update(
+      { id, ...updateApplicantDto },
+      { requireOpen: !isAdmin(user) },
+    );
 
     if (applicant === null) throw new NotFoundException();
 
@@ -39,8 +52,37 @@ export class ApplicantsService {
   }
 
   async remove(id: string): Promise<void> {
-    const deleted = await this.applicantsRepository.delete(id);
+    const user = this.user();
+    const { access } = await this.findVisible(id);
+    await this.authorization.authorize(ApplicantPolicy, "delete", user, access);
+
+    const deleted = await this.applicantsRepository.delete(id, {
+      requireOpen: !isAdmin(user),
+    });
 
     if (!deleted) throw new NotFoundException();
+  }
+
+  private user() {
+    return this.context.requireUser();
+  }
+
+  /** Someone else's record is a 404, so it doesn't reveal that it exists. */
+  private async findVisible(id: string) {
+    const found = await this.applicantsRepository.findById(id);
+
+    if (
+      !found ||
+      !(await this.authorization.can(
+        ApplicantPolicy,
+        "view",
+        this.user(),
+        found.access,
+      ))
+    ) {
+      throw new NotFoundException();
+    }
+
+    return found;
   }
 }

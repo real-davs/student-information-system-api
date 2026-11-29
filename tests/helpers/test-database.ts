@@ -22,11 +22,12 @@ export async function createTestDatabase() {
     database,
     clear: async () => {
       for (const table of [
+        // Children first: their foreign keys restrict deleting a parent.
+        applicationDocuments,
+        applications,
+        applicants,
         userRoles,
         users,
-        applicants,
-        applications,
-        applicationDocuments,
         sessions,
         emailTokens,
       ]) {

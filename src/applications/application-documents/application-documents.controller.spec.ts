@@ -27,7 +27,11 @@ describe("ApplicationDocumentsController", () => {
   });
 
   it("passes the form fields and the uploaded file to the service", () => {
-    const dto = { type: "identification", remarks: null } as const;
+    const dto = {
+      applicationId: "p1",
+      type: "identification",
+      remarks: null,
+    } as const;
     const file = { key: "a1b2.pdf" } as StoredUpload;
 
     controller.create(dto, file);
@@ -37,7 +41,10 @@ describe("ApplicationDocumentsController", () => {
 
   it("rejects a request without a file", () => {
     expect(() =>
-      controller.create({ type: "identification", remarks: null }, undefined),
+      controller.create(
+        { applicationId: "p1", type: "identification", remarks: null },
+        undefined,
+      ),
     ).toThrow(BadRequestException);
     expect(service.create).not.toHaveBeenCalled();
   });
