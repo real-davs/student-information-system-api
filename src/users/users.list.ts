@@ -14,14 +14,14 @@ export const usersList = defineList({
   defaultSort: 'name',
   tiebreaker: users.id,
   filter: {
-    // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.
+    // Partial and case-insensitive. strpos() needs no escaping, unlike LIKE.
     name: filterBy(
       z.string().trim().min(1),
-      (part) => sql`instr(lower(${users.name}), lower(${part})) > 0`,
+      (part) => sql`strpos(lower(${users.name}), lower(${part})) > 0`,
     ),
     email: filterBy(
       z.string().trim().min(1),
-      (part) => sql`instr(lower(${users.email}), lower(${part})) > 0`,
+      (part) => sql`strpos(lower(${users.email}), lower(${part})) > 0`,
     ),
     status: filterBy(z.enum(['active', 'deactivated']), (status) =>
       status === 'active' ? isNull(users.deactivatedAt) : isNotNull(users.deactivatedAt),

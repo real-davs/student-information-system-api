@@ -91,7 +91,6 @@ export class DrizzleAuthenticationStore implements SessionStore, EmailTokenStore
       .select({ id: emailTokens.id })
       .from(emailTokens)
       .orderBy(desc(emailTokens.expiresAt))
-      .limit(-1)
       .offset(this.maxPending);
 
     await this.database.delete(emailTokens).where(inArray(emailTokens.id, overflow));

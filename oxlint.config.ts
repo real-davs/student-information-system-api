@@ -11,10 +11,21 @@ export default defineConfig({
     suspicious: 'error',
     perf: 'error',
   },
-  ignorePatterns: ['dist', 'coverage', 'drizzle', 'graphify-out', '.agents', '.claude'],
+  ignorePatterns: [
+    'dist',
+    'coverage',
+    'src/database/migrations',
+    'graphify-out',
+    '.agents',
+    '.claude',
+  ],
   rules: {
     'typescript/no-explicit-any': 'error',
     'typescript/no-floating-promises': 'error',
+    'typescript/no-misused-promises': 'error',
+    // Inside try, a returned promise must be awaited, or the catch never sees its error
+    // (a transaction's unique violation would be a 500, not a 409).
+    'typescript/return-await': ['error', 'in-try-catch'],
     'typescript/no-non-null-assertion': 'error',
     'typescript/no-unsafe-argument': 'error',
     'typescript/no-unsafe-assignment': 'error',

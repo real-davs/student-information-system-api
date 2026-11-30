@@ -1,0 +1,22 @@
+# Local PostgreSQL for development: `docker compose up -d`, then `pnpm database:migrate`.
+# The tests don't need it, except `pnpm test:pg`, which uses the `sis_test` database.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sis
+      POSTGRES_PASSWORD: sis
+      POSTGRES_DB: sis
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./compose/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sis -d sis']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres:

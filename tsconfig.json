@@ -25,5 +25,12 @@
     "types": ["node", "vitest/globals"],
     "resolveJsonModule": true
   },
-  "include": ["src", "tests", "vitest.config.ts", "vitest.config.e2e.ts", "drizzle.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "vitest.config.ts",
+    "vitest.config.e2e.ts",
+    "vitest.config.pg.ts",
+    "drizzle.config.ts"
+  ]
 }

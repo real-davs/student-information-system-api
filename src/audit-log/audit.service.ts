@@ -65,14 +65,14 @@ export class AuditService {
   constructor(private readonly context: AuthenticationContext<User>) {}
 
   /**
-   * Synchronous, like `node:sqlite` transactions. The causer is the signed-in
+   * Await it inside the write's transaction. The causer is the signed-in
    * user, or null outside a request (scripts, scheduled jobs) and for anonymous
    * ones (sign-up, email links).
    *
    * An `updated` entry that changed nothing worth logging (no column, or only a
    * hidden one such as the password) isn't written. Returns whether it was.
    */
-  record(tx: Transaction, entry: AuditEntry): boolean {
+  async record(tx: Transaction, entry: AuditEntry): Promise<boolean> {
     const old = entry.old && clean(entry.old);
     const attributes = entry.attributes && clean(entry.attributes);
     const changes: AuditChanges =
@@ -84,17 +84,15 @@ export class AuditService {
       return false;
     }
 
-    tx.insert(auditLog)
-      .values({
-        event: entry.event,
-        description: entry.description,
-        subjectType: entry.subject.type,
-        subjectId: entry.subject.id,
-        causerId: this.context.user?.id ?? null,
-        changes,
-        properties: entry.properties ? clean(entry.properties) : null,
-      })
-      .run();
+    await tx.insert(auditLog).values({
+      event: entry.event,
+      description: entry.description,
+      subjectType: entry.subject.type,
+      subjectId: entry.subject.id,
+      causerId: this.context.user?.id ?? null,
+      changes,
+      properties: entry.properties ? clean(entry.properties) : null,
+    });
     return true;
   }
 }

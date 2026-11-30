@@ -20,10 +20,10 @@ export const coursesList = defineList({
       z.string().trim().min(1),
       (code) => sql`lower(${courses.code}) = lower(${code})`,
     ),
-    // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.
+    // Partial and case-insensitive. strpos() needs no escaping, unlike LIKE.
     name: filterBy(
       z.string().trim().min(1),
-      (part) => sql`instr(lower(${courses.name}), lower(${part})) > 0`,
+      (part) => sql`strpos(lower(${courses.name}), lower(${part})) > 0`,
     ),
     status: filterBy(z.enum(['active', 'deactivated']), (status) =>
       status === 'active' ? isNull(courses.deactivatedAt) : isNotNull(courses.deactivatedAt),

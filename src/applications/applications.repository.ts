@@ -12,6 +12,7 @@ import { applicationStatus, type ApplicationStatusEnum } from '../lib/enums/appl
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
+import { lockRow } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import {
@@ -127,8 +128,8 @@ export class ApplicationsRepository {
     consent,
   }: CreateApplicationInput): Promise<Application> {
     try {
-      return this.database.transaction((tx) => {
-        const rows = tx
+      return await this.database.transaction(async (tx) => {
+        const rows = await tx
           .insert(applications)
           .values({
             applicantId,
@@ -138,10 +139,9 @@ export class ApplicationsRepository {
             consent,
             submittedAt: null,
           })
-          .returning()
-          .all();
+          .returning();
         const row = defined(rows[0]);
-        this.audit.record(tx, {
+        await this.audit.record(tx, {
           subject: this.subject(row.id),
           event: auditEvent.Created,
           description: 'Created application',
@@ -184,121 +184,124 @@ export class ApplicationsRepository {
     const changes = { intakeSchoolYear, lastCompletedStep, consent };
 
     try {
-      return this.database.transaction(
-        (tx) => {
-          if (requireOpen) requireDraft(tx, id);
+      return await this.database.transaction(async (tx) => {
+        if (requireOpen) await requireDraft(tx, id);
 
-          const where = eq(applications.id, id);
-          const current = tx.select().from(applications).where(where).get();
-          if (!current) return null;
-          if (!hasChanges(changes)) return toApplication(current);
+        const where = eq(applications.id, id);
+        const current = await lockRow(tx, applications, id);
+        if (!current) return null;
+        if (!hasChanges(changes)) return toApplication(current);
 
-          const rows = tx.update(applications).set(changes).where(where).returning().all();
-          const row = defined(rows[0]);
-          this.audit.record(tx, {
-            subject: this.subject(id),
-            event: auditEvent.Updated,
-            description: 'Updated application',
-            old: current,
-            attributes: row,
-          });
+        const rows = await tx.update(applications).set(changes).where(where).returning();
+        const row = defined(rows[0]);
+        await this.audit.record(tx, {
+          subject: this.subject(id),
+          event: auditEvent.Updated,
+          description: 'Updated application',
+          old: current,
+          attributes: row,
+        });
 
-          return toApplication(row);
-        },
-        { behavior: 'immediate' },
-      );
+        return toApplication(row);
+      });
     } catch (error) {
       return rejectDuplicateYear(error);
     }
   }
 
-  /** Moves a draft with consent to `submitted`. */
+  /**
+   * Moves a draft with consent to `submitted`. It locks the applicant, then the
+   * application, as profile edits and document writes do, so none of them can
+   * commit after the submit having seen a draft.
+   */
   async submit(id: string): Promise<Application | null> {
-    return this.database.transaction(
-      (tx) => {
-        const where = eq(applications.id, id);
-        const found = tx.select().from(applications).where(where).get();
-        if (!found) return null;
+    return this.database.transaction(async (tx) => {
+      const where = eq(applications.id, id);
+      const [owner] = await tx
+        .select({ applicantId: applications.applicantId })
+        .from(applications)
+        .where(where);
+      if (!owner) return null;
 
-        requireDraft(tx, id);
-        if (!found.consent) {
-          throw new RuleViolation(ruleCode.ConsentRequired, 'Give consent before submitting.');
-        }
+      await lockRow(tx, applicants, owner.applicantId);
+      const found = await lockRow(tx, applications, id);
+      if (!found) return null;
 
-        const rows = tx
-          .update(applications)
-          .set({
-            status: applicationStatus.Submitted,
-            submittedAt: new Date(),
-          })
-          .where(where)
-          .returning()
-          .all();
-        const row = defined(rows[0]);
-        this.audit.record(tx, {
-          subject: this.subject(id),
-          event: auditEvent.Submitted,
-          description: 'Submitted application',
-          old: found,
-          attributes: row,
-        });
+      if (found.status !== applicationStatus.Draft) {
+        throw new RuleViolation(
+          ruleCode.ApplicationNotDraft,
+          'The application is no longer a draft.',
+        );
+      }
+      if (!found.consent) {
+        throw new RuleViolation(ruleCode.ConsentRequired, 'Give consent before submitting.');
+      }
 
-        return toApplication(row);
-      },
-      { behavior: 'immediate' },
-    );
+      const rows = await tx
+        .update(applications)
+        .set({
+          status: applicationStatus.Submitted,
+          submittedAt: new Date(),
+        })
+        .where(where)
+        .returning();
+      const row = defined(rows[0]);
+      await this.audit.record(tx, {
+        subject: this.subject(id),
+        event: auditEvent.Submitted,
+        description: 'Submitted application',
+        old: found,
+        attributes: row,
+      });
+
+      return toApplication(row);
+    });
   }
 
   /** For reviews: a draft hasn't been submitted, so it can't be reviewed. */
   async changeStatus(id: string, status: ApplicationStatusEnum): Promise<Application | null> {
-    return this.database.transaction(
-      (tx) => {
-        const where = eq(applications.id, id);
-        const found = tx.select().from(applications).where(where).get();
-        if (!found) return null;
+    return this.database.transaction(async (tx) => {
+      const where = eq(applications.id, id);
+      const found = await lockRow(tx, applications, id);
+      if (!found) return null;
 
-        if (found.status === applicationStatus.Draft) {
-          throw new RuleViolation(
-            ruleCode.ApplicationNotSubmitted,
-            "The application hasn't been submitted.",
-          );
-        }
+      if (found.status === applicationStatus.Draft) {
+        throw new RuleViolation(
+          ruleCode.ApplicationNotSubmitted,
+          "The application hasn't been submitted.",
+        );
+      }
 
-        const rows = tx.update(applications).set({ status }).where(where).returning().all();
-        const row = defined(rows[0]);
-        this.audit.record(tx, {
-          subject: this.subject(id),
-          event: auditEvent.Updated,
-          description: 'Changed application status',
-          old: found,
-          attributes: row,
-        });
+      const rows = await tx.update(applications).set({ status }).where(where).returning();
+      const row = defined(rows[0]);
+      await this.audit.record(tx, {
+        subject: this.subject(id),
+        event: auditEvent.Updated,
+        description: 'Changed application status',
+        old: found,
+        attributes: row,
+      });
 
-        return toApplication(row);
-      },
-      { behavior: 'immediate' },
-    );
+      return toApplication(row);
+    });
   }
 
   async delete(id: string, { requireOpen }: WriteOptions): Promise<boolean> {
     try {
-      return this.database.transaction(
-        (tx) => {
-          if (requireOpen) requireDraft(tx, id);
+      return await this.database.transaction(async (tx) => {
+        if (requireOpen) await requireDraft(tx, id);
 
-          const [row] = tx.delete(applications).where(eq(applications.id, id)).returning().all();
-          if (!row) return false;
+        const [row] = await tx.delete(applications).where(eq(applications.id, id)).returning();
+        if (!row) return false;
 
-          this.audit.record(tx, {
-            subject: this.subject(id),
-            event: auditEvent.Deleted,
-            description: 'Deleted application',
-            old: row,
-          });
-          return true;
-        },
-        { behavior: 'immediate' },
-      );
+        await this.audit.record(tx, {
+          subject: this.subject(id),
+          event: auditEvent.Deleted,
+          description: 'Deleted application',
+          old: row,
+        });
+        return true;
+      });
     } catch (error) {
       return rejectReferenced("Delete the application's documents first.")(error);
     }

@@ -17,7 +17,7 @@ export const applicationsList = defineList<'applicant'>({
   tiebreaker: applications.id,
   filter: {
     status: filterBy(z.enum(applicationStatus), (status) => eq(applications.status, status)),
-    intakeSchoolYear: filterBy(z.coerce.number().int(), (year) =>
+    intakeSchoolYear: filterBy(z.coerce.number().pipe(z.int32()), (year) =>
       eq(applications.intakeSchoolYear, year),
     ),
   },

@@ -9,6 +9,7 @@ import { applicants, applicationDocuments, applications } from '../../database/s
 import { applicationStatus } from '../../lib/enums/application-status.js';
 import { auditEvent } from '../../lib/enums/audit-event.js';
 import { auditSubjectType } from '../../lib/enums/audit-subject-type.js';
+import { lockRow } from '../../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../../lib/list-query.js';
 import { requireDraft } from '../require-draft.js';
 
@@ -62,12 +63,21 @@ import { defined } from '../../lib/utils.js';
 /** `requireOpen` refuses the write unless the application is a draft. */
 type WriteOptions = { requireOpen: boolean };
 
-/** The document's application, after checking it's a draft when asked to. */
-const findForWrite = (tx: Transaction, id: string, { requireOpen }: WriteOptions) => {
-  const found = tx.select().from(applicationDocuments).where(eq(applicationDocuments.id, id)).get();
-  if (found && requireOpen) requireDraft(tx, found.applicationId);
+/**
+ * The document, locked, after checking its application is a draft when asked
+ * to. The application is locked first, as on submit, then the document.
+ */
+const findForWrite = async (tx: Transaction, id: string, { requireOpen }: WriteOptions) => {
+  const [found] = await tx
+    .select({ applicationId: applicationDocuments.applicationId })
+    .from(applicationDocuments)
+    .where(eq(applicationDocuments.id, id));
+  if (!found) return undefined;
 
-  return found;
+  if (requireOpen) await requireDraft(tx, found.applicationId);
+  else await lockRow(tx, applications, found.applicationId);
+
+  return lockRow(tx, applicationDocuments, id);
 };
 
 @Injectable()
@@ -83,7 +93,7 @@ export class ApplicationDocumentsRepository {
     row: typeof applicationDocuments.$inferSelect,
     entry: Pick<AuditEntry, 'event' | 'description' | 'old' | 'attributes'>,
   ) {
-    this.audit.record(tx, {
+    return this.audit.record(tx, {
       ...entry,
       subject: { type: auditSubjectType.ApplicationDocument, id: row.id },
       properties: { applicationId: row.applicationId },
@@ -102,36 +112,32 @@ export class ApplicationDocumentsRepository {
     status,
     uploadedAt,
   }: CreateApplicationDocumentInput): Promise<ApplicationDocument> {
-    return this.database.transaction(
-      (tx) => {
-        requireDraft(tx, applicationId);
+    return this.database.transaction(async (tx) => {
+      await requireDraft(tx, applicationId);
 
-        const rows = tx
-          .insert(applicationDocuments)
-          .values({
-            applicationId,
-            type,
-            remarks,
-            originalName,
-            path,
-            mimeType,
-            sizeBytes,
-            status,
-            uploadedAt: new Date(uploadedAt),
-          })
-          .returning()
-          .all();
-        const row = defined(rows[0]);
-        this.record(tx, row, {
-          event: auditEvent.Created,
-          description: 'Uploaded application document',
-          attributes: row,
-        });
+      const rows = await tx
+        .insert(applicationDocuments)
+        .values({
+          applicationId,
+          type,
+          remarks,
+          originalName,
+          path,
+          mimeType,
+          sizeBytes,
+          status,
+          uploadedAt: new Date(uploadedAt),
+        })
+        .returning();
+      const row = defined(rows[0]);
+      await this.record(tx, row, {
+        event: auditEvent.Created,
+        description: 'Uploaded application document',
+        attributes: row,
+      });
 
-        return toApplicationDocument(row);
-      },
-      { behavior: 'immediate' },
-    );
+      return toApplicationDocument(row);
+    });
   }
 
   /** One page, of only documents of `ownerId`'s applications when given. */
@@ -199,48 +205,41 @@ export class ApplicationDocumentsRepository {
     { id, type, remarks }: UpdateApplicationDocumentInput,
     options: WriteOptions,
   ): Promise<ApplicationDocument | null> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findForWrite(tx, id, options);
-        if (!current) return null;
+    return this.database.transaction(async (tx) => {
+      const current = await findForWrite(tx, id, options);
+      if (!current) return null;
 
-        const rows = tx
-          .update(applicationDocuments)
-          .set({ type, remarks })
-          .where(eq(applicationDocuments.id, id))
-          .returning()
-          .all();
-        const row = defined(rows[0]);
-        this.record(tx, row, {
-          event: auditEvent.Updated,
-          description: 'Updated application document',
-          old: current,
-          attributes: row,
-        });
+      const rows = await tx
+        .update(applicationDocuments)
+        .set({ type, remarks })
+        .where(eq(applicationDocuments.id, id))
+        .returning();
+      const row = defined(rows[0]);
+      await this.record(tx, row, {
+        event: auditEvent.Updated,
+        description: 'Updated application document',
+        old: current,
+        attributes: row,
+      });
 
-        return toApplicationDocument(row);
-      },
-      { behavior: 'immediate' },
-    );
+      return toApplicationDocument(row);
+    });
   }
 
   /** The deleted row's storage key, for the caller to remove after the commit; `null` when missing. */
   async delete(id: string, options: WriteOptions): Promise<string | null> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findForWrite(tx, id, options);
-        if (!current) return null;
+    return this.database.transaction(async (tx) => {
+      const current = await findForWrite(tx, id, options);
+      if (!current) return null;
 
-        tx.delete(applicationDocuments).where(eq(applicationDocuments.id, id)).run();
-        this.record(tx, current, {
-          event: auditEvent.Deleted,
-          description: 'Deleted application document',
-          old: current,
-        });
+      await tx.delete(applicationDocuments).where(eq(applicationDocuments.id, id));
+      await this.record(tx, current, {
+        event: auditEvent.Deleted,
+        description: 'Deleted application document',
+        old: current,
+      });
 
-        return current.path;
-      },
-      { behavior: 'immediate' },
-    );
+      return current.path;
+    });
   }
 }

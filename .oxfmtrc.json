@@ -36,5 +36,5 @@
       }
     }
   ],
-  "ignorePatterns": [".agents/", ".claude/", "drizzle/", "dist/", "coverage/"]
+  "ignorePatterns": [".agents/", ".claude/", "src/database/migrations/", "dist/", "coverage/"]
 }

@@ -19,10 +19,10 @@ export const departmentsList = defineList<'head'>({
       z.string().trim().min(1),
       (code) => sql`lower(${departments.code}) = lower(${code})`,
     ),
-    // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.
+    // Partial and case-insensitive. strpos() needs no escaping, unlike LIKE.
     name: filterBy(
       z.string().trim().min(1),
-      (part) => sql`instr(lower(${departments.name}), lower(${part})) > 0`,
+      (part) => sql`strpos(lower(${departments.name}), lower(${part})) > 0`,
     ),
     status: filterBy(z.enum(['active', 'deactivated']), (status) =>
       status === 'active'

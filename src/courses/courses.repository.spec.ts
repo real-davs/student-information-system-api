@@ -162,7 +162,7 @@ describe('CoursesRepository', () => {
     await repository.delete(id);
     await repository.forceDelete(id);
 
-    const entries = auditEntries(testDatabase.database).filter((entry) => entry.subjectType === 'course');
+    const entries = (await auditEntries(testDatabase.database)).filter((entry) => entry.subjectType === 'course');
     expect(entries.map(({ event, description }) => [event, description])).toEqual([
       ['created', 'Created course'],
       ['updated', 'Updated course'],

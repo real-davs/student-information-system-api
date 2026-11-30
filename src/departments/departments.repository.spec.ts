@@ -121,15 +121,15 @@ describe('DepartmentsRepository', () => {
     const { id } = await repository.create(dit);
     await repository.delete(id);
     // Courses, subjects and teachers come later: a child table stands in for them.
-    testDatabase.database.$client.exec(
+    await testDatabase.database.$client.exec(
       'create table department_children (department_id text references departments(id) on delete restrict)',
     );
-    testDatabase.database.$client.exec(`insert into department_children values ('${id}')`);
+    await testDatabase.database.$client.exec(`insert into department_children values ('${id}')`);
 
     try {
       await expect(repository.forceDelete(id)).rejects.toThrow('The department is still in use and cannot be deleted.');
     } finally {
-      testDatabase.database.$client.exec('drop table department_children');
+      await testDatabase.database.$client.exec('drop table department_children');
     }
   });
 
@@ -205,7 +205,7 @@ describe('DepartmentsRepository', () => {
       await repository.delete(id);
       await repository.forceDelete(id);
 
-      expect(entries().map(({ event, description }) => [event, description])).toEqual([
+      expect((await entries()).map(({ event, description }) => [event, description])).toEqual([
         ['created', 'Created department'],
         ['updated', 'Updated department'],
         ['updated', 'Added department logo'],
@@ -217,12 +217,12 @@ describe('DepartmentsRepository', () => {
         ['deleted', 'Deleted department'],
         ['force-deleted', 'Deleted department for good'],
       ]);
-      expect(entries()[0]).toMatchObject({ subjectType: 'department', subjectId: id, causerId });
-      expect(entries()[1]?.changes).toEqual({
+      expect((await entries())[0]).toMatchObject({ subjectType: 'department', subjectId: id, causerId });
+      expect((await entries())[1]?.changes).toEqual({
         old: { name: dit.name },
         attributes: { name: 'Department of IT Studies' },
       });
-      expect(JSON.stringify(entries())).not.toContain('department-logos/');
+      expect(JSON.stringify(await entries())).not.toContain('department-logos/');
     });
   });
 });

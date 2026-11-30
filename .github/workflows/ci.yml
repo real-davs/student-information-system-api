@@ -15,6 +15,23 @@ permissions:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://sis:sis@localhost:5432/sis
+      TEST_DATABASE_URL: postgresql://sis:sis@localhost:5432/sis_test
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sis
+          POSTGRES_PASSWORD: sis
+          POSTGRES_DB: sis
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sis -d sis"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - name: 'Checkout Code'
         uses: actions/checkout@v4
@@ -53,6 +70,15 @@ jobs:
 
       - name: E2E tests check
         run: pnpm test:e2e
+
+      - name: Create the test database
+        run: psql "$DATABASE_URL" -c 'CREATE DATABASE sis_test'
+
+      - name: Apply the migrations
+        run: pnpm database:migrate
+
+      - name: PostgreSQL lock tests check
+        run: pnpm test:pg
 
       - name: Build the app
         run: pnpm build

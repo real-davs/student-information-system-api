@@ -205,7 +205,7 @@ importers:
         version: 12.6.0(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/drizzle':
         specifier: ^0.0.2
-        version: 0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))(reflect-metadata@0.2.2)
+        version: 0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))(reflect-metadata@0.2.2)
       '@nestjs/mail':
         specifier: ^0.0.2
         version: 0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -223,7 +223,10 @@ importers:
         version: 6.8.0(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)
       drizzle-orm:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)
+        version: 1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -237,6 +240,9 @@ importers:
         specifier: ^6.0.2
         version: 6.0.2(zod@4.6.7)
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.6.1
+        version: 0.6.1
       '@nestjs/cli':
         specifier: ^12.0.0
         version: 12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22)(chokidar@5.0.0)(supports-color@7.2.0))(@swc/core@1.16.22)(@types/node@24.19.2)(prettier@3.10.1)
@@ -258,6 +264,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.2
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
@@ -269,7 +278,7 @@ importers:
         version: 18.0.10
       drizzle-kit:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))
       oxfmt:
         specifier: ^0.80.0
         version: 0.80.0
@@ -346,8 +355,8 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@electric-sql/pglite@0.6.0':
-    resolution: {integrity: sha512-g3tAPFjRLEdN1g5FvawTl4ETo9LtmVwBRUJYnH6Erl6mhlKFRGB2mYhPABffIuXMYxki64mX0Al8U4UFUhuYDQ==}
+  '@electric-sql/pglite@0.6.1':
+    resolution: {integrity: sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -3355,8 +3364,7 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@electric-sql/pglite@0.6.0':
-    optional: true
+  '@electric-sql/pglite@0.6.1': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
@@ -3770,11 +3778,11 @@ snapshots:
     optionalDependencies:
       '@nestjs/platform-express': 12.6.0(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(rxjs@7.8.2)(supports-color@7.2.0)
 
-  '@nestjs/drizzle@0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))(reflect-metadata@0.2.2)':
+  '@nestjs/drizzle@0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))(reflect-metadata@0.2.2)':
     dependencies:
       '@nestjs/common': 12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       '@nestjs/core': 12.6.0(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      drizzle-orm: 1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)
+      drizzle-orm: 1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)
       reflect-metadata: 0.2.2
 
   '@nestjs/mail@0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
@@ -4219,7 +4227,6 @@ snapshots:
       '@types/node': 24.19.2
       pg-protocol: 1.16.1
       pg-types: 2.2.0
-    optional: true
 
   '@types/qs@6.15.1': {}
 
@@ -4599,13 +4606,13 @@ snapshots:
 
   dotenv@18.0.3: {}
 
-  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)):
+  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)):
     optionalDependencies:
-      drizzle-orm: 1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)
+      drizzle-orm: 1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7)
 
-  drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.0)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7):
+  drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7):
     optionalDependencies:
-      '@electric-sql/pglite': 0.6.0
+      '@electric-sql/pglite': 0.6.1
       '@types/pg': 8.23.1
       arktype: 2.2.10
       effect: 4.1.4
@@ -5223,19 +5230,15 @@ snapshots:
   pg-cloudflare@1.4.1:
     optional: true
 
-  pg-connection-string@2.14.1:
-    optional: true
+  pg-connection-string@2.14.1: {}
 
-  pg-int8@1.0.1:
-    optional: true
+  pg-int8@1.0.1: {}
 
   pg-pool@3.14.0(pg@8.23.1):
     dependencies:
       pg: 8.23.1
-    optional: true
 
-  pg-protocol@1.16.1:
-    optional: true
+  pg-protocol@1.16.1: {}
 
   pg-types@2.2.0:
     dependencies:
@@ -5244,7 +5247,6 @@ snapshots:
       postgres-bytea: 1.0.1
       postgres-date: 1.0.7
       postgres-interval: 1.2.0
-    optional: true
 
   pg@8.23.1:
     dependencies:
@@ -5255,12 +5257,10 @@ snapshots:
       pgpass: 1.0.5
     optionalDependencies:
       pg-cloudflare: 1.4.1
-    optional: true
 
   pgpass@1.0.5:
     dependencies:
       split2: 4.2.0
-    optional: true
 
   picocolors@1.1.1: {}
 
@@ -5278,19 +5278,15 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.4
 
-  postgres-array@2.0.0:
-    optional: true
+  postgres-array@2.0.0: {}
 
-  postgres-bytea@1.0.1:
-    optional: true
+  postgres-bytea@1.0.1: {}
 
-  postgres-date@1.0.7:
-    optional: true
+  postgres-date@1.0.7: {}
 
   postgres-interval@1.2.0:
     dependencies:
       xtend: 4.0.2
-    optional: true
 
   prettier@3.10.1:
     optional: true
@@ -5466,8 +5462,7 @@ snapshots:
 
   source-map@0.8.0: {}
 
-  split2@4.2.0:
-    optional: true
+  split2@4.2.0: {}
 
   statuses@2.0.2: {}
 
@@ -5736,8 +5731,7 @@ snapshots:
     dependencies:
       signal-exit: 4.1.0
 
-  xtend@4.0.2:
-    optional: true
+  xtend@4.0.2: {}
 
   yaml@2.9.1:
     optional: true

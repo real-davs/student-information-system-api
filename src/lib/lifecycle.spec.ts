@@ -1,7 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-sqlite';
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { pgTable, text } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/pglite';
+import type { Transaction } from '../database/database.js';
 import { deactivatedAt, deletedAt } from '../database/schema.js';
 import {
   activate,
@@ -17,37 +18,32 @@ import { RuleViolation } from './rule-violation.js';
 import { defined } from './utils.js';
 
 // A throwaway catalog table, standing in for departments and the like.
-const things = sqliteTable('things', {
+const things = pgTable('things', {
   id: text().primaryKey(),
   deletedAt: deletedAt(),
   deactivatedAt: deactivatedAt(),
 });
 
 describe('record lifecycle', () => {
-  const database = drizzle({ connection: ':memory:' });
-  const inTransaction = <T>(write: Parameters<typeof database.transaction<T>>[0]) => database.transaction(write);
+  const database = drizzle();
+  const inTransaction = <T>(write: (tx: Transaction) => Promise<T>) => database.transaction(write);
 
-  const ids = () =>
-    database
-      .select({ id: things.id })
-      .from(things)
-      .where(notDeleted(things))
-      .all()
-      .map((row) => row.id);
-  const row = (id: string) => database.select().from(things).where(eq(things.id, id)).get();
+  const ids = async () =>
+    (await database.select({ id: things.id }).from(things).where(notDeleted(things))).map((row) => row.id).toSorted();
+  const row = async (id: string) => (await database.select().from(things).where(eq(things.id, id)))[0];
 
-  beforeAll(() => {
-    database.$client.exec(`
-      create table things (id text primary key, deletedAt integer, deactivatedAt integer);
+  beforeAll(async () => {
+    await database.$client.exec(`
+      create table things (id text primary key, "deletedAt" timestamptz(3), "deactivatedAt" timestamptz(3));
       create table parts (
         id text primary key,
-        thingId text not null references things(id) on delete restrict
+        "thingId" text not null references things(id) on delete restrict
       );
     `);
   });
 
-  beforeEach(() => {
-    database.$client.exec(`
+  beforeEach(async () => {
+    await database.$client.exec(`
       delete from parts;
       delete from things;
       insert into things (id) values ('a'), ('b');
@@ -56,76 +52,74 @@ describe('record lifecycle', () => {
 
   afterAll(() => database.$client.close());
 
-  it('hides a soft-deleted row from reads, and restores it', () => {
-    expect(inTransaction((tx) => softDelete(tx, things, 'a'))).toBe(true);
-    expect(ids()).toEqual(['b']);
-    expect(row('a')?.deletedAt).toBeInstanceOf(Date);
+  it('hides a soft-deleted row from reads, and restores it', async () => {
+    await expect(inTransaction((tx) => softDelete(tx, things, 'a'))).resolves.toBe(true);
+    await expect(ids()).resolves.toEqual(['b']);
+    expect((await row('a'))?.deletedAt).toBeInstanceOf(Date);
 
     // Already deleted, or never there: nothing to delete.
-    expect(inTransaction((tx) => softDelete(tx, things, 'a'))).toBe(false);
-    expect(inTransaction((tx) => softDelete(tx, things, 'zz'))).toBe(false);
+    await expect(inTransaction((tx) => softDelete(tx, things, 'a'))).resolves.toBe(false);
+    await expect(inTransaction((tx) => softDelete(tx, things, 'zz'))).resolves.toBe(false);
 
-    expect(inTransaction((tx) => restore(tx, things, 'a'))).toBe(true);
-    expect(ids()).toEqual(['a', 'b']);
-    expect(inTransaction((tx) => restore(tx, things, 'zz'))).toBe(false);
+    await expect(inTransaction((tx) => restore(tx, things, 'a'))).resolves.toBe(true);
+    await expect(ids()).resolves.toEqual(['a', 'b']);
+    await expect(inTransaction((tx) => restore(tx, things, 'zz'))).resolves.toBe(false);
   });
 
-  it('lists live, deleted or all rows by trashed mode', () => {
-    inTransaction((tx) => softDelete(tx, things, 'a'));
-    const select = (mode?: 'with' | 'only') =>
-      database
-        .select({ id: things.id })
-        .from(things)
-        .where(trashedScope(things, mode))
-        .all()
+  it('lists live, deleted or all rows by trashed mode', async () => {
+    await inTransaction((tx) => softDelete(tx, things, 'a'));
+    const select = async (mode?: 'with' | 'only') =>
+      (await database.select({ id: things.id }).from(things).where(trashedScope(things, mode)))
         .map((found) => found.id)
         .toSorted();
 
-    expect(select()).toEqual(['b']);
-    expect(select('only')).toEqual(['a']);
-    expect(select('with')).toEqual(['a', 'b']);
+    await expect(select()).resolves.toEqual(['b']);
+    await expect(select('only')).resolves.toEqual(['a']);
+    await expect(select('with')).resolves.toEqual(['a', 'b']);
   });
 
-  it('force deletes only a soft-deleted row (record-not-deleted)', () => {
+  it('force deletes only a soft-deleted row (record-not-deleted)', async () => {
     const attempt = () => inTransaction((tx) => forceDelete(tx, things, 'a', 'In use.'));
 
-    expect(attempt).toThrow(RuleViolation);
-    expect(attempt).toThrow(expect.objectContaining({ rule: 'record-not-deleted' }));
+    await expect(attempt()).rejects.toThrow(RuleViolation);
+    await expect(attempt()).rejects.toThrow(expect.objectContaining({ rule: 'record-not-deleted' }));
 
-    inTransaction((tx) => softDelete(tx, things, 'a'));
-    expect(attempt()).toBe(true);
-    expect(row('a')).toBeUndefined();
-    expect(inTransaction((tx) => forceDelete(tx, things, 'a', 'In use.'))).toBe(false);
+    await inTransaction((tx) => softDelete(tx, things, 'a'));
+    await expect(attempt()).resolves.toBe(true);
+    await expect(row('a')).resolves.toBeUndefined();
+    await expect(attempt()).resolves.toBe(false);
   });
 
-  it('refuses to force delete a row others reference, with a plain 409', () => {
-    database.$client.exec(`insert into parts (id, thingId) values ('p', 'b')`);
-    inTransaction((tx) => softDelete(tx, things, 'b'));
+  it('refuses to force delete a row others reference, with a plain 409', async () => {
+    await database.$client.exec(`insert into parts (id, "thingId") values ('p', 'b')`);
+    await inTransaction((tx) => softDelete(tx, things, 'b'));
 
     const attempt = () => inTransaction((tx) => forceDelete(tx, things, 'b', 'In use.'));
 
-    expect(attempt).toThrow(ConflictException);
-    expect(attempt).not.toThrow(RuleViolation);
-    expect(row('b')).toBeDefined();
+    await expect(attempt()).rejects.toThrow(ConflictException);
+    await expect(attempt()).rejects.not.toThrow(RuleViolation);
+    await expect(row('b')).resolves.toBeDefined();
   });
 
-  it('deactivates and activates, and blocks new use while deactivated', () => {
-    expect(inTransaction((tx) => deactivate(tx, things, 'a'))).toBe(true);
-    const first = defined(row('a')).deactivatedAt;
+  it('deactivates and activates, and blocks new use while deactivated', async () => {
+    await expect(inTransaction((tx) => deactivate(tx, things, 'a'))).resolves.toBe(true);
+    const first = defined(await row('a')).deactivatedAt;
     expect(first).toBeInstanceOf(Date);
 
     // Deactivating again keeps the first time.
-    inTransaction((tx) => deactivate(tx, things, 'a'));
-    expect(defined(row('a')).deactivatedAt).toEqual(first);
-    expect(() => requireActive(defined(row('a')), 'The department')).toThrow(
+    await inTransaction((tx) => deactivate(tx, things, 'a'));
+    expect(defined(await row('a')).deactivatedAt).toEqual(first);
+    const deactivated = defined(await row('a'));
+    expect(() => requireActive(deactivated, 'The department')).toThrow(
       expect.objectContaining({
         rule: 'record-deactivated',
         message: 'The department is deactivated.',
       }),
     );
 
-    expect(inTransaction((tx) => activate(tx, things, 'a'))).toBe(true);
-    expect(() => requireActive(defined(row('a')))).not.toThrow();
-    expect(inTransaction((tx) => deactivate(tx, things, 'zz'))).toBe(false);
+    await expect(inTransaction((tx) => activate(tx, things, 'a'))).resolves.toBe(true);
+    const active = defined(await row('a'));
+    expect(() => requireActive(active)).not.toThrow();
+    await expect(inTransaction((tx) => deactivate(tx, things, 'zz'))).resolves.toBe(false);
   });
 });

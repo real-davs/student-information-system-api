@@ -24,10 +24,10 @@ export const subjectsList = defineList({
       z.string().trim().min(1),
       (code) => sql`lower(${subjects.code}) = lower(${code})`,
     ),
-    // Partial and case-insensitive. instr() needs no escaping, unlike LIKE.
+    // Partial and case-insensitive. strpos() needs no escaping, unlike LIKE.
     title: filterBy(
       z.string().trim().min(1),
-      (part) => sql`instr(lower(${subjects.title}), lower(${part})) > 0`,
+      (part) => sql`strpos(lower(${subjects.title}), lower(${part})) > 0`,
     ),
     countsTowardLoad: filterBy(z.stringbool(), (counts) => eq(subjects.countsTowardLoad, counts)),
     status: filterBy(z.enum(['active', 'deactivated']), (status) =>

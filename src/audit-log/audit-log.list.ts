@@ -1,6 +1,6 @@
-import { and, eq, gte, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gte, lte, or } from 'drizzle-orm';
 import z from 'zod';
-import { auditLog } from '../database/schema.js';
+import { applicationIdOf, auditLog } from '../database/schema.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { defineList, filterBy } from '../lib/list-query.js';
@@ -32,7 +32,7 @@ export const auditLogList = defineList<'causer'>({
     applicationId: filterBy(z.string(), (id) =>
       or(
         and(eq(auditLog.subjectType, auditSubjectType.Application), eq(auditLog.subjectId, id)),
-        eq(sql`json_extract(${auditLog.properties}, '$.applicationId')`, id),
+        eq(applicationIdOf(auditLog.properties), id),
       ),
     ),
   },

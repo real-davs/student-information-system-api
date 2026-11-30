@@ -22,19 +22,19 @@ describe('AuditService', () => {
     await testDatabase.close();
   });
 
-  it('writes the entry with dates as ISO strings and no causer outside a request', () => {
+  it('writes the entry with dates as ISO strings and no causer outside a request', async () => {
     const at = new Date('2026-11-28T08:00:00.000Z');
 
-    expect(
+    await expect(
       record({
         event: 'created',
         description: 'Created user',
         attributes: { name: 'Ada', emailVerifiedAt: at, nickname: undefined },
         properties: { source: 'script' },
       }),
-    ).toBe(true);
+    ).resolves.toBe(true);
 
-    expect(entries()).toEqual([
+    expect(await entries()).toEqual([
       {
         id: expect.any(Number) as unknown,
         event: 'created',
@@ -51,14 +51,14 @@ describe('AuditService', () => {
     ]);
   });
 
-  it('takes the causer from the signed-in user', () => {
-    asUser('causer-1', () => record({ event: 'deleted', description: 'Deleted user', old: {} }));
+  it('takes the causer from the signed-in user', async () => {
+    await asUser('causer-1', () => record({ event: 'deleted', description: 'Deleted user', old: {} }));
 
-    expect(entries()[0]?.causerId).toBe('causer-1');
+    expect((await entries())[0]?.causerId).toBe('causer-1');
   });
 
-  it('never logs passwords, tokens, storage paths or timestamps', () => {
-    record({
+  it('never logs passwords, tokens, storage paths or timestamps', async () => {
+    await record({
       event: 'created',
       description: 'Created',
       attributes: {
@@ -72,16 +72,16 @@ describe('AuditService', () => {
       properties: { accessToken: 't', applicationId: 'a1' },
     });
 
-    expect(entries()[0]).toMatchObject({
+    expect((await entries())[0]).toMatchObject({
       changes: { attributes: { name: 'Ada' } },
       properties: { applicationId: 'a1' },
     });
   });
 
-  it('keeps only the changed keys of an update', () => {
+  it('keeps only the changed keys of an update', async () => {
     const at = new Date('2026-11-28T08:00:00.000Z');
 
-    record({
+    await record({
       event: 'updated',
       description: 'Updated',
       old: { name: 'Ada', roles: ['admin'], seenAt: at, note: null },
@@ -93,29 +93,29 @@ describe('AuditService', () => {
       },
     });
 
-    expect(entries()[0]?.changes).toEqual({
+    expect((await entries())[0]?.changes).toEqual({
       old: { name: 'Ada', note: null },
       attributes: { name: 'Ada L.', note: 'hi' },
     });
   });
 
-  it('skips an update that changed nothing worth logging', () => {
-    expect(
+  it('skips an update that changed nothing worth logging', async () => {
+    await expect(
       record({
         event: 'updated',
         description: 'Updated',
         old: { name: 'Ada', password: 'a' },
         attributes: { name: 'Ada', password: 'b' },
       }),
-    ).toBe(false);
+    ).resolves.toBe(false);
 
-    expect(entries()).toEqual([]);
+    expect(await entries()).toEqual([]);
   });
 
-  it('leaves no entry when the transaction rolls back', () => {
-    expect(() =>
-      testDatabase.database.transaction((tx) => {
-        audit.record(tx, {
+  it('leaves no entry when the transaction rolls back', async () => {
+    await expect(
+      testDatabase.database.transaction(async (tx) => {
+        await audit.record(tx, {
           subject,
           event: 'created',
           description: 'Created',
@@ -123,8 +123,8 @@ describe('AuditService', () => {
         });
         throw new Error('rolled back');
       }),
-    ).toThrow('rolled back');
+    ).rejects.toThrow('rolled back');
 
-    expect(entries()).toEqual([]);
+    expect(await entries()).toEqual([]);
   });
 });

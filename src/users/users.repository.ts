@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
 import type { User } from './users.schema.js';
 import { AuditService } from '../audit-log/audit.service.js';
@@ -9,7 +9,7 @@ import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { role, type RoleEnum } from '../lib/enums/role.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { activate as activateRow, deactivate as deactivateRow } from '../lib/lifecycle.js';
+import { activate as activateRow, deactivate as deactivateRow, lockRow } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import {
@@ -33,22 +33,27 @@ export const toUser = (
 });
 
 /** The user's roles, sorted, as the transaction sees them. */
-const rolesIn = (tx: Transaction, userId: string): RoleEnum[] =>
-  tx
+const rolesIn = async (tx: Transaction, userId: string): Promise<RoleEnum[]> => {
+  const rows = await tx
     .select({ role: userRoles.role })
     .from(userRoles)
-    .where(eq(userRoles.userId, userId))
-    .all()
-    .map((entry) => entry.role)
-    .toSorted();
+    .where(eq(userRoles.userId, userId));
 
-/** Throws, rolling the transaction back, if `id` is the only admin. */
-const keepAnAdmin = (tx: Transaction, id: string) => {
-  const admins = tx
+  return rows.map((entry) => entry.role).toSorted();
+};
+
+/**
+ * Throws, rolling the transaction back, if `id` is the only admin. Every revoke
+ * of the admin role takes the same lock first, so two admins revoking each
+ * other can't both see the other one still there.
+ */
+const keepAnAdmin = async (tx: Transaction, id: string) => {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('user_roles.admin'))`);
+
+  const admins = await tx
     .select({ userId: userRoles.userId })
     .from(userRoles)
-    .where(eq(userRoles.role, role.Admin))
-    .all();
+    .where(eq(userRoles.role, role.Admin));
 
   if (admins.length === 1 && admins[0]?.userId === id) {
     throw new RuleViolation(ruleCode.LastAdmin, "The last admin can't be removed.");
@@ -116,10 +121,9 @@ export class UsersRepository {
     const normalized = normalizeEmail(email);
 
     try {
-      // node:sqlite transactions are synchronous: they commit when the callback
-      // returns, so it must not be async.
-      return this.database.transaction((tx) => {
-        const row = tx
+      // Awaited, so a unique violation is caught here.
+      return await this.database.transaction(async (tx) => {
+        const [inserted] = await tx
           .insert(users)
           .values({
             name,
@@ -127,14 +131,12 @@ export class UsersRepository {
             password: passwordHash,
             emailVerifiedAt,
           })
-          .returning()
-          .get();
-        tx.insert(userRoles)
-          .values(granted.map((held) => ({ userId: row.id, role: held })))
-          .run();
+          .returning();
+        const row = defined(inserted);
+        await tx.insert(userRoles).values(granted.map((held) => ({ userId: row.id, role: held })));
 
         const user = toUser(row, granted);
-        this.audit.record(tx, {
+        await this.audit.record(tx, {
           subject: { type: auditSubjectType.User, id: row.id },
           event: auditEvent.Created,
           description: 'Created user',
@@ -163,34 +165,31 @@ export class UsersRepository {
   async update({ id, name, email }: UpdateUserInput): Promise<User | null> {
     let row: typeof users.$inferSelect | undefined;
     try {
-      row = this.database.transaction(
-        (tx) => {
-          const where = eq(users.id, id);
-          const current = tx.select().from(users).where(where).get();
-          if (!current) return undefined;
+      row = await this.database.transaction(async (tx) => {
+        const where = eq(users.id, id);
+        const current = await lockRow(tx, users, id);
+        if (!current) return undefined;
 
-          const normalized = email ? normalizeEmail(email) : undefined;
-          const emailChanged = normalized !== undefined && normalized !== current.email;
-          const changes = {
-            name,
-            email: normalized,
-            ...(emailChanged && { emailVerifiedAt: null }),
-          };
-          if (!hasChanges(changes)) return current;
+        const normalized = email ? normalizeEmail(email) : undefined;
+        const emailChanged = normalized !== undefined && normalized !== current.email;
+        const changes = {
+          name,
+          email: normalized,
+          ...(emailChanged && { emailVerifiedAt: null }),
+        };
+        if (!hasChanges(changes)) return current;
 
-          const updated = defined(tx.update(users).set(changes).where(where).returning().get());
-          this.audit.record(tx, {
-            subject: { type: auditSubjectType.User, id },
-            event: auditEvent.Updated,
-            description: 'Updated user',
-            old: current,
-            attributes: updated,
-          });
+        const [updated] = await tx.update(users).set(changes).where(where).returning();
+        await this.audit.record(tx, {
+          subject: { type: auditSubjectType.User, id },
+          event: auditEvent.Updated,
+          description: 'Updated user',
+          old: current,
+          attributes: defined(updated),
+        });
 
-          return updated;
-        },
-        { behavior: 'immediate' },
-      );
+        return updated;
+      });
     } catch (error) {
       return rejectDuplicateEmail(error);
     }
@@ -209,38 +208,35 @@ export class UsersRepository {
 
   /** Granting a role the user already has changes nothing, and logs nothing. */
   async grantRole(userId: string, granted: RoleEnum): Promise<void> {
-    this.database.transaction(
-      (tx) => {
-        const before = rolesIn(tx, userId);
-        const inserted = tx
-          .insert(userRoles)
-          .values({ userId, role: granted })
-          .onConflictDoNothing()
-          .returning()
-          .all();
+    await this.database.transaction(async (tx) => {
+      // Role changes to one user wait for each other, so each entry's before and
+      // after are right.
+      await lockRow(tx, users, userId);
+      const before = await rolesIn(tx, userId);
+      const inserted = await tx
+        .insert(userRoles)
+        .values({ userId, role: granted })
+        .onConflictDoNothing()
+        .returning();
 
-        if (inserted.length > 0) this.recordRoles(tx, userId, before);
-      },
-      { behavior: 'immediate' },
-    );
+      if (inserted.length > 0) await this.recordRoles(tx, userId, before);
+    });
   }
 
   async revokeRole(userId: string, revoked: RoleEnum): Promise<void> {
-    this.database.transaction(
-      (tx) => {
-        if (revoked === role.Admin) keepAnAdmin(tx, userId);
+    await this.database.transaction(async (tx) => {
+      // The admin lock comes before the user's row, in every transaction that takes both.
+      if (revoked === role.Admin) await keepAnAdmin(tx, userId);
+      await lockRow(tx, users, userId);
 
-        const before = rolesIn(tx, userId);
-        const deleted = tx
-          .delete(userRoles)
-          .where(and(eq(userRoles.userId, userId), eq(userRoles.role, revoked)))
-          .returning()
-          .all();
+      const before = await rolesIn(tx, userId);
+      const deleted = await tx
+        .delete(userRoles)
+        .where(and(eq(userRoles.userId, userId), eq(userRoles.role, revoked)))
+        .returning();
 
-        if (deleted.length > 0) this.recordRoles(tx, userId, before);
-      },
-      { behavior: 'immediate' },
-    );
+      if (deleted.length > 0) await this.recordRoles(tx, userId, before);
+    });
   }
 
   /** Not audited: the password is the only column it changes, and it's never logged. */
@@ -257,69 +253,62 @@ export class UsersRepository {
 
   /** Only if `email` is still the user's address: a link sent to an old one verifies nothing. */
   async markEmailVerified(id: string, email: string): Promise<boolean> {
-    return this.database.transaction(
-      (tx) => {
-        // The address is checked by the update itself, so it can't change
-        // between a read and the write.
-        const old = tx.select().from(users).where(eq(users.id, id)).get();
-        const row = tx
-          .update(users)
-          .set({ emailVerifiedAt: new Date() })
-          .where(and(eq(users.id, id), eq(users.email, normalizeEmail(email))))
-          .returning()
-          .get();
-        if (!old || !row) return false;
+    return this.database.transaction(async (tx) => {
+      // The address is checked by the update itself, and the lock keeps `old`
+      // what the update changed.
+      const old = await lockRow(tx, users, id);
+      const [row] = await tx
+        .update(users)
+        .set({ emailVerifiedAt: new Date() })
+        .where(and(eq(users.id, id), eq(users.email, normalizeEmail(email))))
+        .returning();
+      if (!old || !row) return false;
 
-        this.audit.record(tx, {
-          subject: { type: auditSubjectType.User, id },
-          event: auditEvent.Updated,
-          description: 'Verified email address',
-          old,
-          attributes: row,
-        });
-        return true;
-      },
-      { behavior: 'immediate' },
-    );
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.User, id },
+        event: auditEvent.Updated,
+        description: 'Verified email address',
+        old,
+        attributes: row,
+      });
+      return true;
+    });
   }
 
   /** Logs only a real change, so callers (and later, account emails) can rely on `changed`. */
   private async changeStatus(id: string, deactivated: boolean): Promise<StatusChange | null> {
-    return this.database.transaction(
-      (tx) => {
-        const old = tx.select().from(users).where(eq(users.id, id)).get();
-        if (!old) return null;
+    return this.database.transaction(async (tx) => {
+      const old = await lockRow(tx, users, id);
+      if (!old) return null;
 
-        const roles = rolesIn(tx, id);
-        if ((old.deactivatedAt !== null) === deactivated) {
-          return { user: toUser(old, roles), changed: false };
-        }
+      const roles = await rolesIn(tx, id);
+      if ((old.deactivatedAt !== null) === deactivated) {
+        return { user: toUser(old, roles), changed: false };
+      }
 
-        if (deactivated) deactivateRow(tx, users, id);
-        else activateRow(tx, users, id);
-        const row = defined(tx.select().from(users).where(eq(users.id, id)).get());
+      if (deactivated) await deactivateRow(tx, users, id);
+      else await activateRow(tx, users, id);
+      const row = defined((await tx.select().from(users).where(eq(users.id, id)))[0]);
 
-        this.audit.record(tx, {
-          subject: { type: auditSubjectType.User, id },
-          event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
-          description: deactivated ? 'Deactivated user' : 'Activated user',
-          old,
-          attributes: row,
-        });
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.User, id },
+        event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
+        description: deactivated ? 'Deactivated user' : 'Activated user',
+        old,
+        attributes: row,
+      });
 
-        return { user: toUser(row, roles), changed: true };
-      },
-      { behavior: 'immediate' },
-    );
+      return { user: toUser(row, roles), changed: true };
+    });
   }
 
-  private recordRoles(tx: Transaction, userId: string, before: RoleEnum[]) {
-    this.audit.record(tx, {
+  private async recordRoles(tx: Transaction, userId: string, before: RoleEnum[]) {
+    await this.audit.record(tx, {
       subject: { type: auditSubjectType.User, id: userId },
       event: auditEvent.RolesAssigned,
       description: 'Changed roles',
       old: { roles: before },
-      attributes: { roles: rolesIn(tx, userId) },
+      attributes: { roles: await rolesIn(tx, userId) },
     });
   }
 

@@ -47,9 +47,9 @@ describe('AuditLogRepository', () => {
     });
 
   it('lists newest first, paged', async () => {
-    application('a1');
-    application('a2');
-    application('a3');
+    await application('a1');
+    await application('a2');
+    await application('a3');
 
     const page = await list({ perPage: '2' });
 
@@ -70,20 +70,20 @@ describe('AuditLogRepository', () => {
   });
 
   it("returns one application's history, with its removed documents", async () => {
-    application('a1');
-    document('d1', 'a1');
-    application('a2');
-    document('d2', 'a2');
-    application('a1', 'submitted');
+    await application('a1');
+    await document('d1', 'a1');
+    await application('a2');
+    await document('d2', 'a2');
+    await application('a1', 'submitted');
 
     await expect(ids({ 'filter[applicationId]': 'a1' })).resolves.toEqual(['a1', 'd1', 'a1']);
   });
 
   it('filters by subject, event, causer and time', async () => {
     const causerId = await seedUser(testDatabase.database);
-    application('a1');
-    asUser(causerId, () => application('a2', 'submitted'));
-    document('d1', 'a1');
+    await application('a1');
+    await asUser(causerId, () => application('a2', 'submitted'));
+    await document('d1', 'a1');
 
     await expect(ids({ 'filter[subjectType]': 'application-document' })).resolves.toEqual(['d1']);
     await expect(ids({ 'filter[subjectId]': 'a2' })).resolves.toEqual(['a2']);
@@ -95,8 +95,8 @@ describe('AuditLogRepository', () => {
 
   it('includes the causer only when asked', async () => {
     const causerId = await seedUser(testDatabase.database);
-    asUser(causerId, () => application('a1'));
-    application('a2');
+    await asUser(causerId, () => application('a1'));
+    await application('a2');
 
     const plain = await list();
     expect(plain.data[0]).not.toHaveProperty('causer');

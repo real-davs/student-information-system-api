@@ -1,17 +1,12 @@
 import 'dotenv/config';
 import { defineConfig } from 'drizzle-kit';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-
-const path = process.env['DATABASE_PATH'] ?? 'src/database/sis.db';
-
-mkdirSync(dirname(path), { recursive: true });
 
 export default defineConfig({
-  dialect: 'sqlite',
-  schema: './src/database/schema.ts',
-  out: './drizzle',
+  dialect: 'postgresql',
+  // One file per table, in a folder per feature. schema.ts re-exports them all.
+  schema: './src/database/schemas/**/*.ts',
+  out: './src/database/migrations',
   dbCredentials: {
-    url: path,
+    url: process.env['DATABASE_URL'] || 'postgresql://sis:sis@localhost:5432/sis',
   },
 });

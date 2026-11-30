@@ -6,10 +6,11 @@ export default defineConfig({
     globals: true,
     isolate: false,
     root: './',
+    // Each file starts its own PGlite in beforeAll, which can take a while when many start at once.
+    hookTimeout: 30_000,
     include: ['src/**/*.spec.ts'],
     env: {
       DATABASE_URL: 'postgresql://user:password@localhost:5432/test',
-      DATABASE_PATH: ':memory:',
       APP_URL: 'http://localhost:3000',
     },
     coverage: {

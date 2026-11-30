@@ -6,15 +6,16 @@ import { ruleCode } from '../lib/enums/rule-code.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 
 /**
- * For writes allowed only on a draft. Called inside the write's transaction, so
- * a submit can't happen between this check and the write.
+ * For writes allowed only on a draft. Called inside the write's transaction: it
+ * locks the application until the transaction ends, so a submit waits for the
+ * write, and a write that comes after a submit sees it.
  */
-export const requireDraft = (tx: Transaction, applicationId: string): void => {
-  const found = tx
+export const requireDraft = async (tx: Transaction, applicationId: string): Promise<void> => {
+  const [found] = await tx
     .select({ status: applications.status })
     .from(applications)
     .where(eq(applications.id, applicationId))
-    .get();
+    .for('update');
 
   if (found?.status !== applicationStatus.Draft) {
     throw new RuleViolation(ruleCode.ApplicationNotDraft, 'The application is no longer a draft.');

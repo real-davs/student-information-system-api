@@ -1,5 +1,5 @@
-import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
-import { and, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { and, eq, type InferSelectModel, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import z from 'zod';
 import type { Transaction } from '../database/database.js';
 import { ruleCode } from './enums/rule-code.js';
@@ -16,17 +16,19 @@ import { rejectReferenced } from './utils.js';
  * The writes take the caller's transaction, so the caller's audit entry
  * (`AuditService.record(tx, …)` with `restored`, `force-deleted`, `activated` or
  * `deactivated`) commits with them. Each returns whether the record exists, for
- * the caller's 404.
+ * the caller's 404. Each locks the row (`FOR UPDATE`) until the caller's
+ * transaction ends; a caller that read the row first should have locked it then
+ * (`lockRow`).
  */
 
-export type SoftDeletable = SQLiteTable & {
-  id: SQLiteColumn;
-  deletedAt: SQLiteColumn;
+export type SoftDeletable = PgTable & {
+  id: PgColumn;
+  deletedAt: PgColumn;
 };
 
-export type Deactivatable = SQLiteTable & {
-  id: SQLiteColumn;
-  deactivatedAt: SQLiteColumn;
+export type Deactivatable = PgTable & {
+  id: PgColumn;
+  deactivatedAt: PgColumn;
 };
 
 export const trashedMode = z.enum(['with', 'only']);
@@ -41,23 +43,40 @@ export const trashedScope = (table: SoftDeletable, mode?: TrashedMode): SQL | un
   return notDeleted(table);
 };
 
-const findRow = (tx: Transaction, table: SQLiteTable & { id: SQLiteColumn }, id: string) =>
-  tx.select().from(table).where(eq(table.id, id)).get();
+/** The row, locked until the transaction ends, so no other write can change it meanwhile. */
+export const lockRow = async <T extends PgTable & { id: PgColumn }>(
+  tx: Transaction,
+  table: T,
+  id: string,
+): Promise<InferSelectModel<T> | undefined> => {
+  const [row] = await tx.select().from(table).where(eq(table.id, id)).for('update');
+  return row;
+};
 
 /** Sets `deletedAt`. An already deleted record counts as missing. */
-export const softDelete = (tx: Transaction, table: SoftDeletable, id: string): boolean =>
-  tx
+export const softDelete = async (
+  tx: Transaction,
+  table: SoftDeletable,
+  id: string,
+): Promise<boolean> => {
+  const rows = await tx
     .update(table)
     .set({ deletedAt: new Date() })
     .where(and(eq(table.id, id), notDeleted(table)))
-    .returning({ id: table.id })
-    .all().length > 0;
+    .returning({ id: table.id });
+
+  return rows.length > 0;
+};
 
 /** Clears `deletedAt`. Restoring a live record changes nothing. */
-export const restore = (tx: Transaction, table: SoftDeletable, id: string): boolean => {
-  if (!findRow(tx, table, id)) return false;
+export const restore = async (
+  tx: Transaction,
+  table: SoftDeletable,
+  id: string,
+): Promise<boolean> => {
+  if (!(await lockRow(tx, table, id))) return false;
 
-  tx.update(table).set({ deletedAt: null }).where(eq(table.id, id)).run();
+  await tx.update(table).set({ deletedAt: null }).where(eq(table.id, id));
   return true;
 };
 
@@ -65,13 +84,13 @@ export const restore = (tx: Transaction, table: SoftDeletable, id: string): bool
  * Removes the row for good: only once it's soft-deleted (`record-not-deleted`),
  * and never while other rows reference it (a plain 409 with `referencedMessage`).
  */
-export const forceDelete = (
+export const forceDelete = async (
   tx: Transaction,
   table: SoftDeletable,
   id: string,
   referencedMessage: string,
-): boolean => {
-  const row = findRow(tx, table, id);
+): Promise<boolean> => {
+  const row = await lockRow(tx, table, id);
   if (!row) return false;
 
   if (row['deletedAt'] === null) {
@@ -82,7 +101,7 @@ export const forceDelete = (
   }
 
   try {
-    tx.delete(table).where(eq(table.id, id)).run();
+    await tx.delete(table).where(eq(table.id, id));
   } catch (error) {
     return rejectReferenced(referencedMessage)(error);
   }
@@ -90,20 +109,28 @@ export const forceDelete = (
 };
 
 /** Sets `deactivatedAt`, keeping the first time when already deactivated. */
-export const deactivate = (tx: Transaction, table: Deactivatable, id: string): boolean => {
-  if (!findRow(tx, table, id)) return false;
+export const deactivate = async (
+  tx: Transaction,
+  table: Deactivatable,
+  id: string,
+): Promise<boolean> => {
+  if (!(await lockRow(tx, table, id))) return false;
 
-  tx.update(table)
+  await tx
+    .update(table)
     .set({ deactivatedAt: new Date() })
-    .where(and(eq(table.id, id), isNull(table.deactivatedAt)))
-    .run();
+    .where(and(eq(table.id, id), isNull(table.deactivatedAt)));
   return true;
 };
 
-export const activate = (tx: Transaction, table: Deactivatable, id: string): boolean => {
-  if (!findRow(tx, table, id)) return false;
+export const activate = async (
+  tx: Transaction,
+  table: Deactivatable,
+  id: string,
+): Promise<boolean> => {
+  if (!(await lockRow(tx, table, id))) return false;
 
-  tx.update(table).set({ deactivatedAt: null }).where(eq(table.id, id)).run();
+  await tx.update(table).set({ deactivatedAt: null }).where(eq(table.id, id));
   return true;
 };
 

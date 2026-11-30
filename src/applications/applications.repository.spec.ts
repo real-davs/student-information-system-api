@@ -217,17 +217,23 @@ describe('ApplicationsRepository', () => {
       await repository.changeStatus(created.id, 'admitted');
       await repository.delete(created.id, any);
 
-      expect(entries().map((entry) => entry.event)).toEqual(['created', 'updated', 'submitted', 'updated', 'deleted']);
-      expect(entries()[0]).toMatchObject({
+      expect((await entries()).map((entry) => entry.event)).toEqual([
+        'created',
+        'updated',
+        'submitted',
+        'updated',
+        'deleted',
+      ]);
+      expect((await entries())[0]).toMatchObject({
         subjectType: 'application',
         subjectId: created.id,
         causerId: ownerId,
       });
-      expect(entries()[1]?.changes).toEqual({
+      expect((await entries())[1]?.changes).toEqual({
         old: { lastCompletedStep: 1 },
         attributes: { lastCompletedStep: 2 },
       });
-      expect(entries()[2]).toMatchObject({
+      expect((await entries())[2]).toMatchObject({
         description: 'Submitted application',
         changes: {
           old: { status: 'draft', submittedAt: null },
@@ -237,7 +243,7 @@ describe('ApplicationsRepository', () => {
           },
         },
       });
-      expect(entries()[3]?.changes).toEqual({
+      expect((await entries())[3]?.changes).toEqual({
         old: { status: 'submitted' },
         attributes: { status: 'admitted' },
       });
@@ -252,7 +258,7 @@ describe('ApplicationsRepository', () => {
       await expect(repository.submit(id)).rejects.toThrow(RuleViolation);
       await expect(repository.delete(id, open)).rejects.toThrow(RuleViolation);
 
-      expect(entries()).toEqual([]);
+      expect(await entries()).toEqual([]);
     });
   });
 });
