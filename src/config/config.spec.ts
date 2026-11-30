@@ -13,6 +13,9 @@ const KEYS = [
   'STORAGE_DRIVER',
   'STORAGE_ROOT',
   'STORAGE_SIGNING_KEY',
+  'FILE_DOWNLOAD_URL_MINUTES',
+  'S3_REGION',
+  'S3_FORCE_PATH_STYLE',
   'DATABASE_URL',
   'DATABASE_PATH',
   'AUTH_PASSWORD_LINK_MINUTES',
@@ -31,7 +34,12 @@ describe('config', () => {
   it('uses the defaults when the environment is empty', () => {
     expect(apiConfig()).toEqual({ prefix: 'api', version: '1' });
     expect(appConfig()).toMatchObject({ url: 'http://localhost:3000' });
-    expect(storageConfig()).toMatchObject({ driver: 'local', root: 'storage' });
+    expect(storageConfig()).toMatchObject({
+      driver: 'local',
+      root: 'storage',
+      downloadUrlMinutes: 5,
+      s3: { region: 'auto', forcePathStyle: false },
+    });
     expect(authConfig()).toEqual({ passwordLinkMinutes: 1440 });
   });
 
@@ -68,6 +76,18 @@ describe('config', () => {
       root: '/data/files',
       signingKey: 'k'.repeat(32),
     });
+  });
+
+  it('reads the download link lifetime, and refuses an unknown driver', () => {
+    vi.stubEnv('FILE_DOWNLOAD_URL_MINUTES', '10');
+    expect(storageConfig()).toMatchObject({ downloadUrlMinutes: 10 });
+
+    vi.stubEnv('FILE_DOWNLOAD_URL_MINUTES', '0');
+    expect(() => storageConfig()).toThrow(ZodError);
+
+    vi.stubEnv('FILE_DOWNLOAD_URL_MINUTES', undefined);
+    vi.stubEnv('STORAGE_DRIVER', 'ftp');
+    expect(() => storageConfig()).toThrow(ZodError);
   });
 
   it('reads the database url from the environment', () => {

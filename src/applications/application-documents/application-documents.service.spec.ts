@@ -1,11 +1,12 @@
+import type { StoredUpload } from '@nestjs/storage';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
-import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
-import { Storage, type StoredUpload } from '@nestjs/storage';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { User } from '../../users/users.schema.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';
 import { listQuery } from '../../../tests/helpers/list.js';
+import { StoredFiles } from '../../files/stored-files.service.js';
 import { ApplicationDocumentPolicy } from './application-document.policy.js';
 import { ApplicationDocumentsRepository } from './application-documents.repository.js';
 import { ApplicationDocumentsService } from './application-documents.service.js';
@@ -32,8 +33,7 @@ describe('ApplicationDocumentsService', () => {
     update: vi.fn(),
     delete: vi.fn(),
   };
-  const disk = { delete: vi.fn() };
-  const storage = { disk: vi.fn() };
+  const files = { remove: vi.fn(), downloadLink: vi.fn() };
 
   const input = {
     applicationId: document.applicationId,
@@ -58,12 +58,12 @@ describe('ApplicationDocumentsService', () => {
     repository.findById.mockResolvedValue({
       record: document,
       access: access(open),
+      key: 'a1b2.pdf',
     });
 
   beforeEach(async () => {
     vi.resetAllMocks();
     signedInAs('owner', 'applicant');
-    storage.disk.mockReturnValue(disk);
     repository.findApplicationAccess.mockResolvedValue(access());
 
     const moduleRef = await Test.createTestingModule({
@@ -72,7 +72,7 @@ describe('ApplicationDocumentsService', () => {
         ApplicationDocumentsService,
         ApplicationDocumentPolicy,
         { provide: ApplicationDocumentsRepository, useValue: repository },
-        { provide: Storage, useValue: storage },
+        { provide: StoredFiles, useValue: files },
         {
           provide: AuthenticationContext,
           useValue: { requireUser: () => current },
@@ -105,7 +105,7 @@ describe('ApplicationDocumentsService', () => {
       status: 'pending',
       uploadedAt: '2026-11-27T08:00:00.000Z',
     });
-    expect(disk.delete).not.toHaveBeenCalled();
+    expect(files.remove).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -117,8 +117,7 @@ describe('ApplicationDocumentsService', () => {
 
     await expect(service.create(input, file)).rejects.toThrow(expected);
 
-    expect(storage.disk).toHaveBeenCalledWith('private');
-    expect(disk.delete).toHaveBeenCalledWith('a1b2.pdf');
+    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
     expect(repository.create).not.toHaveBeenCalled();
   });
 
@@ -129,23 +128,14 @@ describe('ApplicationDocumentsService', () => {
       reason: 'forbidden',
       ability: 'attach',
     });
-    expect(disk.delete).toHaveBeenCalledWith('a1b2.pdf');
+    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
   });
 
   it('deletes the upload when the insert fails', async () => {
     repository.create.mockRejectedValue(new ConflictException('submitted'));
 
     await expect(service.create(input, file)).rejects.toThrow('submitted');
-    expect(disk.delete).toHaveBeenCalledWith('a1b2.pdf');
-  });
-
-  it('keeps the original error when the cleanup fails too', async () => {
-    const logged = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
-    repository.create.mockRejectedValue(new ConflictException('submitted'));
-    disk.delete.mockRejectedValue(new Error('disk offline'));
-
-    await expect(service.create(input, file)).rejects.toThrow('submitted');
-    expect(logged).toHaveBeenCalledOnce();
+    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
   });
 
   it("limits an applicant's list to their own", async () => {
@@ -178,7 +168,7 @@ describe('ApplicationDocumentsService', () => {
   it("requires a draft for the owner's writes", async () => {
     stored();
     repository.update.mockResolvedValue(document);
-    repository.delete.mockResolvedValue(true);
+    repository.delete.mockResolvedValue('a1b2.pdf');
 
     await service.update('d', { type: 'photo', remarks: 'blurry' });
     await service.remove('d');
@@ -188,5 +178,34 @@ describe('ApplicationDocumentsService', () => {
       { requireOpen: true },
     );
     expect(repository.delete).toHaveBeenCalledWith('d', { requireOpen: true });
+  });
+
+  it('removes the file once the row is deleted, and only then', async () => {
+    stored();
+    repository.delete.mockResolvedValueOnce('a1b2.pdf');
+
+    await service.remove('d');
+    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
+
+    files.remove.mockClear();
+    repository.delete.mockResolvedValueOnce(null);
+    await expect(service.remove('d')).rejects.toThrow(NotFoundException);
+    repository.delete.mockRejectedValueOnce(new ConflictException('submitted'));
+    await expect(service.remove('d')).rejects.toThrow('submitted');
+    expect(files.remove).not.toHaveBeenCalled();
+  });
+
+  it('links to the file for whoever may see the document', async () => {
+    stored();
+    files.downloadLink.mockResolvedValue({ url: 'https://files/x' });
+
+    await expect(service.download('d')).resolves.toEqual({ url: 'https://files/x' });
+    expect(files.downloadLink).toHaveBeenCalledWith('a1b2.pdf', 'id.pdf');
+
+    files.downloadLink.mockClear();
+    signedInAs('other', 'applicant');
+    await expect(service.download('d')).rejects.toThrow(NotFoundException);
+    signedInAs('staff', 'registrar');
+    await expect(service.download('d')).resolves.toEqual({ url: 'https://files/x' });
   });
 });

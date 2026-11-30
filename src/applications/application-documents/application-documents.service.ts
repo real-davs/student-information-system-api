@@ -1,12 +1,14 @@
+import type { StoredUpload } from '@nestjs/storage';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { AuthorizationService } from '@nestjs/authorization';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Storage, type StoredUpload } from '@nestjs/storage';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { DownloadLink } from '../../files/download-link.js';
 import type { ListQuery, Page } from '../../lib/list-query.js';
 import type { User } from '../../users/users.schema.js';
 import type { CreateApplicationDocumentDto } from './dto/create-application-document.dto.js';
 import type { UpdateApplicationDocumentDto } from './dto/update-application-document.dto.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';
+import { StoredFiles } from '../../files/stored-files.service.js';
 import { can } from '../../lib/permissions.js';
 import { listScope } from '../../lib/record-access.js';
 import { ApplicationDocumentPolicy } from './application-document.policy.js';
@@ -15,13 +17,11 @@ import { ApplicationDocumentsRepository } from './application-documents.reposito
 
 @Injectable()
 export class ApplicationDocumentsService {
-  private readonly logger = new Logger(ApplicationDocumentsService.name);
-
   constructor(
     private readonly applicationDocumentsRepository: ApplicationDocumentsRepository,
     private readonly authorization: AuthorizationService,
     private readonly context: AuthenticationContext<User>,
-    private readonly storage: Storage,
+    private readonly files: StoredFiles,
   ) {}
 
   async create(
@@ -43,7 +43,7 @@ export class ApplicationDocumentsService {
         uploadedAt: new Date().toISOString(),
       });
     } catch (error) {
-      await this.discard(file.key);
+      await this.files.remove(file.key);
       throw error;
     }
   }
@@ -59,6 +59,13 @@ export class ApplicationDocumentsService {
 
   async findOne(id: string): Promise<ApplicationDocument> {
     return (await this.findVisible(id)).record;
+  }
+
+  /** A short-lived link to the file, for whoever may see the document. */
+  async download(id: string): Promise<DownloadLink> {
+    const { record, key } = await this.findVisible(id);
+
+    return this.files.downloadLink(key, record.originalName);
   }
 
   async update(
@@ -84,11 +91,13 @@ export class ApplicationDocumentsService {
     const { access } = await this.findVisible(id);
     await this.authorization.authorize(ApplicationDocumentPolicy, 'delete', user, access);
 
-    const deleted = await this.applicationDocumentsRepository.delete(id, {
+    const key = await this.applicationDocumentsRepository.delete(id, {
       requireOpen: !can(user, 'applicationDocuments.delete'),
     });
 
-    if (!deleted) throw new NotFoundException();
+    if (key === null) throw new NotFoundException();
+    // The row is gone for good, so its file goes too, now that the delete committed.
+    await this.files.remove(key);
   }
 
   private user() {
@@ -106,18 +115,6 @@ export class ApplicationDocumentsService {
       throw new NotFoundException('Application not found');
     }
     await this.authorization.authorize(ApplicationDocumentPolicy, 'attach', user, access);
-  }
-
-  private async discard(key: string) {
-    try {
-      await this.storage.disk('private').delete(key);
-    } catch (error) {
-      // The request's own error matters more than this one.
-      this.logger.error(
-        `Could not delete the rejected upload ${key}`,
-        error instanceof Error ? error.stack : String(error),
-      );
-    }
   }
 
   /** Someone else's record is a 404, so it doesn't reveal that it exists. */

@@ -9,6 +9,7 @@ describe('ApplicationDocumentsController', () => {
     create: vi.fn(),
     findAll: vi.fn(),
     findOne: vi.fn(),
+    download: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
   };
@@ -69,5 +70,11 @@ describe('ApplicationDocumentsController', () => {
     await controller.remove('d1');
 
     expect(service.remove).toHaveBeenCalledWith('d1');
+  });
+
+  it('delegates download with the id', async () => {
+    await controller.download('d1');
+
+    expect(service.download).toHaveBeenCalledWith('d1');
   });
 });

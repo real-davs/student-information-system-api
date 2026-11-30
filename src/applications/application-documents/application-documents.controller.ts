@@ -1,3 +1,4 @@
+import type { StoredUpload } from '@nestjs/storage';
 import { Authenticate } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import {
@@ -13,10 +14,10 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { type StoredUpload, uploadToDisk } from '@nestjs/storage';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../../lib/list-query.js';
+import { downloadLink } from '../../files/download-link.js';
+import { acceptUpload, fileFolder, fileKind } from '../../files/file-kinds.js';
 import { ApiValidationError, paginated } from '../../openapi/responses.js';
 import { ApplicationDocumentPolicy } from './application-document.policy.js';
 import { applicationDocumentsList } from './application-documents.list.js';
@@ -40,15 +41,7 @@ export class ApplicationDocumentsController {
   @ApiCreatedResponse({ standardSchema: applicationDocument })
   @Post()
   @Can(ApplicationDocumentPolicy, 'create')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: uploadToDisk({
-        disk: 'private',
-        contentTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
-      }),
-      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
-    }),
-  )
+  @UseInterceptors(acceptUpload(fileKind.document, fileFolder.applicationDocuments))
   create(
     @Body({ schema: createApplicationDocumentSchema })
     createApplicationDocumentDto: CreateApplicationDocumentDto,
@@ -73,6 +66,13 @@ export class ApplicationDocumentsController {
   @Can(ApplicationDocumentPolicy, 'read')
   findOne(@Param('id') id: string) {
     return this.applicationDocumentsService.findOne(id);
+  }
+
+  @ApiOkResponse({ standardSchema: downloadLink })
+  @Get(':id/download')
+  @Can(ApplicationDocumentPolicy, 'read')
+  download(@Param('id') id: string) {
+    return this.applicationDocumentsService.download(id);
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })
