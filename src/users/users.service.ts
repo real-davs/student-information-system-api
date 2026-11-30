@@ -7,6 +7,7 @@ import type { User } from './users.schema.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { fullName } from '../lib/utils.js';
+import { AccountStatusMailer } from './account-status.mailer.js';
 import { usersList } from './users.list.js';
 import { type StatusChange, UsersRepository } from './users.repository.js';
 
@@ -16,6 +17,7 @@ export class UsersService {
     private readonly usersRepository: UsersRepository,
     private readonly sessions: SessionService,
     private readonly passwordReset: PasswordResetService,
+    private readonly accountStatusMailer: AccountStatusMailer,
   ) {}
 
   /**
@@ -66,7 +68,10 @@ export class UsersService {
     return user;
   }
 
-  /** Ends every session too: the provider refuses a deactivated user anyway. */
+  /**
+   * Ends every session too: the provider refuses a deactivated user anyway. The email
+   * goes out after the commit, and only when the account was active.
+   */
   async deactivate(id: string, caller: User): Promise<User> {
     if (caller.id === id) {
       throw new RuleViolation(
@@ -75,14 +80,19 @@ export class UsersService {
       );
     }
 
-    const { user } = this.found(await this.usersRepository.deactivate(id));
+    const { user, changed } = this.found(await this.usersRepository.deactivate(id));
     await this.sessions.revokeAll(id);
+    if (changed) this.accountStatusMailer.deactivated(user);
 
     return user;
   }
 
+  /** The email goes out after the commit, and only when the account was deactivated. */
   async activate(id: string): Promise<User> {
-    return this.found(await this.usersRepository.activate(id)).user;
+    const { user, changed } = this.found(await this.usersRepository.activate(id));
+    if (changed) this.accountStatusMailer.reactivated(user);
+
+    return user;
   }
 
   private found(change: StatusChange | null): StatusChange {

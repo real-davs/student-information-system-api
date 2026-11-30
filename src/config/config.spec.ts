@@ -1,9 +1,11 @@
+import { FileMailTransport, ResendTransport, SmtpTransport } from '@nestjs/mail';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import apiConfig from './api.js';
 import appConfig from './app.js';
 import authConfig, { describeMinutes } from './auth.js';
 import databaseConfig from './database.js';
+import mailConfig, { createMailTransport } from './mail.js';
 import storageConfig from './storage.js';
 
 const KEYS = [
@@ -19,6 +21,14 @@ const KEYS = [
   'DATABASE_URL',
   'DATABASE_PATH',
   'AUTH_PASSWORD_LINK_MINUTES',
+  'AUTH_URL',
+  'TRUST_PROXY',
+  'MAIL_TRANSPORT',
+  'MAIL_FROM',
+  'MAIL_DIRECTORY',
+  'SMTP_URL',
+  'RESEND_API_KEY',
+  'NODE_ENV',
 ];
 
 describe('config', () => {
@@ -32,8 +42,12 @@ describe('config', () => {
   });
 
   it('uses the defaults when the environment is empty', () => {
-    expect(apiConfig()).toEqual({ prefix: 'api', version: '1' });
-    expect(appConfig()).toMatchObject({ url: 'http://localhost:3000' });
+    expect(apiConfig()).toEqual({ prefix: 'api', version: '1', trustProxy: false });
+    expect(appConfig()).toMatchObject({
+      url: 'http://localhost:3000',
+      authUrl: 'http://localhost:3001',
+    });
+    expect(mailConfig()).toMatchObject({ transport: 'file', directory: 'var/mail' });
     expect(storageConfig()).toMatchObject({
       driver: 'local',
       root: 'storage',
@@ -61,7 +75,58 @@ describe('config', () => {
     vi.stubEnv('API_PREFIX', 'v-api');
     vi.stubEnv('API_VERSION', '2');
 
-    expect(apiConfig()).toEqual({ prefix: 'v-api', version: '2' });
+    expect(apiConfig()).toEqual({ prefix: 'v-api', version: '2', trustProxy: false });
+  });
+
+  it('trusts only the proxies TRUST_PROXY names', () => {
+    vi.stubEnv('TRUST_PROXY', ' 10.0.0.5, 10.1.0.0/16 ,loopback');
+    expect(apiConfig()).toMatchObject({ trustProxy: '10.0.0.5, 10.1.0.0/16, loopback' });
+
+    // Trusting every caller would let anyone fake their IP address.
+    for (const everyone of ['true', '*', '1']) {
+      vi.stubEnv('TRUST_PROXY', everyone);
+      expect(() => apiConfig()).toThrow('TRUST_PROXY');
+    }
+  });
+
+  it('requires the auth app url in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(() => appConfig()).toThrow('AUTH_URL');
+
+    vi.stubEnv('AUTH_URL', 'https://auth.example.com');
+    expect(appConfig()).toMatchObject({ authUrl: 'https://auth.example.com' });
+  });
+
+  it('chooses the mail transport from MAIL_TRANSPORT', () => {
+    expect(createMailTransport(mailConfig())).toBeInstanceOf(FileMailTransport);
+
+    vi.stubEnv('MAIL_TRANSPORT', 'smtp');
+    vi.stubEnv('SMTP_URL', 'smtp://user:pass@smtp.example.com:587');
+    expect(createMailTransport(mailConfig())).toBeInstanceOf(SmtpTransport);
+
+    vi.stubEnv('MAIL_TRANSPORT', 'resend');
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    expect(createMailTransport(mailConfig())).toBeInstanceOf(ResendTransport);
+  });
+
+  it("refuses a mail transport that's missing its settings, or unknown", () => {
+    vi.stubEnv('MAIL_TRANSPORT', 'smtp');
+    expect(() => mailConfig()).toThrow('SMTP_URL');
+
+    vi.stubEnv('MAIL_TRANSPORT', 'resend');
+    expect(() => mailConfig()).toThrow('RESEND_API_KEY');
+
+    vi.stubEnv('MAIL_TRANSPORT', 'pigeon');
+    expect(() => mailConfig()).toThrow(ZodError);
+  });
+
+  it('refuses the file transport in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(() => mailConfig()).toThrow('MAIL_TRANSPORT');
+
+    vi.stubEnv('MAIL_TRANSPORT', 'resend');
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    expect(mailConfig()).toMatchObject({ transport: 'resend' });
   });
 
   it('reads the app url and storage settings from the environment', () => {
