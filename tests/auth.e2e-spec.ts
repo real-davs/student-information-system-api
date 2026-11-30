@@ -7,7 +7,12 @@ import request from 'supertest';
 import type { User } from '../src/users/users.schema.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { WelcomeMail } from '../src/auth/password-reset/password-reset.mailer.js';
 import { defined } from '../src/lib/utils.js';
+import {
+  AccountDeactivatedMail,
+  AccountReactivatedMail,
+} from '../src/users/account-status.mailer.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
 import { createTestDatabase } from './helpers/test-database.js';
@@ -148,11 +153,17 @@ describe('Auth (e2e)', () => {
   const me = (token: string) =>
     request(app.getHttpServer()).get('/api/v1/me').set('Authorization', `Bearer ${token}`);
 
+  /** AUTH_URL's default: the auth app shared by every portal, not this API. */
+  const authApp = 'http://localhost:3001';
+
   // The templates render here too, so a missing template or layout fails the test.
   const tokenFrom = (path: string, to = email) =>
     vi
       .waitFor(() => mailbox.assertSent({ to }).link(path))
-      .then((link) => defined(link.searchParams.get('token')));
+      .then((link) => {
+        expect(link.origin).toBe(authApp);
+        return defined(link.searchParams.get('token'));
+      });
 
   it('rejects /me without a session', async () => {
     await request(app.getHttpServer()).get('/api/v1/me').expect(401);
@@ -281,6 +292,7 @@ describe('Auth (e2e)', () => {
     await post('auth/sign-in', { email: linus, password }).expect(401);
 
     // The welcome link sets the password, which also verifies the address.
+    await vi.waitFor(() => mailbox.assertSent({ to: linus, mail: WelcomeMail }));
     await post('auth/password/reset', {
       token: await tokenFrom('/reset-password', linus),
       password,
@@ -300,6 +312,15 @@ describe('Auth (e2e)', () => {
     await authed('post', `users/${admin.id}/deactivate`).expect(409);
     const deactivated = await authed('post', `users/${id}/deactivate`).expect(200);
     expect(deactivated.body).toMatchObject({ deactivatedAt: expect.any(String) as unknown });
+    // Emailed once the change commits; the refused change emailed nobody.
+    const goodbye = await vi.waitFor(() =>
+      mailbox.assertSent({ to: linus, mail: AccountDeactivatedMail }),
+    );
+    expect(goodbye.links).toEqual([]);
+    mailbox.assertNotSent({ to: adminEmail, mail: AccountDeactivatedMail });
+    // Deactivating again changes nothing, and sends nothing.
+    mailbox.clear();
+    await authed('post', `users/${id}/deactivate`).expect(200);
     await me(body.token).expect(401);
     const refused = await post('auth/sign-in', {
       email: linus,
@@ -308,6 +329,12 @@ describe('Auth (e2e)', () => {
     expect(refused.body).toMatchObject({ message: 'This account has been deactivated.' });
 
     await authed('post', `users/${id}/activate`).expect(200);
+    const welcomeBack = await vi.waitFor(() =>
+      mailbox.assertSent({ to: linus, mail: AccountReactivatedMail }),
+    );
+    expect(welcomeBack.link('/sign-in').href).toBe(`${authApp}/sign-in`);
+    // Sent after the repeated deactivation, so that one would have shown up by now.
+    mailbox.assertNotSent({ to: linus, mail: AccountDeactivatedMail });
     const again = tokenBody(
       await post('auth/sign-in', {
         email: linus,

@@ -4,9 +4,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { DrizzleModule } from '@nestjs/drizzle';
-import { FileMailTransport, FileTemplateEngine, MailModule } from '@nestjs/mail';
+import { FileTemplateEngine, MailModule } from '@nestjs/mail';
 import { StorageModule } from '@nestjs/storage';
-import { minutes, normalizeIp, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,6 +20,7 @@ import apiConfig from './config/api.js';
 import appConfig from './config/app.js';
 import authConfig from './config/auth.js';
 import databaseConfig from './config/database.js';
+import mailConfig, { createMailTransport, type MailConfig } from './config/mail.js';
 import storageConfig from './config/storage.js';
 import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
@@ -30,7 +31,7 @@ import { UsersModule } from './users/users.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, apiConfig, databaseConfig, storageConfig, authConfig],
+      load: [appConfig, apiConfig, databaseConfig, storageConfig, authConfig, mailConfig],
       cache: true,
     }),
     StorageModule.forRootAsync({
@@ -40,32 +41,41 @@ import { UsersModule } from './users/users.module.js';
     ThrottlerModule.forRoot([
       // Per IP address, on every route: 100 requests a minute.
       { name: 'default', ttl: minutes(1), limit: 100 },
-      // Per email and IP address, wherever the request body names an account.
+      // Per email, from any IP address, wherever the request body names an account. Not
+      // per IP too: behind the admission portal's server, every applicant shares one.
       {
         name: 'account',
         ttl: minutes(15),
         limit: 5,
         skipIf: (context) => !accountEmail(context.switchToHttp().getRequest()),
-        getTracker: (req) => `${accountEmail(req)}|${normalizeIp(String(req['ip']))}`,
+        getTracker: (req) => `account:${accountEmail(req)}`,
       },
     ]),
-    MailModule.forRoot({
-      // Development: every mail becomes an .eml file in var/mail instead of leaving the machine
-      transport: new FileMailTransport({ directory: 'var/mail' }),
-      // Mail bodies are HTML files in mail/templates, wrapped in mail/templates/layout.html
-      templates: new FileTemplateEngine({
-        dir: join(import.meta.dirname, 'mail/templates'),
-        layout: 'layout',
-        // Development reads the files for every mail, so edits show up without a restart
-        cache: process.env['NODE_ENV'] === 'production',
-      }),
-      from: 'Student Information System <student.information.system@example.com>',
+    MailModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const mail = config.getOrThrow<MailConfig>('mail');
+
+        return {
+          // MAIL_TRANSPORT: development writes .eml files to var/mail; production uses smtp or resend.
+          transport: createMailTransport(mail),
+          // Mail bodies are HTML files in mail/templates, wrapped in mail/templates/layout.html
+          templates: new FileTemplateEngine({
+            dir: join(import.meta.dirname, 'mail/templates'),
+            layout: 'layout',
+            // Development reads the files for every mail, so edits show up without a restart
+            cache: process.env['NODE_ENV'] === 'production',
+          }),
+          from: mail.from,
+        };
+      },
     }),
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const appUrl = config.getOrThrow<string>('app.url');
+        // The auth app shared by every portal, not this API (APP_URL)
+        const authUrl = config.getOrThrow<string>('app.authUrl');
 
         return {
           session: {
@@ -73,9 +83,9 @@ import { UsersModule } from './users/users.module.js';
             idleTtl: '30m', // Signed out after 30 minutes.
           },
           // The pages the emailed links open
-          emailVerification: { url: new URL('/verify-email', appUrl).href },
+          emailVerification: { url: new URL('/verify-email', authUrl).href },
           passwordReset: {
-            url: new URL('/reset-password', appUrl).href,
+            url: new URL('/reset-password', authUrl).href,
             ttl: `${config.getOrThrow<number>('auth.passwordLinkMinutes')}m`,
           },
         };
