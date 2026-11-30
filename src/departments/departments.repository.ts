@@ -4,7 +4,8 @@ import { and, count, eq, getColumns } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
 import type { Department, DepartmentHead } from './entities/department.entity.js';
 import { type AuditEntry, AuditService } from '../audit-log/audit.service.js';
-import { departments, users } from '../database/schema.js';
+import { departments } from '../database/schemas/catalog/department.js';
+import { users } from '../database/schemas/users/user.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import {

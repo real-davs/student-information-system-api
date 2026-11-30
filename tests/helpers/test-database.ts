@@ -1,15 +1,8 @@
-import { getTableName, is } from 'drizzle-orm';
-import { PgTable } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { join } from 'node:path';
-import * as schema from '../../src/database/schema.js';
 
 export const migrationsFolder = join(import.meta.dirname, '../../src/database/migrations');
-
-const tables = Object.values(schema)
-  .filter((value) => is(value, PgTable))
-  .map((table) => `"${getTableName(table)}"`);
 
 /**
  * An in-memory PostgreSQL (PGlite) with the committed migrations applied. It has
@@ -19,6 +12,12 @@ const tables = Object.values(schema)
 export async function createTestDatabase() {
   const database = drizzle();
   await migrate(database, { migrationsFolder });
+
+  // Every app table. Drizzle's own migrations table lives in the `drizzle` schema.
+  const { rows } = await database.$client.query<{ tablename: string }>(
+    `select tablename from pg_tables where schemaname = 'public'`,
+  );
+  const tables = rows.map(({ tablename }) => `"${tablename}"`);
 
   return {
     database,

@@ -1,5 +1,6 @@
-import { check, index, jsonb, snakeCase, text } from 'drizzle-orm/pg-core';
-import { oneOf, timestampColumn } from '../../database.js';
+import { index, jsonb, pgEnum, snakeCase, text, timestamp } from 'drizzle-orm/pg-core';
+
+export const sessionMfaEnum = pgEnum('session_mfa', ['pending', 'verified']);
 
 // The next two tables belong to @nestjs/authentication. It supplies every id and
 // time (ids are hashes, never raw tokens), so no column has a generated default.
@@ -10,14 +11,13 @@ export const sessions = snakeCase.table(
   {
     id: text().primaryKey(),
     userId: text().notNull(),
-    createdAt: timestampColumn().notNull(),
-    expiresAt: timestampColumn().notNull(),
-    lastActiveAt: timestampColumn().notNull(),
-    mfa: text({ enum: ['pending', 'verified'] }),
+    createdAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull(),
+    expiresAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull(),
+    lastActiveAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull(),
+    mfa: sessionMfaEnum(),
     metadata: jsonb().$type<Record<string, unknown>>(),
   },
   (table) => [
-    check('sessions_mfa_check', oneOf(table.mfa, ['pending', 'verified'])),
     index('sessions_user_id_index').on(table.userId),
     index('sessions_expires_at_index').on(table.expiresAt),
   ],

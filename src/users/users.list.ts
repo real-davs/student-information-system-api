@@ -1,6 +1,7 @@
 import { and, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm';
 import z from 'zod';
-import { userRoles, users } from '../database/schema.js';
+import { userRoles } from '../database/schemas/users/user-roles.js';
+import { users } from '../database/schemas/users/user.js';
 import { role } from '../lib/enums/role.js';
 import { defineList, filterBy } from '../lib/list-query.js';
 

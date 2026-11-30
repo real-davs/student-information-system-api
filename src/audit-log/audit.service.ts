@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { Transaction } from '../database/database.js';
 import type { AuditSubjectTypeEnum } from '../lib/enums/audit-subject-type.js';
 import type { User } from '../users/users.schema.js';
-import { type AuditChanges, auditLog } from '../database/schema.js';
+import { type AuditChanges, auditLog } from '../database/schemas/audit-log/audit-log.js';
 import { auditEvent, type AuditEventEnum } from '../lib/enums/audit-event.js';
 
 type Values = Record<string, unknown>;

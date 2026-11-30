@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { ApplicantsRepository } from '../../src/applicants/applicants.repository.js';
 import { ApplicationDocumentsRepository } from '../../src/applications/application-documents/application-documents.repository.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
-import { userRoles } from '../../src/database/schema.js';
+import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
 import { UsersRepository } from '../../src/users/users.repository.js';

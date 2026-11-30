@@ -4,7 +4,7 @@ import { and, count, eq, isNull, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
 import type { Course } from './entities/course.entity.js';
 import { type AuditEntry, AuditService } from '../audit-log/audit.service.js';
-import { courses } from '../database/schema.js';
+import { courses } from '../database/schemas/catalog/course.js';
 import { requireUsableDepartment } from '../departments/department-reference.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';

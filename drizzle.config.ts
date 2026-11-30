@@ -3,7 +3,8 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   dialect: 'postgresql',
-  // One file per table, in a folder per feature. schema.ts re-exports them all.
+  // One file per table, in a folder per feature; each declares its own enums.
+  // Code imports a table from the file that defines it.
   schema: './src/database/schemas/**/*.ts',
   out: './src/database/migrations',
   dbCredentials: {

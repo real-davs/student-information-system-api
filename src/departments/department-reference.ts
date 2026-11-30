@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Transaction } from '../database/database.js';
-import { departments } from '../database/schema.js';
+import { departments } from '../database/schemas/catalog/department.js';
 import { notDeleted, requireActive } from '../lib/lifecycle.js';
 import { validationException } from '../lib/validation-errors.js';
 

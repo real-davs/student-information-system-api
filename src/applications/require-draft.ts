@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Transaction } from '../database/database.js';
-import { applications } from '../database/schema.js';
+import { applications } from '../database/schemas/applications/application.js';
 import { applicationStatus } from '../lib/enums/application-status.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
 import { RuleViolation } from '../lib/rule-violation.js';

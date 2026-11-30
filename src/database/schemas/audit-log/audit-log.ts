@@ -1,8 +1,12 @@
 import { type SQL, type SQLWrapper, sql } from 'drizzle-orm';
-import { bigint, index, jsonb, snakeCase, text } from 'drizzle-orm/pg-core';
+import { bigint, index, jsonb, pgEnum, snakeCase, text, timestamp } from 'drizzle-orm/pg-core';
 import { auditEvent } from '../../../lib/enums/audit-event.js';
 import { auditSubjectType } from '../../../lib/enums/audit-subject-type.js';
-import { createdAt, values } from '../../database.js';
+
+// A new event or subject type is an `ALTER TYPE ... ADD VALUE` migration;
+// removing or renaming one means rebuilding the type.
+export const auditEventEnum = pgEnum('audit_event', auditEvent);
+export const auditSubjectTypeEnum = pgEnum('audit_subject_type', auditSubjectType);
 
 /** Old and new values of the columns a write changed (see AuditService). */
 export type AuditChanges = {
@@ -18,14 +22,14 @@ export const auditLog = snakeCase.table(
     // An identity, so ids follow the order entries were written in. Numbers stay
     // far below 2^53.
     id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    event: text({ enum: values(auditEvent) }).notNull(),
+    event: auditEventEnum().notNull(),
     description: text().notNull(),
-    subjectType: text({ enum: values(auditSubjectType) }).notNull(),
+    subjectType: auditSubjectTypeEnum().notNull(),
     subjectId: text().notNull(),
     causerId: text(),
     changes: jsonb().$type<AuditChanges>().notNull(),
     properties: jsonb().$type<Record<string, unknown>>(),
-    createdAt: createdAt(),
+    createdAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull().defaultNow(),
   },
   (table) => [
     index('audit_log_subject_index').on(table.subjectType, table.subjectId),

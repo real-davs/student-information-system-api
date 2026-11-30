@@ -4,7 +4,7 @@ import { auditEntries, auditing } from '../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../tests/helpers/list.js';
 import { seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
-import { departments } from '../database/schema.js';
+import { departments } from '../database/schemas/catalog/department.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { departmentsList } from './departments.list.js';
 import { DepartmentsRepository } from './departments.repository.js';

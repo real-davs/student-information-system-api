@@ -3,7 +3,7 @@ import { asc } from 'drizzle-orm';
 import type { Database } from '../../src/database/database.js';
 import type { User } from '../../src/users/users.schema.js';
 import { AuditService } from '../../src/audit-log/audit.service.js';
-import { auditLog } from '../../src/database/schema.js';
+import { auditLog } from '../../src/database/schemas/audit-log/audit-log.js';
 
 /**
  * An AuditService for specs, and `asUser()` to run code as a causer. They share
