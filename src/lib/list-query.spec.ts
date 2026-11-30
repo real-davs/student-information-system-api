@@ -1,14 +1,14 @@
 import { StandardSchemaValidationPipe, UnprocessableEntityException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-sqlite';
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import z from 'zod';
 import type { User } from '../users/users.schema.js';
 import { deletedAt } from '../database/schema.js';
 import { defineList, filterBy, type ListQuery, type ListWindow, toPage } from './list-query.js';
 import { validationException } from './validation-errors.js';
 
-const things = sqliteTable('things', {
+const things = pgTable('things', {
   id: text().primaryKey(),
   name: text().notNull(),
   size: integer().notNull(),
@@ -53,7 +53,8 @@ const refusal = (raw: Record<string, unknown>) =>
     },
   );
 
-const database = drizzle({ connection: ':memory:' });
+// Only builds SQL: it never connects.
+const database = drizzle.mock();
 
 /** The SQL a page query over `things` would run. */
 const toSql = ({ where, orderBy }: ListWindow) =>
@@ -163,9 +164,9 @@ describe('defineList', () => {
     const window = list.window(await parse({ 'filter[name]': 'box', sort: 'name' }), admin);
 
     const { sql, params } = toSql(window);
-    expect(sql).toContain('"name" = ?');
+    expect(sql).toContain('"name" = $1');
     expect(params).toContain('box');
-    expect(sql).toMatch(/order by "things"\."name" asc, "things"\."id" asc$/);
+    expect(sql).toMatch(/order by "things"\."name" asc nulls first, "things"\."id" asc$/);
   });
 });
 

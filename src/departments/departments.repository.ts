@@ -12,6 +12,7 @@ import {
   deactivate,
   duplicateMessage,
   forceDelete,
+  lockRow,
   notDeleted,
   restore,
   softDelete,
@@ -47,10 +48,10 @@ export type UpdateDepartmentInput = Patch<CreateDepartmentInput> & { id: string 
 export type DepartmentWithLogo = { record: Department; logoKey: string | null };
 
 const rejectDuplicate = (error: unknown): never => {
-  if (isUniqueViolation(error, 'departments.code')) {
+  if (isUniqueViolation(error, 'departments_code_key')) {
     throw new ConflictException(duplicateMessage('A department with this code'));
   }
-  if (isUniqueViolation(error, 'departments.name')) {
+  if (isUniqueViolation(error, 'departments_name_key')) {
     throw new ConflictException(duplicateMessage('A department with this name'));
   }
   throw error;
@@ -59,15 +60,18 @@ const rejectDuplicate = (error: unknown): never => {
 const byId = (id: string) => eq(departments.id, id);
 
 /** A department that isn't soft-deleted. */
-const findLive = (tx: Transaction, id: string) =>
-  tx
+/** A live row, locked until the transaction ends. */
+const findLive = async (tx: Transaction, id: string) => {
+  const [row] = await tx
     .select()
     .from(departments)
     .where(and(byId(id), notDeleted(departments)))
-    .get();
+    .for('update');
+  return row;
+};
 
-const findAny = (tx: Transaction, id: string) =>
-  tx.select().from(departments).where(byId(id)).get();
+/** The row, deleted or not, locked until the transaction ends. */
+const findAny = (tx: Transaction, id: string) => lockRow(tx, departments, id);
 
 @Injectable()
 export class DepartmentsRepository {
@@ -85,7 +89,7 @@ export class DepartmentsRepository {
     id: string,
     entry: Pick<AuditEntry, 'event' | 'description'> & { old?: Row; attributes?: Row },
   ) {
-    this.audit.record(tx, {
+    return this.audit.record(tx, {
       subject: { type: auditSubjectType.Department, id },
       event: entry.event,
       description: entry.description,
@@ -96,9 +100,11 @@ export class DepartmentsRepository {
 
   async create({ code, name, officeLocation }: CreateDepartmentInput): Promise<Department> {
     try {
-      return this.database.transaction((tx) => {
-        const row = tx.insert(departments).values({ code, name, officeLocation }).returning().get();
-        this.record(tx, row.id, {
+      return await this.database.transaction(async (tx) => {
+        const row = defined(
+          (await tx.insert(departments).values({ code, name, officeLocation }).returning())[0],
+        );
+        await this.record(tx, row.id, {
           event: auditEvent.Created,
           description: 'Created department',
           attributes: row,
@@ -165,28 +171,25 @@ export class DepartmentsRepository {
     officeLocation,
   }: UpdateDepartmentInput): Promise<Department | null> {
     try {
-      return this.database.transaction(
-        (tx) => {
-          const current = findLive(tx, id);
-          if (!current) return null;
+      return await this.database.transaction(async (tx) => {
+        const current = await findLive(tx, id);
+        if (!current) return null;
 
-          const changes = { code, name, officeLocation };
-          if (!hasChanges(changes)) return toDepartment(current);
+        const changes = { code, name, officeLocation };
+        if (!hasChanges(changes)) return toDepartment(current);
 
-          const row = defined(
-            tx.update(departments).set(changes).where(byId(id)).returning().get(),
-          );
-          this.record(tx, id, {
-            event: auditEvent.Updated,
-            description: 'Updated department',
-            old: current,
-            attributes: row,
-          });
+        const row = defined(
+          (await tx.update(departments).set(changes).where(byId(id)).returning())[0],
+        );
+        await this.record(tx, id, {
+          event: auditEvent.Updated,
+          description: 'Updated department',
+          old: current,
+          attributes: row,
+        });
 
-          return toDepartment(row);
-        },
-        { behavior: 'immediate' },
-      );
+        return toDepartment(row);
+      });
     } catch (error) {
       return rejectDuplicate(error);
     }
@@ -194,44 +197,38 @@ export class DepartmentsRepository {
 
   /** Soft delete. Returns whether it existed and wasn't already deleted. */
   async delete(id: string): Promise<boolean> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findLive(tx, id);
-        if (!current || !softDelete(tx, departments, id)) return false;
+    return this.database.transaction(async (tx) => {
+      const current = await findLive(tx, id);
+      if (!current || !(await softDelete(tx, departments, id))) return false;
 
-        this.record(tx, id, {
-          event: auditEvent.Deleted,
-          description: 'Deleted department',
-          old: current,
-          attributes: defined(findAny(tx, id)),
-        });
-        return true;
-      },
-      { behavior: 'immediate' },
-    );
+      await this.record(tx, id, {
+        event: auditEvent.Deleted,
+        description: 'Deleted department',
+        old: current,
+        attributes: defined(await findAny(tx, id)),
+      });
+      return true;
+    });
   }
 
   /** Restoring a live department changes nothing, and logs nothing. */
   async restore(id: string): Promise<Department | null> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findAny(tx, id);
-        if (!current) return null;
-        if (current.deletedAt === null) return toDepartment(current);
+    return this.database.transaction(async (tx) => {
+      const current = await findAny(tx, id);
+      if (!current) return null;
+      if (current.deletedAt === null) return toDepartment(current);
 
-        restore(tx, departments, id);
-        const row = defined(findAny(tx, id));
-        this.record(tx, id, {
-          event: auditEvent.Restored,
-          description: 'Restored department',
-          old: current,
-          attributes: row,
-        });
+      await restore(tx, departments, id);
+      const row = defined(await findAny(tx, id));
+      await this.record(tx, id, {
+        event: auditEvent.Restored,
+        description: 'Restored department',
+        old: current,
+        attributes: row,
+      });
 
-        return toDepartment(row);
-      },
-      { behavior: 'immediate' },
-    );
+      return toDepartment(row);
+    });
   }
 
   /**
@@ -240,25 +237,27 @@ export class DepartmentsRepository {
    * the caller to remove after the commit; `undefined` when missing.
    */
   async forceDelete(id: string): Promise<{ logoKey: string | null } | undefined> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findAny(tx, id);
-        if (
-          !current ||
-          !forceDelete(tx, departments, id, 'The department is still in use and cannot be deleted.')
-        ) {
-          return undefined;
-        }
+    return this.database.transaction(async (tx) => {
+      const current = await findAny(tx, id);
+      if (
+        !current ||
+        !(await forceDelete(
+          tx,
+          departments,
+          id,
+          'The department is still in use and cannot be deleted.',
+        ))
+      ) {
+        return undefined;
+      }
 
-        this.record(tx, id, {
-          event: auditEvent.ForceDeleted,
-          description: 'Deleted department for good',
-          old: current,
-        });
-        return { logoKey: current.logoPath };
-      },
-      { behavior: 'immediate' },
-    );
+      await this.record(tx, id, {
+        event: auditEvent.ForceDeleted,
+        description: 'Deleted department for good',
+        old: current,
+      });
+      return { logoKey: current.logoPath };
+    });
   }
 
   deactivate(id: string): Promise<Department | null> {
@@ -277,53 +276,47 @@ export class DepartmentsRepository {
     id: string,
     logoKey: string,
   ): Promise<{ record: Department; oldLogoKey: string | null } | null> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findLive(tx, id);
-        if (!current) return null;
+    return this.database.transaction(async (tx) => {
+      const current = await findLive(tx, id);
+      if (!current) return null;
 
-        const row = defined(
-          tx.update(departments).set({ logoPath: logoKey }).where(byId(id)).returning().get(),
-        );
-        this.audit.record(tx, {
-          subject: { type: auditSubjectType.Department, id },
-          event: auditEvent.Updated,
-          // `hasLogo` may not change, so the description says what happened.
-          description:
-            current.logoPath === null ? 'Added department logo' : 'Replaced department logo',
-          old: { logo: current.logoPath === null ? null : 'previous' },
-          attributes: { logo: 'new' },
-        });
+      const row = defined(
+        (await tx.update(departments).set({ logoPath: logoKey }).where(byId(id)).returning())[0],
+      );
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.Department, id },
+        event: auditEvent.Updated,
+        // `hasLogo` may not change, so the description says what happened.
+        description:
+          current.logoPath === null ? 'Added department logo' : 'Replaced department logo',
+        old: { logo: current.logoPath === null ? null : 'previous' },
+        attributes: { logo: 'new' },
+      });
 
-        return { record: toDepartment(row), oldLogoKey: current.logoPath };
-      },
-      { behavior: 'immediate' },
-    );
+      return { record: toDepartment(row), oldLogoKey: current.logoPath };
+    });
   }
 
   /** Logs only a real change; deactivating twice keeps the first time. */
   private async changeStatus(id: string, deactivated: boolean): Promise<Department | null> {
-    return this.database.transaction(
-      (tx) => {
-        const current = findLive(tx, id);
-        if (!current) return null;
-        if ((current.deactivatedAt !== null) === deactivated) return toDepartment(current);
+    return this.database.transaction(async (tx) => {
+      const current = await findLive(tx, id);
+      if (!current) return null;
+      if ((current.deactivatedAt !== null) === deactivated) return toDepartment(current);
 
-        if (deactivated) deactivate(tx, departments, id);
-        else activate(tx, departments, id);
-        const row = defined(findAny(tx, id));
+      if (deactivated) await deactivate(tx, departments, id);
+      else await activate(tx, departments, id);
+      const row = defined(await findAny(tx, id));
 
-        this.record(tx, id, {
-          event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
-          description: deactivated ? 'Deactivated department' : 'Activated department',
-          old: current,
-          attributes: row,
-        });
+      await this.record(tx, id, {
+        event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
+        description: deactivated ? 'Deactivated department' : 'Activated department',
+        old: current,
+        attributes: row,
+      });
 
-        return toDepartment(row);
-      },
-      { behavior: 'immediate' },
-    );
+      return toDepartment(row);
+    });
   }
 }
 

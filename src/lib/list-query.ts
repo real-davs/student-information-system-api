@@ -1,4 +1,4 @@
-import { and, asc, desc, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, asc, desc, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 import z from 'zod';
 import type { User } from '../users/users.schema.js';
 import { type SoftDeletable, trashedMode, trashedScope } from './lifecycle.js';
@@ -63,6 +63,14 @@ export type Page<T> = {
   meta: { page: number; perPage: number; total: number; lastPage: number };
 };
 
+/**
+ * Nulls count as the smallest value: first ascending, last descending (such as
+ * applications not yet submitted, by `submittedAt`). PostgreSQL's default is the
+ * other way round.
+ */
+const orderBy = (column: SQLWrapper, descending: boolean): SQL =>
+  descending ? sql`${desc(column)} nulls last` : sql`${asc(column)} nulls first`;
+
 const parseSort = (raw: string): SortTerm[] =>
   raw.split(',').map((term) => ({
     key: term.replace(/^-/, ''),
@@ -102,7 +110,7 @@ export function defineList<Include extends string = never>(spec: ListSpec<Includ
 
   const schema = z
     .object({
-      page: z.coerce.number().int().min(1).default(1),
+      page: z.coerce.number().pipe(z.int32().min(1)).default(1),
       perPage: z.coerce.number().int().min(1).max(MAX_PER_PAGE).default(DEFAULT_PER_PAGE),
       sort: allowList(Object.keys(spec.sort)).describe(
         `Comma-separated, "-" first for descending: ${Object.keys(spec.sort).join(', ')}. Default ${spec.defaultSort}.`,
@@ -157,9 +165,7 @@ export function defineList<Include extends string = never>(spec: ListSpec<Includ
         ...Object.entries(filter).map(([key, value]) => defined(filters[key]).where(value)),
       ),
       orderBy: [
-        ...query.sort.map(({ key, descending }) =>
-          (descending ? desc : asc)(defined(spec.sort[key])),
-        ),
+        ...query.sort.map(({ key, descending }) => orderBy(defined(spec.sort[key]), descending)),
         asc(spec.tiebreaker),
       ],
       include: new Set(query.include.filter(isInclude)),

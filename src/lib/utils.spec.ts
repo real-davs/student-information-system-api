@@ -59,7 +59,7 @@ describe('rejectDuplicateEmail', () => {
   it('turns a wrapped unique violation into a conflict', () => {
     // The shape of DrizzleQueryError: the driver's error is the cause.
     const error = new Error('Failed query', {
-      cause: Object.assign(new Error('duplicate'), { errcode: 2067 }),
+      cause: Object.assign(new Error('duplicate'), { code: '23505', constraint: 'users_email_key' }),
     });
 
     expect(() => rejectDuplicateEmail(error)).toThrow(ConflictException);
@@ -80,29 +80,31 @@ describe('rejectDuplicateEmail', () => {
 
 describe('isUniqueViolation', () => {
   const error = new Error('Failed query', {
-    cause: Object.assign(new Error('UNIQUE constraint failed: applicants.user_id'), { errcode: 2067 }),
+    cause: Object.assign(new Error('duplicate key value'), { code: '23505', constraint: 'applicants_user_id_key' }),
   });
 
-  it('can ask about one column', () => {
+  it('can ask about one constraint', () => {
     expect(isUniqueViolation(error)).toBe(true);
-    expect(isUniqueViolation(error, 'applicants.user_id')).toBe(true);
-    expect(isUniqueViolation(error, 'applicants.email')).toBe(false);
+    expect(isUniqueViolation(error, 'applicants_user_id_key')).toBe(true);
+    expect(isUniqueViolation(error, 'applicants_email_key')).toBe(false);
   });
 });
 
 describe('rejectReferenced', () => {
-  const failure = (errcode: number, message: string) =>
+  const failure = (code: string, message: string) =>
     new Error('Failed query', {
-      cause: Object.assign(new Error(message), { errcode }),
+      cause: Object.assign(new Error(message), { code }),
     });
 
-  // 1811 is what `on delete restrict` raises.
-  it.each([787, 1811])('turns foreign key error %i into a conflict', (code) => {
-    expect(() => rejectReferenced('In use')(failure(code, 'FOREIGN KEY constraint failed'))).toThrow(ConflictException);
+  // 23001 is what `on delete restrict` can raise.
+  it.each(['23503', '23001'])('turns foreign key error %s into a conflict', (code) => {
+    expect(() => rejectReferenced('In use')(failure(code, 'violates foreign key constraint'))).toThrow(
+      ConflictException,
+    );
   });
 
-  it("leaves another trigger's error alone", () => {
-    const error = failure(1811, 'no deletes on Sundays');
+  it('leaves a raised exception of our own alone', () => {
+    const error = failure('P0001', 'no deletes on Sundays');
 
     expect(() => rejectReferenced('In use')(error)).toThrow(error);
   });

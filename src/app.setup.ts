@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { StandardSchemaValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RejectNullCharactersPipe } from './lib/reject-null-characters.pipe.js';
 import { validationException } from './lib/validation-errors.js';
 
 /**
@@ -22,6 +23,7 @@ export function configureApp(app: NestExpressApplication): void {
   });
 
   app.useGlobalPipes(
+    new RejectNullCharactersPipe(),
     new StandardSchemaValidationPipe({
       exceptionFactory: validationException,
     }),

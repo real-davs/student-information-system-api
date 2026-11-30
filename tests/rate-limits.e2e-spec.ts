@@ -5,7 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { createTestDatabase } from './helpers/test-database.js';
+import { createTestDatabase, type TestDatabase } from './helpers/test-database.js';
 
 /**
  * Behind the admission portal's server, every applicant reaches the API from that
@@ -13,14 +13,24 @@ import { createTestDatabase } from './helpers/test-database.js';
  */
 describe('Rate limits (e2e)', () => {
   let app: NestExpressApplication | undefined;
+  let testDatabase: TestDatabase;
+
+  // One database, started outside the tests' time limit: starting PGlite takes a few seconds.
+  beforeAll(async () => {
+    testDatabase = await createTestDatabase();
+  });
+
+  afterAll(async () => {
+    await testDatabase.close();
+  });
 
   /** A fresh app, so each test starts with empty rate-limit counters. */
   const start = async (trustProxy?: string) => {
     vi.stubEnv('TRUST_PROXY', trustProxy);
-    const { database } = await createTestDatabase();
+    await testDatabase.clear();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getDrizzleToken())
-      .useValue(database)
+      .useValue(testDatabase.database)
       .overrideProvider(MailTransport)
       .useValue(new InMemoryMailTransport())
       .compile();

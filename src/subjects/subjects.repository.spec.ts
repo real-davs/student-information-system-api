@@ -136,7 +136,7 @@ describe('SubjectsRepository', () => {
     await expect(repository.forceDelete(id)).resolves.toBe(true);
 
     expect(
-      auditEntries(testDatabase.database)
+      (await auditEntries(testDatabase.database))
         .filter((entry) => entry.subjectType === 'subject')
         .map(({ event }) => event),
     ).toEqual(['created', 'deactivated', 'activated', 'deleted', 'restored', 'deleted', 'force-deleted']);

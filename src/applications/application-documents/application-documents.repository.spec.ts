@@ -86,7 +86,8 @@ describe('ApplicationDocumentsRepository', () => {
   it('rejects a value outside an enum', async () => {
     await expect(repository.create({ ...input, type: 'unknown' as 'photo' })).rejects.toMatchObject({
       cause: {
-        message: 'CHECK constraint failed: application_documents_type_check',
+        code: '23514',
+        constraint: 'application_documents_type_check',
       },
     });
   });
@@ -130,7 +131,7 @@ describe('ApplicationDocumentsRepository', () => {
   // The service saw a draft, then it was submitted before the write.
   it('refuses draft-only writes once the application is submitted', async () => {
     const created = await repository.create(input);
-    testDatabase.database.$client.exec("update applications set status = 'submitted'");
+    await testDatabase.database.$client.exec("update applications set status = 'submitted'");
 
     await expect(repository.create(input)).rejects.toThrow(ConflictException);
     await expect(repository.update({ id: created.id, remarks: 'x' }, open)).rejects.toThrow(ConflictException);
@@ -147,7 +148,7 @@ describe('ApplicationDocumentsRepository', () => {
       await repository.update({ id: created.id, remarks: 'Front side' }, open);
       await repository.delete(created.id, open);
 
-      expect(entries()).toEqual([
+      expect(await entries()).toEqual([
         expect.objectContaining({
           event: 'created',
           subjectType: 'application-document',
@@ -168,19 +169,19 @@ describe('ApplicationDocumentsRepository', () => {
           properties: { applicationId: input.applicationId },
         }),
       ]);
-      expect(JSON.stringify(entries())).not.toContain(fields.path);
+      expect(JSON.stringify(await entries())).not.toContain(fields.path);
     });
 
     it('logs nothing when the application has left draft', async () => {
       const created = await repository.create(input);
-      testDatabase.database.$client.exec(
+      await testDatabase.database.$client.exec(
         `update applications set status = 'submitted' where id = '${input.applicationId}'`,
       );
 
       await expect(repository.update({ id: created.id, remarks: 'x' }, open)).rejects.toThrow(RuleViolation);
       await expect(repository.delete(created.id, open)).rejects.toThrow(RuleViolation);
 
-      expect(entries().map((entry) => entry.event)).toEqual(['created']);
+      expect((await entries()).map((entry) => entry.event)).toEqual(['created']);
     });
   });
 });

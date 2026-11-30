@@ -5,9 +5,9 @@ export const application = z
   .object({
     id: z.uuid(),
     applicantId: z.uuid(),
-    intakeSchoolYear: z.int(),
+    intakeSchoolYear: z.int32(),
     status: z.enum(applicationStatus),
-    lastCompletedStep: z.int(),
+    lastCompletedStep: z.int32(),
     submittedAt: z.iso.datetime().nullable(),
     consent: z.boolean(),
   })

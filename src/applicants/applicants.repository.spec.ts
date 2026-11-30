@@ -117,7 +117,7 @@ describe('ApplicantsRepository', () => {
 
   it('rejects a value outside an enum', async () => {
     await expect(repository.create({ ...input, gender: 'unknown' as 'female' })).rejects.toMatchObject({
-      cause: { message: 'CHECK constraint failed: applicants_gender_check' },
+      cause: { code: '23514', constraint: 'applicants_gender_check' },
     });
   });
 
@@ -203,7 +203,7 @@ describe('ApplicantsRepository', () => {
       await repository.update({ id: created.id, firstName: 'Ana' }, open);
       await repository.delete(created.id, open);
 
-      expect(entries()).toEqual([
+      expect(await entries()).toEqual([
         expect.objectContaining({
           event: 'created',
           subjectType: 'applicant',
@@ -242,7 +242,7 @@ describe('ApplicantsRepository', () => {
       await expect(repository.update({ id: created.id, firstName: 'Ana' }, open)).rejects.toThrow(RuleViolation);
       await expect(repository.delete(created.id, any)).rejects.toThrow(ConflictException);
 
-      expect(entries().map((entry) => entry.event)).toEqual(['created']);
+      expect((await entries()).map((entry) => entry.event)).toEqual(['created']);
     });
   });
 });

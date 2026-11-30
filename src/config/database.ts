@@ -1,8 +1,14 @@
 import { registerAs } from '@nestjs/config';
 
-export default registerAs('database', () => ({
-  // PostgreSQL connection string. Unused while the app runs on SQLite.
-  url: process.env['DATABASE_URL'] ?? 'postgresql://user:password@localhost:5432/mydb',
-  // SQLite database file, relative to the working directory.
-  path: process.env['DATABASE_PATH'] ?? 'src/database/sis.db',
-}));
+/** The local database from compose.yaml, for development and tests. */
+export const LOCAL_DATABASE_URL = 'postgresql://sis:sis@localhost:5432/sis';
+
+export default registerAs('database', () => {
+  const url = process.env['DATABASE_URL'] || undefined;
+  if (!url && process.env['NODE_ENV'] === 'production') {
+    throw new Error('DATABASE_URL is required in production.');
+  }
+
+  // PostgreSQL connection string.
+  return { url: url ?? LOCAL_DATABASE_URL };
+});

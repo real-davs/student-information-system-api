@@ -6,9 +6,6 @@
 # Mail written by FileMailTransport (contains live reset and verification links)
 /var
 
-# SQLite database and its journal files
-/src/database/*.db*
-
 # Private file storage written by LocalDisk
 /storage
 

@@ -1,48 +1,33 @@
-import { drizzle } from 'drizzle-orm/node-sqlite';
-import { migrate } from 'drizzle-orm/node-sqlite/migrator';
+import { getTableName, is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
 import { join } from 'node:path';
-import {
-  applicants,
-  applicationDocuments,
-  applications,
-  auditLog,
-  courses,
-  departments,
-  emailTokens,
-  sessions,
-  subjects,
-  userRoles,
-  users,
-} from '../../src/database/schema.js';
+import * as schema from '../../src/database/schema.js';
 
-/** An in-memory SQLite database with the committed migrations applied. */
+export const migrationsFolder = join(import.meta.dirname, '../../src/database/migrations');
+
+const tables = Object.values(schema)
+  .filter((value) => is(value, PgTable))
+  .map((table) => `"${getTableName(table)}"`);
+
+/**
+ * An in-memory PostgreSQL (PGlite) with the committed migrations applied. It has
+ * one connection, so it can't show what row locks do: tests/concurrency does,
+ * against a real server.
+ */
 export async function createTestDatabase() {
-  const database = drizzle({ connection: ':memory:' });
-  migrate(database, {
-    migrationsFolder: join(import.meta.dirname, '../../drizzle'),
-  });
+  const database = drizzle();
+  await migrate(database, { migrationsFolder });
 
   return {
     database,
+    // Every table at once, so foreign keys don't decide the order. Audit ids start at 1 again.
     clear: async () => {
-      for (const table of [
-        // Children first: their foreign keys restrict deleting a parent.
-        applicationDocuments,
-        applications,
-        applicants,
-        subjects,
-        courses,
-        // Its head is a user.
-        departments,
-        userRoles,
-        users,
-        sessions,
-        emailTokens,
-        auditLog,
-      ]) {
-        await database.delete(table);
-      }
+      await database.$client.exec(`truncate ${tables.join(', ')} restart identity cascade`);
     },
     close: async () => database.$client.close(),
   };
 }
+
+export type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>;

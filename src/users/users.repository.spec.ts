@@ -185,13 +185,18 @@ describe('UsersRepository', () => {
 
   it("rolls the user back when the role can't be saved", async () => {
     const client = testDatabase.database.$client;
-    client.exec("create trigger no_roles before insert on user_roles begin select raise(abort, 'no roles'); end");
+    await client.exec(`
+      create function no_roles() returns trigger language plpgsql as $$
+        begin raise exception 'no roles'; end
+      $$;
+      create trigger no_roles before insert on user_roles for each row execute function no_roles();
+    `);
 
     // Drizzle puts the driver's error in `cause`.
     await expect(repository.create(input)).rejects.toMatchObject({
       cause: { message: 'no roles' },
     });
-    client.exec('drop trigger no_roles');
+    await client.exec('drop trigger no_roles on user_roles; drop function no_roles();');
 
     await expect(storedRows()).resolves.toEqual([]);
   });
@@ -316,7 +321,7 @@ describe('UsersRepository', () => {
     it('logs a sign-up with no causer, and never the password', async () => {
       const created = await repository.create(input);
 
-      expect(entries()).toEqual([
+      expect(await entries()).toEqual([
         expect.objectContaining({
           event: 'created',
           subjectType: 'user',
@@ -348,7 +353,7 @@ describe('UsersRepository', () => {
         }),
       );
 
-      expect(entries()[1]).toMatchObject({
+      expect((await entries())[1]).toMatchObject({
         event: 'updated',
         causerId,
         changes: { old: { name: 'Ada' }, attributes: { name: 'Ada L.' } },
@@ -365,7 +370,7 @@ describe('UsersRepository', () => {
         ConflictException,
       );
 
-      expect(entries().map((entry) => entry.event)).toEqual(['created', 'created']);
+      expect((await entries()).map((entry) => entry.event)).toEqual(['created', 'created']);
     });
 
     it('logs nothing for a password change', async () => {
@@ -373,7 +378,7 @@ describe('UsersRepository', () => {
 
       await repository.updatePasswordHash(created.id, 'new-hash');
 
-      expect(entries()).toHaveLength(1);
+      expect(await entries()).toHaveLength(1);
     });
 
     it('logs a verified email address', async () => {
@@ -382,7 +387,7 @@ describe('UsersRepository', () => {
       await repository.markEmailVerified(created.id, 'old@example.com');
       await repository.markEmailVerified(created.id, input.email);
 
-      expect(entries()[1]).toMatchObject({
+      expect((await entries())[1]).toMatchObject({
         event: 'updated',
         description: 'Verified email address',
         changes: {
@@ -390,7 +395,7 @@ describe('UsersRepository', () => {
           attributes: { emailVerifiedAt: expect.any(String) as unknown },
         },
       });
-      expect(entries()).toHaveLength(2);
+      expect(await entries()).toHaveLength(2);
     });
 
     it('logs role changes, but not a grant that changes nothing', async () => {
@@ -401,7 +406,7 @@ describe('UsersRepository', () => {
       await repository.revokeRole(created.id, 'applicant');
       await repository.revokeRole(created.id, 'applicant');
 
-      expect(entries().slice(1)).toEqual([
+      expect((await entries()).slice(1)).toEqual([
         expect.objectContaining({
           event: 'roles-assigned',
           changes: {
@@ -433,7 +438,7 @@ describe('UsersRepository', () => {
         await repository.activate(id);
       });
 
-      const logged = entries().filter((entry) => entry.subjectId === id);
+      const logged = (await entries()).filter((entry) => entry.subjectId === id);
       expect(logged.map((entry) => entry.event)).toEqual(['created', 'deactivated', 'activated']);
       expect(logged[1]).toMatchObject({
         causerId: admin.id,

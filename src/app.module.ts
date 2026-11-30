@@ -7,9 +7,8 @@ import { DrizzleModule } from '@nestjs/drizzle';
 import { FileTemplateEngine, MailModule } from '@nestjs/mail';
 import { StorageModule } from '@nestjs/storage';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { drizzle } from 'drizzle-orm/node-sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { join } from 'node:path';
 import { ApplicantsModule } from './applicants/applicants.module.js';
 import { ApplicationDocumentsModule } from './applications/application-documents/application-documents.module.js';
 import { ApplicationsModule } from './applications/applications.module.js';
@@ -99,14 +98,14 @@ import { UsersModule } from './users/users.module.js';
     AuthorizationModule.forRoot(),
     DrizzleModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const path = config.getOrThrow<string>('database.path');
-        // SQLite creates the file, but not the folder it goes in.
-        mkdirSync(dirname(path), { recursive: true });
-
-        // Wait up to 5 seconds for a locked database instead of failing at once.
-        return { drizzle, connection: { path, timeout: 5000 } };
-      },
+      useFactory: (config: ConfigService) => ({
+        drizzle,
+        connection: {
+          connectionString: config.getOrThrow<string>('database.url'),
+          // Fail a request after 5 seconds without a free connection, instead of waiting.
+          connectionTimeoutMillis: 5000,
+        },
+      }),
     }),
     AuditLogModule,
     HealthModule,

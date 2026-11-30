@@ -19,7 +19,6 @@ const KEYS = [
   'S3_REGION',
   'S3_FORCE_PATH_STYLE',
   'DATABASE_URL',
-  'DATABASE_PATH',
   'AUTH_PASSWORD_LINK_MINUTES',
   'AUTH_URL',
   'TRUST_PROXY',
@@ -161,13 +160,13 @@ describe('config', () => {
     expect(databaseConfig()).toMatchObject({ url: 'postgresql://db/test' });
   });
 
-  it('keeps the SQLite file in src/database by default', () => {
-    expect(databaseConfig()).toMatchObject({ path: 'src/database/sis.db' });
+  it('uses the local database from compose.yaml by default', () => {
+    expect(databaseConfig()).toEqual({ url: 'postgresql://sis:sis@localhost:5432/sis' });
   });
 
-  it('reads the database path from the environment', () => {
-    vi.stubEnv('DATABASE_PATH', '/data/sis.db');
+  it('requires a database url in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
 
-    expect(databaseConfig()).toMatchObject({ path: '/data/sis.db' });
+    expect(() => databaseConfig()).toThrow('DATABASE_URL is required in production.');
   });
 });

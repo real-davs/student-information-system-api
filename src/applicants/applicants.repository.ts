@@ -12,6 +12,7 @@ import { applicationStatus } from '../lib/enums/application-status.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
+import { lockRow } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import {
@@ -62,8 +63,8 @@ type UpdateApplicantInput = Patch<Omit<CreateApplicantInput, 'userId'>> & {
 /** `requireOpen` refuses the write once an application has left draft. */
 type WriteOptions = { requireOpen: boolean };
 
-const isLocked = (tx: Database | Transaction, applicantId: string) =>
-  tx
+const isLocked = async (tx: Database | Transaction, applicantId: string): Promise<boolean> => {
+  const rows = await tx
     .select({ id: applications.id })
     .from(applications)
     .where(
@@ -72,11 +73,17 @@ const isLocked = (tx: Database | Transaction, applicantId: string) =>
         ne(applications.status, applicationStatus.Draft),
       ),
     )
-    .limit(1)
-    .all().length > 0;
+    .limit(1);
 
-const requireUnlocked = (tx: Transaction, applicantId: string) => {
-  if (isLocked(tx, applicantId)) {
+  return rows.length > 0;
+};
+
+/**
+ * Call with the applicant's row locked (`lockRow`): submitting an application
+ * locks it too, so a submit and a profile edit can't both pass their checks.
+ */
+const requireUnlocked = async (tx: Transaction, applicantId: string) => {
+  if (await isLocked(tx, applicantId)) {
     throw new RuleViolation(
       ruleCode.ProfileLocked,
       'The profile is locked: an application has been submitted.',
@@ -86,7 +93,7 @@ const requireUnlocked = (tx: Transaction, applicantId: string) => {
 
 /** Both the email and the owner are unique, so say which one clashed. */
 const rejectDuplicateApplicant = (error: unknown): never => {
-  if (isUniqueViolation(error, 'applicants.user_id')) {
+  if (isUniqueViolation(error, 'applicants_user_id_key')) {
     throw new ConflictException('You already have an applicant profile.');
   }
   return rejectDuplicateEmail(error);
@@ -159,8 +166,8 @@ export class ApplicantsRepository {
     const normalized = normalizeEmail(email);
 
     try {
-      return this.database.transaction((tx) => {
-        const rows = tx
+      return await this.database.transaction(async (tx) => {
+        const rows = await tx
           .insert(applicants)
           .values({
             userId,
@@ -174,10 +181,9 @@ export class ApplicantsRepository {
             email: normalized,
             contactNumber,
           })
-          .returning()
-          .all();
+          .returning();
         const row = defined(rows[0]);
-        this.audit.record(tx, {
+        await this.audit.record(tx, {
           subject: { type: auditSubjectType.Applicant, id: row.id },
           event: auditEvent.Created,
           description: 'Created applicant profile',
@@ -201,7 +207,7 @@ export class ApplicantsRepository {
     return row
       ? {
           record: toApplicant(row),
-          access: { ownerId: row.userId, open: !isLocked(this.database, id) },
+          access: { ownerId: row.userId, open: !(await isLocked(this.database, id)) },
         }
       : null;
   }
@@ -236,29 +242,28 @@ export class ApplicantsRepository {
     };
 
     try {
-      return this.database.transaction(
-        (tx) => {
-          if (requireOpen) requireUnlocked(tx, id);
+      return await this.database.transaction(async (tx) => {
+        const current = await lockRow(tx, applicants, id);
+        if (!current) return null;
+        if (requireOpen) await requireUnlocked(tx, id);
+        if (!hasChanges(changes)) return toApplicant(current);
 
-          const where = eq(applicants.id, id);
-          const current = tx.select().from(applicants).where(where).get();
-          if (!current) return null;
-          if (!hasChanges(changes)) return toApplicant(current);
+        const rows = await tx
+          .update(applicants)
+          .set(changes)
+          .where(eq(applicants.id, id))
+          .returning();
+        const row = defined(rows[0]);
+        await this.audit.record(tx, {
+          subject: { type: auditSubjectType.Applicant, id },
+          event: auditEvent.Updated,
+          description: 'Updated applicant profile',
+          old: current,
+          attributes: row,
+        });
 
-          const rows = tx.update(applicants).set(changes).where(where).returning().all();
-          const row = defined(rows[0]);
-          this.audit.record(tx, {
-            subject: { type: auditSubjectType.Applicant, id },
-            event: auditEvent.Updated,
-            description: 'Updated applicant profile',
-            old: current,
-            attributes: row,
-          });
-
-          return toApplicant(row);
-        },
-        { behavior: 'immediate' },
-      );
+        return toApplicant(row);
+      });
     } catch (error) {
       return rejectDuplicateEmail(error);
     }
@@ -266,23 +271,21 @@ export class ApplicantsRepository {
 
   async delete(id: string, { requireOpen }: WriteOptions): Promise<boolean> {
     try {
-      return this.database.transaction(
-        (tx) => {
-          if (requireOpen) requireUnlocked(tx, id);
+      return await this.database.transaction(async (tx) => {
+        if (!(await lockRow(tx, applicants, id))) return false;
+        if (requireOpen) await requireUnlocked(tx, id);
 
-          const [row] = tx.delete(applicants).where(eq(applicants.id, id)).returning().all();
-          if (!row) return false;
+        const [row] = await tx.delete(applicants).where(eq(applicants.id, id)).returning();
+        if (!row) return false;
 
-          this.audit.record(tx, {
-            subject: { type: auditSubjectType.Applicant, id },
-            event: auditEvent.Deleted,
-            description: 'Deleted applicant profile',
-            old: row,
-          });
-          return true;
-        },
-        { behavior: 'immediate' },
-      );
+        await this.audit.record(tx, {
+          subject: { type: auditSubjectType.Applicant, id },
+          event: auditEvent.Deleted,
+          description: 'Deleted applicant profile',
+          old: row,
+        });
+        return true;
+      });
     } catch (error) {
       return rejectReferenced("Delete the applicant's applications first.")(error);
     }

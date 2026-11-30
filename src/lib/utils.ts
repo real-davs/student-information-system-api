@@ -29,38 +29,44 @@ export const fullName = ({ firstName, middleName, lastName, suffix }: NameParts)
     .filter(Boolean)
     .join(' ');
 
-/** The driver's error, which Drizzle puts in `cause`, if it has one of `codes`. */
-const sqliteError = (error: unknown, codes: number[]): { message: string } | null => {
+/**
+ * The PostgreSQL error, which Drizzle puts in `cause`, if it has one of `codes`.
+ * node-postgres and PGlite both give the SQLSTATE `code` and the `constraint` name.
+ */
+const postgresError = (error: unknown, codes: string[]): { constraint: string | null } | null => {
   let current = error;
   while (typeof current === 'object' && current !== null) {
-    if (
-      'errcode' in current &&
-      typeof current.errcode === 'number' &&
-      codes.includes(current.errcode) &&
-      'message' in current &&
-      typeof current.message === 'string'
-    ) {
-      return { message: current.message };
+    if ('code' in current && typeof current.code === 'string' && codes.includes(current.code)) {
+      return {
+        constraint:
+          'constraint' in current && typeof current.constraint === 'string'
+            ? current.constraint
+            : null,
+      };
     }
     current = 'cause' in current ? current.cause : null;
   }
   return null;
 };
 
-/** SQLITE_CONSTRAINT_UNIQUE */
-const UNIQUE = [2067];
+/** unique_violation */
+const UNIQUE = ['23505'];
 
 /**
- * SQLITE_CONSTRAINT_FOREIGNKEY, and SQLITE_CONSTRAINT_TRIGGER, which is what
- * `on delete restrict` raises.
+ * foreign_key_violation, and restrict_violation, which `on delete restrict` can
+ * raise instead.
  */
-const FOREIGN_KEY = [787, 1811];
+const FOREIGN_KEY = ['23503', '23001'];
 
-/** Whether the error is a unique violation, on `column` when one is given. */
-export const isUniqueViolation = (error: unknown, column?: string): boolean => {
-  const found = sqliteError(error, UNIQUE);
+/**
+ * Whether the error is a unique violation, of `constraint` when one is given.
+ * A `.unique()` column's constraint is named `<table>_<column>_key`, such as
+ * `users_email_key` (see the migration SQL).
+ */
+export const isUniqueViolation = (error: unknown, constraint?: string): boolean => {
+  const found = postgresError(error, UNIQUE);
 
-  return found !== null && (!column || found.message.includes(column));
+  return found !== null && (!constraint || found.constraint === constraint);
 };
 
 // For tables where the email is the only other unique column a caller supplies.
@@ -75,8 +81,7 @@ export const rejectDuplicateEmail = (error: unknown): never => {
 export const rejectReferenced =
   (message: string) =>
   (error: unknown): never => {
-    // The code alone also covers triggers of our own.
-    if (sqliteError(error, FOREIGN_KEY)?.message.includes('FOREIGN KEY constraint failed')) {
+    if (postgresError(error, FOREIGN_KEY)) {
       throw new ConflictException(message);
     }
     throw error;

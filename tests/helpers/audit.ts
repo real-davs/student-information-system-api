@@ -34,4 +34,4 @@ export const auditing = () => {
 
 /** Every audit entry, oldest first. */
 export const auditEntries = (database: Database) =>
-  database.select().from(auditLog).orderBy(asc(auditLog.id)).all();
+  database.select().from(auditLog).orderBy(asc(auditLog.id));

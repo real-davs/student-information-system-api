@@ -3,6 +3,7 @@ import { StandardSchemaValidationPipe, UnprocessableEntityException, VersioningT
 import { ConfigService } from '@nestjs/config';
 import z from 'zod';
 import { configureApp } from './app.setup.js';
+import { RejectNullCharactersPipe } from './lib/reject-null-characters.pipe.js';
 import { defined } from './lib/utils.js';
 
 describe('configureApp', () => {
@@ -21,7 +22,7 @@ describe('configureApp', () => {
     get: vi.fn(() => config),
     setGlobalPrefix: vi.fn(),
     enableVersioning: vi.fn(),
-    useGlobalPipes: vi.fn<(pipe: StandardSchemaValidationPipe) => void>(),
+    useGlobalPipes: vi.fn<(...pipes: [RejectNullCharactersPipe, StandardSchemaValidationPipe]) => void>(),
     set: vi.fn(),
   };
 
@@ -48,12 +49,16 @@ describe('configureApp', () => {
       type: VersioningType.URI,
       defaultVersion: '1',
     });
-    expect(app.useGlobalPipes).toHaveBeenCalledWith(expect.any(StandardSchemaValidationPipe));
+    // NUL characters first: PostgreSQL can't store them, whatever the schema says.
+    expect(app.useGlobalPipes).toHaveBeenCalledWith(
+      expect.any(RejectNullCharactersPipe),
+      expect.any(StandardSchemaValidationPipe),
+    );
   });
 
   it('answers invalid input with a 422 that lists each error', async () => {
     configureApp(app as unknown as NestExpressApplication);
-    const pipe = defined(app.useGlobalPipes.mock.calls[0])[0];
+    const pipe = defined(app.useGlobalPipes.mock.calls[0])[1];
     const schema = z.object({
       address: z.object({ city: z.string('Required') }),
     });
