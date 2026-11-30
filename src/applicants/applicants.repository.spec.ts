@@ -3,7 +3,7 @@ import { auditEntries, auditing } from '../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../tests/helpers/list.js';
 import { seedApplication, seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
-import { userRoles } from '../database/schema.js';
+import { userRoles } from '../database/schemas/users/user-roles.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { applicantsList } from './applicants.list.js';
 import { ApplicantsRepository } from './applicants.repository.js';
@@ -117,7 +117,8 @@ describe('ApplicantsRepository', () => {
 
   it('rejects a value outside an enum', async () => {
     await expect(repository.create({ ...input, gender: 'unknown' as 'female' })).rejects.toMatchObject({
-      cause: { code: '23514', constraint: 'applicants_gender_check' },
+      // invalid_text_representation: the value isn't a label of the `gender` type.
+      cause: { code: '22P02' },
     });
   });
 

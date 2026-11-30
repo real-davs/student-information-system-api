@@ -1,9 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { pgTable, text } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/pglite';
 import type { Transaction } from '../database/database.js';
-import { deactivatedAt, deletedAt } from '../database/schema.js';
 import {
   activate,
   deactivate,
@@ -20,8 +19,8 @@ import { defined } from './utils.js';
 // A throwaway catalog table, standing in for departments and the like.
 const things = pgTable('things', {
   id: text().primaryKey(),
-  deletedAt: deletedAt(),
-  deactivatedAt: deactivatedAt(),
+  deletedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }),
+  deactivatedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }),
 });
 
 describe('record lifecycle', () => {

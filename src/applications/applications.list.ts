@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import z from 'zod';
 import { applicant } from '../applicants/entities/applicant.entity.js';
-import { applications } from '../database/schema.js';
+import { applications } from '../database/schemas/applications/application.js';
 import { applicationStatus } from '../lib/enums/application-status.js';
 import { defineList, filterBy } from '../lib/list-query.js';
 import { application } from './entities/application.entity.js';

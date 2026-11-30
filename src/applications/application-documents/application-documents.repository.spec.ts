@@ -3,7 +3,7 @@ import { auditEntries, auditing } from '../../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../../tests/helpers/list.js';
 import { seedApplicant, seedApplication, seedUser } from '../../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../../tests/helpers/test-database.js';
-import { applicationDocuments } from '../../database/schema.js';
+import { applicationDocuments } from '../../database/schemas/applications/application-document.js';
 import { RuleViolation } from '../../lib/rule-violation.js';
 import { applicationDocumentsList } from './application-documents.list.js';
 import { ApplicationDocumentsRepository } from './application-documents.repository.js';
@@ -85,10 +85,8 @@ describe('ApplicationDocumentsRepository', () => {
 
   it('rejects a value outside an enum', async () => {
     await expect(repository.create({ ...input, type: 'unknown' as 'photo' })).rejects.toMatchObject({
-      cause: {
-        code: '23514',
-        constraint: 'application_documents_type_check',
-      },
+      // invalid_text_representation: the value isn't a label of the enum type.
+      cause: { code: '22P02' },
     });
   });
 

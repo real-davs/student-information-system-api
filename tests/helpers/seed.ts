@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../src/database/database.js';
 import type { ApplicationStatusEnum } from '../../src/lib/enums/application-status.js';
-import { applicants, applications, users } from '../../src/database/schema.js';
+import { applicants } from '../../src/database/schemas/applicants/applicant.js';
+import { applications } from '../../src/database/schemas/applications/application.js';
+import { users } from '../../src/database/schemas/users/user.js';
 
 /** Rows that records need before they can exist. Each returns the new id. */
 export const seedUser = async (database: Database) => {

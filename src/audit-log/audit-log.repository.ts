@@ -3,7 +3,8 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { count, eq, getColumns } from 'drizzle-orm';
 import type { Database } from '../database/database.js';
 import type { AuditLogEntry } from './entities/audit-log-entry.entity.js';
-import { auditLog, users } from '../database/schema.js';
+import { auditLog } from '../database/schemas/audit-log/audit-log.js';
+import { users } from '../database/schemas/users/user.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { defined } from '../lib/utils.js';
 

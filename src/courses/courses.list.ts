@@ -1,6 +1,6 @@
 import { eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import z from 'zod';
-import { courses } from '../database/schema.js';
+import { courses } from '../database/schemas/catalog/course.js';
 import { defineList, filterBy } from '../lib/list-query.js';
 import { can } from '../lib/permissions.js';
 

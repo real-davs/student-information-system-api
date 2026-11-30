@@ -2,12 +2,188 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "d49d6f22-150d-44c9-ace5-5e67e00a24df",
-  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "id": "e8f5afa2-ddc4-444c-8d9b-dbece0305161",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
   "footprints": [
     {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "civil_status"
+      ],
+      "writes": [
+        "s|enum|public.civil_status",
+        "n|enum|public.civil_status",
+        "e|enum|public.civil_status",
+        "n|type|public.civil_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "gender"
+      ],
+      "writes": [
+        "s|enum|public.gender",
+        "n|enum|public.gender",
+        "e|enum|public.gender",
+        "n|type|public.gender"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "application_document_status"
+      ],
+      "writes": [
+        "s|enum|public.application_document_status",
+        "n|enum|public.application_document_status",
+        "e|enum|public.application_document_status",
+        "n|type|public.application_document_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "application_document_type"
+      ],
+      "writes": [
+        "s|enum|public.application_document_type",
+        "n|enum|public.application_document_type",
+        "e|enum|public.application_document_type",
+        "n|type|public.application_document_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "application_status"
+      ],
+      "writes": [
+        "s|enum|public.application_status",
+        "n|enum|public.application_status",
+        "e|enum|public.application_status",
+        "n|type|public.application_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_event"
+      ],
+      "writes": [
+        "s|enum|public.audit_event",
+        "n|enum|public.audit_event",
+        "e|enum|public.audit_event",
+        "n|type|public.audit_event"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_subject_type"
+      ],
+      "writes": [
+        "s|enum|public.audit_subject_type",
+        "n|enum|public.audit_subject_type",
+        "e|enum|public.audit_subject_type",
+        "n|type|public.audit_subject_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "email_token_purpose"
+      ],
+      "writes": [
+        "s|enum|public.email_token_purpose",
+        "n|enum|public.email_token_purpose",
+        "e|enum|public.email_token_purpose",
+        "n|type|public.email_token_purpose"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "session_mfa"
+      ],
+      "writes": [
+        "s|enum|public.session_mfa",
+        "n|enum|public.session_mfa",
+        "e|enum|public.session_mfa",
+        "n|type|public.session_mfa"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "user_role"
+      ],
+      "writes": [
+        "s|enum|public.user_role",
+        "n|enum|public.user_role",
+        "e|enum|public.user_role",
+        "n|type|public.user_role"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "applicants"],
+      "statementTarget": [
+        "table",
+        "public",
+        "applicants"
+      ],
       "writes": [
         "s|tbl|public.applicants",
         "n|tbl|public.applicants",
@@ -18,11 +194,19 @@
         "n|rel|public.applicants_user_id_key",
         "n|rel|public.applicants_email_key"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.gender",
+        "n|enum|public.civil_status"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "application_documents"],
+      "statementTarget": [
+        "table",
+        "public",
+        "application_documents"
+      ],
       "writes": [
         "s|tbl|public.application_documents",
         "n|tbl|public.application_documents",
@@ -31,11 +215,19 @@
         "n|type|public.application_documents",
         "n|rel|public.application_documents_pkey"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.application_document_type",
+        "n|enum|public.application_document_status"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "applications"],
+      "statementTarget": [
+        "table",
+        "public",
+        "applications"
+      ],
       "writes": [
         "s|tbl|public.applications",
         "n|tbl|public.applications",
@@ -45,11 +237,18 @@
         "n|rel|public.applications_pkey",
         "n|rel|public.applications_applicant_id_intake_school_year_unique"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.application_status"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "audit_log"],
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_log"
+      ],
       "writes": [
         "s|tbl|public.audit_log",
         "n|tbl|public.audit_log",
@@ -58,11 +257,19 @@
         "n|type|public.audit_log",
         "n|rel|public.audit_log_pkey"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.audit_event",
+        "n|enum|public.audit_subject_type"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "email_tokens"],
+      "statementTarget": [
+        "table",
+        "public",
+        "email_tokens"
+      ],
       "writes": [
         "s|tbl|public.email_tokens",
         "n|tbl|public.email_tokens",
@@ -71,11 +278,18 @@
         "n|type|public.email_tokens",
         "n|rel|public.email_tokens_pkey"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.email_token_purpose"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "sessions"],
+      "statementTarget": [
+        "table",
+        "public",
+        "sessions"
+      ],
       "writes": [
         "s|tbl|public.sessions",
         "n|tbl|public.sessions",
@@ -84,11 +298,18 @@
         "n|type|public.sessions",
         "n|rel|public.sessions_pkey"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.session_mfa"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "courses"],
+      "statementTarget": [
+        "table",
+        "public",
+        "courses"
+      ],
       "writes": [
         "s|tbl|public.courses",
         "n|tbl|public.courses",
@@ -98,11 +319,17 @@
         "n|rel|public.courses_pkey",
         "n|rel|public.courses_code_key"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "departments"],
+      "statementTarget": [
+        "table",
+        "public",
+        "departments"
+      ],
       "writes": [
         "s|tbl|public.departments",
         "n|tbl|public.departments",
@@ -114,11 +341,17 @@
         "n|rel|public.departments_name_key",
         "n|rel|public.departments_head_user_id_key"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "subjects"],
+      "statementTarget": [
+        "table",
+        "public",
+        "subjects"
+      ],
       "writes": [
         "s|tbl|public.subjects",
         "n|tbl|public.subjects",
@@ -128,11 +361,17 @@
         "n|rel|public.subjects_pkey",
         "n|rel|public.subjects_code_key"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "user_roles"],
+      "statementTarget": [
+        "table",
+        "public",
+        "user_roles"
+      ],
       "writes": [
         "s|tbl|public.user_roles",
         "n|tbl|public.user_roles",
@@ -141,11 +380,18 @@
         "n|type|public.user_roles",
         "n|rel|public.user_roles_pkey"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.user_role"
+      ]
     },
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "users"],
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
       "writes": [
         "s|tbl|public.users",
         "n|tbl|public.users",
@@ -155,7 +401,9 @@
         "n|rel|public.users_pkey",
         "n|rel|public.users_email_key"
       ],
-      "reads": ["n|sch|public"]
+      "reads": [
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_index",
@@ -179,7 +427,12 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "audit_log", "audit_log_subject_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_subject_index"
+      ],
       "writes": [
         "s|idx|public.audit_log_subject_index",
         "n|idx|public.audit_log_subject_index",
@@ -195,40 +448,71 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "audit_log", "audit_log_causer_id_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_causer_id_index"
+      ],
       "writes": [
         "s|idx|public.audit_log_causer_id_index",
         "n|idx|public.audit_log_causer_id_index",
         "e|idx|public.audit_log_causer_id_index",
         "n|rel|public.audit_log_causer_id_index"
       ],
-      "reads": ["n|tbl|public.audit_log", "n|sch|public", "n|col|public.audit_log.causer_id"]
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public",
+        "n|col|public.audit_log.causer_id"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "audit_log", "audit_log_created_at_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_created_at_index"
+      ],
       "writes": [
         "s|idx|public.audit_log_created_at_index",
         "n|idx|public.audit_log_created_at_index",
         "e|idx|public.audit_log_created_at_index",
         "n|rel|public.audit_log_created_at_index"
       ],
-      "reads": ["n|tbl|public.audit_log", "n|sch|public", "n|col|public.audit_log.created_at"]
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public",
+        "n|col|public.audit_log.created_at"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "audit_log", "audit_log_application_id_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "audit_log",
+        "audit_log_application_id_index"
+      ],
       "writes": [
         "s|idx|public.audit_log_application_id_index",
         "n|idx|public.audit_log_application_id_index",
         "e|idx|public.audit_log_application_id_index",
         "n|rel|public.audit_log_application_id_index"
       ],
-      "reads": ["n|tbl|public.audit_log", "n|sch|public"]
+      "reads": [
+        "n|tbl|public.audit_log",
+        "n|sch|public"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "email_tokens", "email_tokens_user_id_purpose_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "email_tokens",
+        "email_tokens_user_id_purpose_index"
+      ],
       "writes": [
         "s|idx|public.email_tokens_user_id_purpose_index",
         "n|idx|public.email_tokens_user_id_purpose_index",
@@ -244,62 +528,111 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "email_tokens", "email_tokens_expires_at_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "email_tokens",
+        "email_tokens_expires_at_index"
+      ],
       "writes": [
         "s|idx|public.email_tokens_expires_at_index",
         "n|idx|public.email_tokens_expires_at_index",
         "e|idx|public.email_tokens_expires_at_index",
         "n|rel|public.email_tokens_expires_at_index"
       ],
-      "reads": ["n|tbl|public.email_tokens", "n|sch|public", "n|col|public.email_tokens.expires_at"]
+      "reads": [
+        "n|tbl|public.email_tokens",
+        "n|sch|public",
+        "n|col|public.email_tokens.expires_at"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "sessions", "sessions_user_id_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "sessions",
+        "sessions_user_id_index"
+      ],
       "writes": [
         "s|idx|public.sessions_user_id_index",
         "n|idx|public.sessions_user_id_index",
         "e|idx|public.sessions_user_id_index",
         "n|rel|public.sessions_user_id_index"
       ],
-      "reads": ["n|tbl|public.sessions", "n|sch|public", "n|col|public.sessions.user_id"]
+      "reads": [
+        "n|tbl|public.sessions",
+        "n|sch|public",
+        "n|col|public.sessions.user_id"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "sessions", "sessions_expires_at_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "sessions",
+        "sessions_expires_at_index"
+      ],
       "writes": [
         "s|idx|public.sessions_expires_at_index",
         "n|idx|public.sessions_expires_at_index",
         "e|idx|public.sessions_expires_at_index",
         "n|rel|public.sessions_expires_at_index"
       ],
-      "reads": ["n|tbl|public.sessions", "n|sch|public", "n|col|public.sessions.expires_at"]
+      "reads": [
+        "n|tbl|public.sessions",
+        "n|sch|public",
+        "n|col|public.sessions.expires_at"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "courses", "courses_department_id_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "courses",
+        "courses_department_id_index"
+      ],
       "writes": [
         "s|idx|public.courses_department_id_index",
         "n|idx|public.courses_department_id_index",
         "e|idx|public.courses_department_id_index",
         "n|rel|public.courses_department_id_index"
       ],
-      "reads": ["n|tbl|public.courses", "n|sch|public", "n|col|public.courses.department_id"]
+      "reads": [
+        "n|tbl|public.courses",
+        "n|sch|public",
+        "n|col|public.courses.department_id"
+      ]
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "subjects", "subjects_department_id_index"],
+      "statementTarget": [
+        "index",
+        "public",
+        "subjects",
+        "subjects_department_id_index"
+      ],
       "writes": [
         "s|idx|public.subjects_department_id_index",
         "n|idx|public.subjects_department_id_index",
         "e|idx|public.subjects_department_id_index",
         "n|rel|public.subjects_department_id_index"
       ],
-      "reads": ["n|tbl|public.subjects", "n|sch|public", "n|col|public.subjects.department_id"]
+      "reads": [
+        "n|tbl|public.subjects",
+        "n|sch|public",
+        "n|col|public.subjects.department_id"
+      ]
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "applicants"],
+      "statementTarget": [
+        "table",
+        "public",
+        "applicants"
+      ],
       "writes": [
         "s|fk|public.applicants.applicants_user_id_users_id_fkey",
         "n|fk|public.applicants.applicants_user_id_users_id_fkey",
@@ -318,7 +651,11 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "application_documents"],
+      "statementTarget": [
+        "table",
+        "public",
+        "application_documents"
+      ],
       "writes": [
         "s|fk|public.application_documents.application_documents_application_id_applications_id_fkey",
         "n|fk|public.application_documents.application_documents_application_id_applications_id_fkey",
@@ -337,7 +674,11 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "applications"],
+      "statementTarget": [
+        "table",
+        "public",
+        "applications"
+      ],
       "writes": [
         "s|fk|public.applications.applications_applicant_id_applicants_id_fkey",
         "n|fk|public.applications.applications_applicant_id_applicants_id_fkey",
@@ -356,7 +697,11 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "courses"],
+      "statementTarget": [
+        "table",
+        "public",
+        "courses"
+      ],
       "writes": [
         "s|fk|public.courses.courses_department_id_departments_id_fkey",
         "n|fk|public.courses.courses_department_id_departments_id_fkey",
@@ -375,7 +720,11 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "departments"],
+      "statementTarget": [
+        "table",
+        "public",
+        "departments"
+      ],
       "writes": [
         "s|fk|public.departments.departments_head_user_id_users_id_fkey",
         "n|fk|public.departments.departments_head_user_id_users_id_fkey",
@@ -394,7 +743,11 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "subjects"],
+      "statementTarget": [
+        "table",
+        "public",
+        "subjects"
+      ],
       "writes": [
         "s|fk|public.subjects.subjects_department_id_departments_id_fkey",
         "n|fk|public.subjects.subjects_department_id_departments_id_fkey",
@@ -413,7 +766,11 @@
     },
     {
       "statementType": "create_fk",
-      "statementTarget": ["table", "public", "user_roles"],
+      "statementTarget": [
+        "table",
+        "public",
+        "user_roles"
+      ],
       "writes": [
         "s|fk|public.user_roles.user_roles_user_id_users_id_fkey",
         "n|fk|public.user_roles.user_roles_user_id_users_id_fkey",
@@ -500,6 +857,144 @@
     },
     {
       "schema": "public",
+      "name": "civil_status",
+      "values": [
+        "single",
+        "married",
+        "widowed",
+        "separated",
+        "annulled",
+        "divorced"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "gender",
+      "values": [
+        "male",
+        "female",
+        "prefer-not-to-say"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "application_document_status",
+      "values": [
+        "pending",
+        "verified",
+        "rejected"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "application_document_type",
+      "values": [
+        "identification",
+        "transcript",
+        "photo",
+        "other"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "application_status",
+      "values": [
+        "draft",
+        "submitted",
+        "under-review",
+        "admitted",
+        "waitlisted",
+        "rejected"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "audit_event",
+      "values": [
+        "created",
+        "updated",
+        "deleted",
+        "restored",
+        "force-deleted",
+        "activated",
+        "deactivated",
+        "roles-assigned",
+        "head-assigned",
+        "current-set",
+        "current-unset",
+        "proposed",
+        "published",
+        "returned-to-draft",
+        "submitted",
+        "review-started",
+        "decided",
+        "admitted",
+        "verified",
+        "rejected",
+        "curriculum-changed",
+        "consent-recorded",
+        "teacher-assigned",
+        "enrolled",
+        "re-enrolled",
+        "dropped",
+        "grades-saved",
+        "grades-submitted",
+        "grades-unlocked",
+        "attendance-recorded"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "audit_subject_type",
+      "values": [
+        "user",
+        "applicant",
+        "application",
+        "application-document",
+        "department",
+        "course",
+        "subject"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "email_token_purpose",
+      "values": [
+        "password-reset",
+        "email-verification"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "session_mfa",
+      "values": [
+        "pending",
+        "verified"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "user_role",
+      "values": [
+        "applicant",
+        "registrar",
+        "student",
+        "teacher",
+        "admin"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
       "table": "applicants",
       "name": "id",
       "type": "text",
@@ -580,8 +1075,8 @@
       "schema": "public",
       "table": "applicants",
       "name": "gender",
-      "type": "text",
-      "typeSchema": null,
+      "type": "gender",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -606,8 +1101,8 @@
       "schema": "public",
       "table": "applicants",
       "name": "civil_status",
-      "type": "text",
-      "typeSchema": null,
+      "type": "civil_status",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -697,8 +1192,8 @@
       "schema": "public",
       "table": "application_documents",
       "name": "type",
-      "type": "text",
-      "typeSchema": null,
+      "type": "application_document_type",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -762,8 +1257,8 @@
       "schema": "public",
       "table": "application_documents",
       "name": "status",
-      "type": "text",
-      "typeSchema": null,
+      "type": "application_document_status",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -853,8 +1348,8 @@
       "schema": "public",
       "table": "applications",
       "name": "status",
-      "type": "text",
-      "typeSchema": null,
+      "type": "application_status",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -953,8 +1448,8 @@
       "schema": "public",
       "table": "audit_log",
       "name": "event",
-      "type": "text",
-      "typeSchema": null,
+      "type": "audit_event",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -979,8 +1474,8 @@
       "schema": "public",
       "table": "audit_log",
       "name": "subject_type",
-      "type": "text",
-      "typeSchema": null,
+      "type": "audit_subject_type",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -1070,8 +1565,8 @@
       "schema": "public",
       "table": "email_tokens",
       "name": "purpose",
-      "type": "text",
-      "typeSchema": null,
+      "type": "email_token_purpose",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -1213,8 +1708,8 @@
       "schema": "public",
       "table": "sessions",
       "name": "mfa",
-      "type": "text",
-      "typeSchema": null,
+      "type": "session_mfa",
+      "typeSchema": "public",
       "notNull": false,
       "dimensions": 0,
       "default": null,
@@ -1642,8 +2137,8 @@
       "schema": "public",
       "table": "user_roles",
       "name": "role",
-      "type": "text",
-      "typeSchema": null,
+      "type": "user_role",
+      "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -1994,10 +2489,14 @@
       "table": "applicants",
       "name": "applicants_user_id_users_id_fkey",
       "nameExplicit": false,
-      "columns": ["user_id"],
+      "columns": [
+        "user_id"
+      ],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -2007,10 +2506,14 @@
       "table": "application_documents",
       "name": "application_documents_application_id_applications_id_fkey",
       "nameExplicit": false,
-      "columns": ["application_id"],
+      "columns": [
+        "application_id"
+      ],
       "schemaTo": "public",
       "tableTo": "applications",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -2020,10 +2523,14 @@
       "table": "applications",
       "name": "applications_applicant_id_applicants_id_fkey",
       "nameExplicit": false,
-      "columns": ["applicant_id"],
+      "columns": [
+        "applicant_id"
+      ],
       "schemaTo": "public",
       "tableTo": "applicants",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -2033,10 +2540,14 @@
       "table": "courses",
       "name": "courses_department_id_departments_id_fkey",
       "nameExplicit": false,
-      "columns": ["department_id"],
+      "columns": [
+        "department_id"
+      ],
       "schemaTo": "public",
       "tableTo": "departments",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -2046,10 +2557,14 @@
       "table": "departments",
       "name": "departments_head_user_id_users_id_fkey",
       "nameExplicit": false,
-      "columns": ["head_user_id"],
+      "columns": [
+        "head_user_id"
+      ],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -2059,10 +2574,14 @@
       "table": "subjects",
       "name": "subjects_department_id_departments_id_fkey",
       "nameExplicit": false,
-      "columns": ["department_id"],
+      "columns": [
+        "department_id"
+      ],
       "schemaTo": "public",
       "tableTo": "departments",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "entityType": "fks"
@@ -2072,10 +2591,14 @@
       "table": "user_roles",
       "name": "user_roles_user_id_users_id_fkey",
       "nameExplicit": false,
-      "columns": ["user_id"],
+      "columns": [
+        "user_id"
+      ],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": ["id"],
+      "columnsTo": [
+        "id"
+      ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2084,7 +2607,10 @@
       "schema": "public",
       "table": "user_roles",
       "name": "user_roles_pkey",
-      "columns": ["user_id", "role"],
+      "columns": [
+        "user_id",
+        "role"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2092,7 +2618,9 @@
       "schema": "public",
       "table": "applicants",
       "name": "applicants_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2100,7 +2628,9 @@
       "schema": "public",
       "table": "application_documents",
       "name": "application_documents_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2108,7 +2638,9 @@
       "schema": "public",
       "table": "applications",
       "name": "applications_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2116,7 +2648,9 @@
       "schema": "public",
       "table": "audit_log",
       "name": "audit_log_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2124,7 +2658,9 @@
       "schema": "public",
       "table": "email_tokens",
       "name": "email_tokens_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2132,7 +2668,9 @@
       "schema": "public",
       "table": "sessions",
       "name": "sessions_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2140,7 +2678,9 @@
       "schema": "public",
       "table": "courses",
       "name": "courses_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2148,7 +2688,9 @@
       "schema": "public",
       "table": "departments",
       "name": "departments_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2156,7 +2698,9 @@
       "schema": "public",
       "table": "subjects",
       "name": "subjects_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2164,7 +2708,9 @@
       "schema": "public",
       "table": "users",
       "name": "users_pkey",
-      "columns": ["id"],
+      "columns": [
+        "id"
+      ],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2173,7 +2719,10 @@
       "table": "applications",
       "name": "applications_applicant_id_intake_school_year_unique",
       "nameExplicit": false,
-      "columns": ["applicant_id", "intake_school_year"],
+      "columns": [
+        "applicant_id",
+        "intake_school_year"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2182,7 +2731,9 @@
       "table": "applicants",
       "name": "applicants_user_id_key",
       "nameExplicit": false,
-      "columns": ["user_id"],
+      "columns": [
+        "user_id"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2191,7 +2742,9 @@
       "table": "applicants",
       "name": "applicants_email_key",
       "nameExplicit": false,
-      "columns": ["email"],
+      "columns": [
+        "email"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2200,7 +2753,9 @@
       "table": "courses",
       "name": "courses_code_key",
       "nameExplicit": false,
-      "columns": ["code"],
+      "columns": [
+        "code"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2209,7 +2764,9 @@
       "table": "departments",
       "name": "departments_code_key",
       "nameExplicit": false,
-      "columns": ["code"],
+      "columns": [
+        "code"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2218,7 +2775,9 @@
       "table": "departments",
       "name": "departments_name_key",
       "nameExplicit": false,
-      "columns": ["name"],
+      "columns": [
+        "name"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2227,7 +2786,9 @@
       "table": "departments",
       "name": "departments_head_user_id_key",
       "nameExplicit": false,
-      "columns": ["head_user_id"],
+      "columns": [
+        "head_user_id"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2236,7 +2797,9 @@
       "table": "subjects",
       "name": "subjects_code_key",
       "nameExplicit": false,
-      "columns": ["code"],
+      "columns": [
+        "code"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -2245,71 +2808,17 @@
       "table": "users",
       "name": "users_email_key",
       "nameExplicit": false,
-      "columns": ["email"],
+      "columns": [
+        "email"
+      ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
-    },
-    {
-      "schema": "public",
-      "table": "applicants",
-      "name": "applicants_gender_check",
-      "value": "\"gender\" in ('male', 'female', 'prefer-not-to-say')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "applicants",
-      "name": "applicants_civil_status_check",
-      "value": "\"civil_status\" in ('single', 'married', 'widowed', 'separated', 'annulled', 'divorced')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "application_documents",
-      "name": "application_documents_type_check",
-      "value": "\"type\" in ('identification', 'transcript', 'photo', 'other')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "application_documents",
-      "name": "application_documents_status_check",
-      "value": "\"status\" in ('pending', 'verified', 'rejected')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "applications",
-      "name": "applications_status_check",
-      "value": "\"status\" in ('draft', 'submitted', 'under-review', 'admitted', 'waitlisted', 'rejected')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "email_tokens",
-      "name": "email_tokens_purpose_check",
-      "value": "\"purpose\" in ('password-reset', 'email-verification')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "sessions",
-      "name": "sessions_mfa_check",
-      "value": "\"mfa\" in ('pending', 'verified')",
-      "entityType": "checks"
     },
     {
       "schema": "public",
       "table": "subjects",
       "name": "subjects_units_check",
       "value": "\"lecture_units\" between 0 and 99 and \"laboratory_units\" between 0 and 99 and \"units\" > 0",
-      "entityType": "checks"
-    },
-    {
-      "schema": "public",
-      "table": "user_roles",
-      "name": "user_roles_role_check",
-      "value": "\"role\" in ('applicant', 'registrar', 'student', 'teacher', 'admin')",
       "entityType": "checks"
     }
   ]

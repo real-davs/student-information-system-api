@@ -1,27 +1,31 @@
-import { boolean, check, integer, snakeCase, text, unique } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgEnum, snakeCase, text, timestamp, unique } from 'drizzle-orm/pg-core';
+import { randomUUID } from 'node:crypto';
 import { applicationStatus } from '../../../lib/enums/application-status.js';
-import { createdAt, id, oneOf, timestampColumn, updatedAt, values } from '../../database.js';
 import { applicants } from '../applicants/applicant.js';
+
+export const applicationStatusEnum = pgEnum('application_status', applicationStatus);
 
 export const applications = snakeCase.table(
   'applications',
   {
-    id: id().primaryKey(),
+    id: text()
+      .primaryKey()
+      .$defaultFn(() => randomUUID()),
     applicantId: text()
       .notNull()
       .references(() => applicants.id, { onDelete: 'restrict' }),
     // courseId
     intakeSchoolYear: integer().notNull(),
-    status: text({ enum: values(applicationStatus) }).notNull(),
+    status: applicationStatusEnum().notNull(),
     lastCompletedStep: integer().notNull().default(0),
-    submittedAt: timestampColumn(),
+    submittedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }),
     consent: boolean().notNull(),
     // createdBy
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
+    createdAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' })
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
   },
-  (table) => [
-    unique().on(table.applicantId, table.intakeSchoolYear),
-    check('applications_status_check', oneOf(table.status, values(applicationStatus))),
-  ],
+  (table) => [unique().on(table.applicantId, table.intakeSchoolYear)],
 );

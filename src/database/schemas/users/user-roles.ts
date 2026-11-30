@@ -1,7 +1,10 @@
-import { check, primaryKey, snakeCase, text } from 'drizzle-orm/pg-core';
+import { pgEnum, primaryKey, snakeCase, text } from 'drizzle-orm/pg-core';
 import { role } from '../../../lib/enums/role.js';
-import { oneOf, values } from '../../database.js';
 import { users } from './user.js';
+
+// Adding a role is an `ALTER TYPE ... ADD VALUE` migration; removing or renaming
+// one means rebuilding the type.
+export const userRoleEnum = pgEnum('user_role', role);
 
 export const userRoles = snakeCase.table(
   'user_roles',
@@ -9,10 +12,7 @@ export const userRoles = snakeCase.table(
     userId: text()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    role: text({ enum: values(role) }).notNull(),
+    role: userRoleEnum().notNull(),
   },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.role] }),
-    check('user_roles_role_check', oneOf(table.role, values(role))),
-  ],
+  (table) => [primaryKey({ columns: [table.userId, table.role] })],
 );

@@ -10,7 +10,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, desc, eq, inArray, lt, lte } from 'drizzle-orm';
 import type { Database } from '../database/database.js';
-import { emailTokens, sessions } from '../database/schema.js';
+import { emailTokens } from '../database/schemas/auth/email-token.js';
+import { sessions } from '../database/schemas/auth/session.js';
 
 // Optional fields must come back absent, not null.
 const toSession = ({ mfa, metadata, ...session }: typeof sessions.$inferSelect): SessionRecord => ({

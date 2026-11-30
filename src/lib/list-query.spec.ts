@@ -1,10 +1,9 @@
 import { StandardSchemaValidationPipe, UnprocessableEntityException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { integer, pgTable, text } from 'drizzle-orm/pg-core';
+import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import z from 'zod';
 import type { User } from '../users/users.schema.js';
-import { deletedAt } from '../database/schema.js';
 import { defineList, filterBy, type ListQuery, type ListWindow, toPage } from './list-query.js';
 import { validationException } from './validation-errors.js';
 
@@ -12,7 +11,7 @@ const things = pgTable('things', {
   id: text().primaryKey(),
   name: text().notNull(),
   size: integer().notNull(),
-  deletedAt: deletedAt(),
+  deletedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }),
 });
 
 const userWith = (...roles: User['roles']): User => ({

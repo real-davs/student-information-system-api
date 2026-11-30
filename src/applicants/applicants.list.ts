@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import z from 'zod';
-import { applicants } from '../database/schema.js';
+import { applicants } from '../database/schemas/applicants/applicant.js';
 import { defineList, filterBy } from '../lib/list-query.js';
 import { can } from '../lib/permissions.js';
 import { normalizeEmail } from '../lib/utils.js';

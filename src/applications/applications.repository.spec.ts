@@ -3,7 +3,7 @@ import { auditEntries, auditing } from '../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../tests/helpers/list.js';
 import { seedApplicant, seedApplication, seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
-import { applicationDocuments } from '../database/schema.js';
+import { applicationDocuments } from '../database/schemas/applications/application-document.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { applicationsList } from './applications.list.js';
 import { ApplicationsRepository } from './applications.repository.js';

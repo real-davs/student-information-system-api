@@ -1,3 +1,13 @@
+CREATE TYPE "civil_status" AS ENUM('single', 'married', 'widowed', 'separated', 'annulled', 'divorced');--> statement-breakpoint
+CREATE TYPE "gender" AS ENUM('male', 'female', 'prefer-not-to-say');--> statement-breakpoint
+CREATE TYPE "application_document_status" AS ENUM('pending', 'verified', 'rejected');--> statement-breakpoint
+CREATE TYPE "application_document_type" AS ENUM('identification', 'transcript', 'photo', 'other');--> statement-breakpoint
+CREATE TYPE "application_status" AS ENUM('draft', 'submitted', 'under-review', 'admitted', 'waitlisted', 'rejected');--> statement-breakpoint
+CREATE TYPE "audit_event" AS ENUM('created', 'updated', 'deleted', 'restored', 'force-deleted', 'activated', 'deactivated', 'roles-assigned', 'head-assigned', 'current-set', 'current-unset', 'proposed', 'published', 'returned-to-draft', 'submitted', 'review-started', 'decided', 'admitted', 'verified', 'rejected', 'curriculum-changed', 'consent-recorded', 'teacher-assigned', 'enrolled', 're-enrolled', 'dropped', 'grades-saved', 'grades-submitted', 'grades-unlocked', 'attendance-recorded');--> statement-breakpoint
+CREATE TYPE "audit_subject_type" AS ENUM('user', 'applicant', 'application', 'application-document', 'department', 'course', 'subject');--> statement-breakpoint
+CREATE TYPE "email_token_purpose" AS ENUM('password-reset', 'email-verification');--> statement-breakpoint
+CREATE TYPE "session_mfa" AS ENUM('pending', 'verified');--> statement-breakpoint
+CREATE TYPE "user_role" AS ENUM('applicant', 'registrar', 'student', 'teacher', 'admin');--> statement-breakpoint
 CREATE TABLE "applicants" (
 	"id" text PRIMARY KEY,
 	"user_id" text NOT NULL UNIQUE,
@@ -5,52 +15,47 @@ CREATE TABLE "applicants" (
 	"middle_name" text,
 	"last_name" text NOT NULL,
 	"suffix" text,
-	"gender" text NOT NULL,
+	"gender" "gender" NOT NULL,
 	"birth_date" date NOT NULL,
-	"civil_status" text NOT NULL,
+	"civil_status" "civil_status" NOT NULL,
 	"email" text NOT NULL UNIQUE,
 	"contact_number" text NOT NULL,
 	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp(3) with time zone NOT NULL,
-	CONSTRAINT "applicants_gender_check" CHECK ("gender" in ('male', 'female', 'prefer-not-to-say')),
-	CONSTRAINT "applicants_civil_status_check" CHECK ("civil_status" in ('single', 'married', 'widowed', 'separated', 'annulled', 'divorced'))
+	"updated_at" timestamp(3) with time zone NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "application_documents" (
 	"id" text PRIMARY KEY,
 	"application_id" text NOT NULL,
-	"type" text NOT NULL,
+	"type" "application_document_type" NOT NULL,
 	"original_name" text NOT NULL,
 	"path" text NOT NULL,
 	"mime_type" text NOT NULL,
 	"size_bytes" integer NOT NULL,
-	"status" text NOT NULL,
+	"status" "application_document_status" NOT NULL,
 	"verified_at" timestamp(3) with time zone,
 	"remarks" text,
-	"uploaded_at" timestamp(3) with time zone NOT NULL,
-	CONSTRAINT "application_documents_type_check" CHECK ("type" in ('identification', 'transcript', 'photo', 'other')),
-	CONSTRAINT "application_documents_status_check" CHECK ("status" in ('pending', 'verified', 'rejected'))
+	"uploaded_at" timestamp(3) with time zone NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "applications" (
 	"id" text PRIMARY KEY,
 	"applicant_id" text NOT NULL,
 	"intake_school_year" integer NOT NULL,
-	"status" text NOT NULL,
+	"status" "application_status" NOT NULL,
 	"last_completed_step" integer DEFAULT 0 NOT NULL,
 	"submitted_at" timestamp(3) with time zone,
 	"consent" boolean NOT NULL,
 	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp(3) with time zone NOT NULL,
-	CONSTRAINT "applications_applicant_id_intake_school_year_unique" UNIQUE("applicant_id","intake_school_year"),
-	CONSTRAINT "applications_status_check" CHECK ("status" in ('draft', 'submitted', 'under-review', 'admitted', 'waitlisted', 'rejected'))
+	CONSTRAINT "applications_applicant_id_intake_school_year_unique" UNIQUE("applicant_id","intake_school_year")
 );
 --> statement-breakpoint
 CREATE TABLE "audit_log" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "audit_log_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
-	"event" text NOT NULL,
+	"event" "audit_event" NOT NULL,
 	"description" text NOT NULL,
-	"subject_type" text NOT NULL,
+	"subject_type" "audit_subject_type" NOT NULL,
 	"subject_id" text NOT NULL,
 	"causer_id" text,
 	"changes" jsonb NOT NULL,
@@ -60,13 +65,12 @@ CREATE TABLE "audit_log" (
 --> statement-breakpoint
 CREATE TABLE "email_tokens" (
 	"id" text PRIMARY KEY,
-	"purpose" text NOT NULL,
+	"purpose" "email_token_purpose" NOT NULL,
 	"user_id" text NOT NULL,
 	"email" text NOT NULL,
 	"fingerprint" text,
 	"created_at" timestamp(3) with time zone NOT NULL,
-	"expires_at" timestamp(3) with time zone NOT NULL,
-	CONSTRAINT "email_tokens_purpose_check" CHECK ("purpose" in ('password-reset', 'email-verification'))
+	"expires_at" timestamp(3) with time zone NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "sessions" (
@@ -75,9 +79,8 @@ CREATE TABLE "sessions" (
 	"created_at" timestamp(3) with time zone NOT NULL,
 	"expires_at" timestamp(3) with time zone NOT NULL,
 	"last_active_at" timestamp(3) with time zone NOT NULL,
-	"mfa" text,
-	"metadata" jsonb,
-	CONSTRAINT "sessions_mfa_check" CHECK ("mfa" in ('pending', 'verified'))
+	"mfa" "session_mfa",
+	"metadata" jsonb
 );
 --> statement-breakpoint
 CREATE TABLE "courses" (
@@ -122,9 +125,8 @@ CREATE TABLE "subjects" (
 --> statement-breakpoint
 CREATE TABLE "user_roles" (
 	"user_id" text,
-	"role" text,
-	CONSTRAINT "user_roles_pkey" PRIMARY KEY("user_id","role"),
-	CONSTRAINT "user_roles_role_check" CHECK ("role" in ('applicant', 'registrar', 'student', 'teacher', 'admin'))
+	"role" "user_role",
+	CONSTRAINT "user_roles_pkey" PRIMARY KEY("user_id","role")
 );
 --> statement-breakpoint
 CREATE TABLE "users" (

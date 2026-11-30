@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import z from 'zod';
-import { applicationDocuments } from '../../database/schema.js';
+import { applicationDocuments } from '../../database/schemas/applications/application-document.js';
 import { applicationDocumentStatus } from '../../lib/enums/application-document-status.js';
 import { applicationDocumentType } from '../../lib/enums/application-document-type.js';
 import { defineList, filterBy } from '../../lib/list-query.js';

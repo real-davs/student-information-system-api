@@ -1,32 +1,33 @@
-import { check, date, snakeCase, text } from 'drizzle-orm/pg-core';
+import { date, pgEnum, snakeCase, text, timestamp } from 'drizzle-orm/pg-core';
+import { randomUUID } from 'node:crypto';
 import { civilStatus } from '../../../lib/enums/civil-status.js';
 import { gender } from '../../../lib/enums/gender.js';
-import { createdAt, id, oneOf, updatedAt, values } from '../../database.js';
 import { users } from '../users/user.js';
 
-export const applicants = snakeCase.table(
-  'applicants',
-  {
-    id: id().primaryKey(),
-    userId: text()
-      .notNull()
-      .unique()
-      .references(() => users.id, { onDelete: 'restrict' }),
-    firstName: text().notNull(),
-    middleName: text(),
-    lastName: text().notNull(),
-    suffix: text(),
-    gender: text({ enum: values(gender) }).notNull(),
-    // YYYY-MM-DD: a calendar date, with no time zone.
-    birthDate: date({ mode: 'string' }).notNull(),
-    civilStatus: text({ enum: values(civilStatus) }).notNull(),
-    email: text().notNull().unique(),
-    contactNumber: text().notNull(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [
-    check('applicants_gender_check', oneOf(table.gender, values(gender))),
-    check('applicants_civil_status_check', oneOf(table.civilStatus, values(civilStatus))),
-  ],
-);
+export const genderEnum = pgEnum('gender', gender);
+export const civilStatusEnum = pgEnum('civil_status', civilStatus);
+
+export const applicants = snakeCase.table('applicants', {
+  id: text()
+    .primaryKey()
+    .$defaultFn(() => randomUUID()),
+  userId: text()
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  firstName: text().notNull(),
+  middleName: text(),
+  lastName: text().notNull(),
+  suffix: text(),
+  gender: genderEnum().notNull(),
+  // YYYY-MM-DD: a calendar date, with no time zone.
+  birthDate: date({ mode: 'string' }).notNull(),
+  civilStatus: civilStatusEnum().notNull(),
+  email: text().notNull().unique(),
+  contactNumber: text().notNull(),
+  createdAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' })
+    .notNull()
+    .$defaultFn(() => new Date())
+    .$onUpdate(() => new Date()),
+});
