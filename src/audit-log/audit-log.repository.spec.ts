@@ -108,7 +108,7 @@ describe('AuditLogRepository', () => {
   it('refuses filters and sorts outside its allow-lists', () => {
     for (const raw of [
       { sort: 'event' },
-      { 'filter[subjectType]': 'course' },
+      { 'filter[subjectType]': 'curriculum' },
       { 'filter[description]': 'x' },
       { include: 'subject' },
     ]) {

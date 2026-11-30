@@ -5,6 +5,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   snakeCase,
   text,
   unique,
@@ -189,6 +190,57 @@ export const departments = snakeCase.table(
     updatedAt: updatedAt(),
   },
   (table) => [primaryKey({ columns: [table.id] })],
+);
+
+// Codes stay unique across soft-deleted rows, as with departments.
+export const courses = snakeCase.table(
+  'courses',
+  {
+    id: id(),
+    departmentId: text()
+      .notNull()
+      .references(() => departments.id, { onDelete: 'restrict' }),
+    code: text().notNull().unique(),
+    // The full name, never the abbreviation.
+    name: text().notNull(),
+    deactivatedAt: deactivatedAt(),
+    deletedAt: deletedAt(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    index('courses_department_id_index').on(table.departmentId),
+  ],
+);
+
+export const subjects = snakeCase.table(
+  'subjects',
+  {
+    id: id(),
+    // Null means shared (general education, PE, NSTP): in every department's list.
+    departmentId: text().references(() => departments.id, { onDelete: 'restrict' }),
+    code: text().notNull().unique(),
+    title: text().notNull(),
+    // Units have one decimal place. `units` is lecture plus laboratory, set on save.
+    lectureUnits: real().notNull(),
+    laboratoryUnits: real().notNull(),
+    units: real().notNull(),
+    // False for PE and NSTP, which don't count toward the unit limit.
+    countsTowardLoad: integer({ mode: 'boolean' }).notNull().default(true),
+    deactivatedAt: deactivatedAt(),
+    deletedAt: deletedAt(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    index('subjects_department_id_index').on(table.departmentId),
+    check(
+      'subjects_units_check',
+      sql`${table.lectureUnits} between 0 and 99 and ${table.laboratoryUnits} between 0 and 99 and ${table.units} > 0`,
+    ),
+  ],
 );
 
 /** Old and new values of the columns a write changed (see AuditService). */

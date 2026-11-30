@@ -7,6 +7,8 @@ export const auditSubjectType = {
   Application: 'application',
   ApplicationDocument: 'application-document',
   Department: 'department',
+  Course: 'course',
+  Subject: 'subject',
 } as const;
 
 const AuditSubjectTypeEnum = z.enum(auditSubjectType);
