@@ -6,6 +6,7 @@ import {
   applicationDocuments,
   applications,
   auditLog,
+  departments,
   emailTokens,
   sessions,
   userRoles,
@@ -27,6 +28,8 @@ export async function createTestDatabase() {
         applicationDocuments,
         applications,
         applicants,
+        // Its head is a user.
+        departments,
         userRoles,
         users,
         sessions,
