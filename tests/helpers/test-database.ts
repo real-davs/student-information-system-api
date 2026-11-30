@@ -6,9 +6,11 @@ import {
   applicationDocuments,
   applications,
   auditLog,
+  courses,
   departments,
   emailTokens,
   sessions,
+  subjects,
   userRoles,
   users,
 } from '../../src/database/schema.js';
@@ -28,6 +30,8 @@ export async function createTestDatabase() {
         applicationDocuments,
         applications,
         applicants,
+        subjects,
+        courses,
         // Its head is a user.
         departments,
         userRoles,
