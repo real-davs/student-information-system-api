@@ -8,6 +8,7 @@ import { createOpenApiDocument } from '../src/openapi/openapi.js';
 
 const PUBLIC = new Set([
   'GET /api/v1/health',
+  'GET /api/v1/files',
   'POST /api/v1/auth/sign-up',
   'POST /api/v1/auth/sign-in',
   'POST /api/v1/auth/email/verify',
@@ -24,6 +25,9 @@ const EMPTY = new Set([
   'DELETE /api/v1/applications/{id}',
   'DELETE /api/v1/application/documents/{id}',
 ]);
+
+// Success responses that send a file instead of JSON.
+const BINARY = new Set(['GET /api/v1/files']);
 
 const LISTS = [
   'GET /api/v1/users',
@@ -73,7 +77,9 @@ describe('OpenAPI document (e2e)', () => {
       expect(responses, name).toHaveLength(1);
 
       const schema = schemaOf(responses[0]?.[1]);
-      if (EMPTY.has(name)) expect(schema, name).toBeUndefined();
+      if (BINARY.has(name)) {
+        expect(responses[0]?.[1], name).toHaveProperty(['content', 'application/octet-stream']);
+      } else if (EMPTY.has(name)) expect(schema, name).toBeUndefined();
       else expect(schema, name).toBeDefined();
     }
   });

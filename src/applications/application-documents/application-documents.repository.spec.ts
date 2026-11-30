@@ -61,6 +61,7 @@ describe('ApplicationDocumentsRepository', () => {
     await expect(repository.findById(created.id)).resolves.toEqual({
       record: created,
       access: { ownerId, open: true },
+      key: path,
     });
     await expect(
       testDatabase.database.select({ path: applicationDocuments.path }).from(applicationDocuments),
@@ -90,11 +91,11 @@ describe('ApplicationDocumentsRepository', () => {
     });
   });
 
-  it('reports whether a delete removed a row', async () => {
+  it("returns the deleted row's storage key, and null when there was none", async () => {
     const { id } = await repository.create(input);
 
-    await expect(repository.delete(id, any)).resolves.toBe(true);
-    await expect(repository.delete(id, any)).resolves.toBe(false);
+    await expect(repository.delete(id, any)).resolves.toBe('a1b2.pdf');
+    await expect(repository.delete(id, any)).resolves.toBeNull();
   });
 
   it('lists only the documents of one owner when asked to', async () => {
@@ -135,7 +136,7 @@ describe('ApplicationDocumentsRepository', () => {
     await expect(repository.update({ id: created.id, remarks: 'x' }, open)).rejects.toThrow(ConflictException);
     await expect(repository.delete(created.id, open)).rejects.toThrow(ConflictException);
     await expect(rows(repository.findAll(everything()))).resolves.toEqual([created]);
-    await expect(repository.delete(created.id, any)).resolves.toBe(true);
+    await expect(repository.delete(created.id, any)).resolves.toBe('a1b2.pdf');
   });
 
   describe('audit log', () => {

@@ -21,8 +21,9 @@ import appConfig from './config/app.js';
 import authConfig from './config/auth.js';
 import databaseConfig from './config/database.js';
 import storageConfig from './config/storage.js';
+import { FilesModule } from './files/files.module.js';
+import { createStorageOptions } from './files/storage.config.js';
 import { HealthModule } from './health/health.module.js';
-import { createStorageOptions } from './storage/storage.config.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -96,6 +97,7 @@ import { UsersModule } from './users/users.module.js';
     }),
     AuditLogModule,
     HealthModule,
+    FilesModule,
     UsersModule,
     AuthModule,
     ApplicantsModule,

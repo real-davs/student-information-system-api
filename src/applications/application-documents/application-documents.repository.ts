@@ -165,7 +165,8 @@ export class ApplicationDocumentsRepository {
     );
   }
 
-  async findById(id: string): Promise<Guarded<ApplicationDocument> | null> {
+  /** With `key`, the stored file's: for the service, never for a response. */
+  async findById(id: string): Promise<(Guarded<ApplicationDocument> & { key: string }) | null> {
     const [row] = await this.database
       .select()
       .from(applicationDocuments)
@@ -175,7 +176,7 @@ export class ApplicationDocumentsRepository {
 
     const access = await this.findApplicationAccess(row.applicationId);
 
-    return access ? { record: toApplicationDocument(row), access } : null;
+    return access ? { record: toApplicationDocument(row), access, key: row.path } : null;
   }
 
   async findApplicationAccess(applicationId: string): Promise<RecordAccess | null> {
@@ -223,11 +224,12 @@ export class ApplicationDocumentsRepository {
     );
   }
 
-  async delete(id: string, options: WriteOptions): Promise<boolean> {
+  /** The deleted row's storage key, for the caller to remove after the commit; `null` when missing. */
+  async delete(id: string, options: WriteOptions): Promise<string | null> {
     return this.database.transaction(
       (tx) => {
         const current = findForWrite(tx, id, options);
-        if (!current) return false;
+        if (!current) return null;
 
         tx.delete(applicationDocuments).where(eq(applicationDocuments.id, id)).run();
         this.record(tx, current, {
@@ -236,7 +238,7 @@ export class ApplicationDocumentsRepository {
           old: current,
         });
 
-        return true;
+        return current.path;
       },
       { behavior: 'immediate' },
     );
