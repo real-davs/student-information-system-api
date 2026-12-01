@@ -13,6 +13,7 @@ export const auditSubjectType = {
   Curriculum: 'curriculum',
   CurriculumSubject: 'curriculum-subject',
   CurriculumRequisite: 'curriculum-requisite',
+  Teacher: 'teacher',
 } as const;
 
 const AuditSubjectTypeEnum = z.enum(auditSubjectType);

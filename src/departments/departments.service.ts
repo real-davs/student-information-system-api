@@ -7,6 +7,7 @@ import type { ListQuery, Page } from '../lib/list-query.js';
 import type { User } from '../users/entities/user.entity.js';
 import type { CreateDepartmentDto } from './dto/create-department.dto.js';
 import type { UpdateDepartmentDto } from './dto/update-department.dto.js';
+import type { DepartmentTreeNode } from './entities/department-tree.entity.js';
 import type { Department } from './entities/department.entity.js';
 import { StoredFiles } from '../files/stored-files.service.js';
 import { found } from '../lib/utils.js';
@@ -92,5 +93,13 @@ export class DepartmentsService {
     if (logoKey === null) throw new NotFoundException('The department has no logo');
 
     return this.files.downloadLink(logoKey, `${record.code}-logo${extname(logoKey)}`);
+  }
+
+  async assignHead(id: string, headUserId: string): Promise<Department> {
+    return found(await this.departmentsRepository.assignHead(id, headUserId), NOT_FOUND);
+  }
+
+  tree(): Promise<DepartmentTreeNode[]> {
+    return this.departmentsRepository.tree();
   }
 }

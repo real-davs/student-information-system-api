@@ -37,4 +37,8 @@ export class DepartmentPolicy {
   deactivate(user: User | null) {
     return can(user, 'departments.deactivate');
   }
+
+  assignHead(user: User | null) {
+    return can(user, 'departments.assignHead');
+  }
 }

@@ -6,6 +6,7 @@ import { applications } from '../../src/database/schemas/applications/applicatio
 import { courses } from '../../src/database/schemas/catalog/course.js';
 import { departments } from '../../src/database/schemas/catalog/department.js';
 import { subjects } from '../../src/database/schemas/catalog/subject.js';
+import { teachers } from '../../src/database/schemas/catalog/teacher.js';
 import { users } from '../../src/database/schemas/users/user.js';
 
 /** Rows that records need before they can exist. Each returns the new id. */
@@ -95,4 +96,25 @@ export const seedSubject = async (
     deactivatedAt: deactivated ? new Date() : null,
   });
   return id;
+};
+
+/**
+ * A regular-faculty teacher in a new department or `departmentId`, with a new
+ * account or `userId`'s.
+ */
+export const seedTeacher = async (
+  database: Database,
+  { departmentId, userId: existing }: { departmentId?: string; userId?: string } = {},
+) => {
+  const id = randomUUID();
+  const userId = existing ?? (await seedUser(database));
+  await database.insert(teachers).values({
+    id,
+    userId,
+    firstName: 'Seed',
+    lastName: 'Teacher',
+    departmentId: departmentId ?? (await seedDepartment(database)),
+    employeeNumber: `E-${id}`,
+  });
+  return { id, userId };
 };

@@ -6,6 +6,7 @@ import { seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
 import { departments } from '../database/schemas/catalog/department.js';
 import { RuleViolation } from '../lib/rule-violation.js';
+import { TeachersRepository } from '../teachers/teachers.repository.js';
 import { departmentsList } from './departments.list.js';
 import { DepartmentsRepository } from './departments.repository.js';
 import { placeholderDepartments, seedDepartments } from './departments.seed.js';
@@ -223,6 +224,107 @@ describe('DepartmentsRepository', () => {
         attributes: { name: 'Department of IT Studies' },
       });
       expect(JSON.stringify(await entries())).not.toContain('department-logos/');
+    });
+  });
+
+  describe('head and tree', () => {
+    let teachers: TeachersRepository;
+    let number = 0;
+
+    const teacher = (departmentId: string, firstName: string, lastName: string, position?: 'research-coordinator') =>
+      teachers.create({
+        firstName,
+        lastName,
+        email: `${firstName.toLowerCase()}@example.com`,
+        departmentId,
+        employeeNumber: `EMP-${(number += 1)}`,
+        position,
+      });
+
+    beforeAll(() => {
+      teachers = new TeachersRepository(testDatabase.database, audit);
+    });
+
+    it('refuses a teacher from another department, or no teacher at all', async () => {
+      const ditId = (await repository.create(dit)).id;
+      const domId = (await repository.create(dom)).id;
+      const outsider = await teacher(domId, 'Pedro', 'Reyes');
+
+      await expect(repository.assignHead(ditId, outsider.userId)).rejects.toMatchObject({
+        rule: 'head-not-in-department',
+      });
+      await expect(repository.assignHead(ditId, await seedUser(testDatabase.database))).rejects.toThrow(RuleViolation);
+      await expect(repository.assignHead(missingId, outsider.userId)).resolves.toBeNull();
+    });
+
+    it('replaces the head and updates both positions, with audit entries', async () => {
+      const id = (await repository.create(dit)).id;
+      const first = await teacher(id, 'Juan', 'Cruz');
+      const second = await teacher(id, 'Maria', 'Santos', 'research-coordinator');
+
+      await expect(repository.assignHead(id, first.userId)).resolves.toMatchObject({
+        headUserId: first.userId,
+        head: { id: first.userId, name: 'Juan Cruz' },
+      });
+      await expect(teachers.findById(first.id)).resolves.toMatchObject({ position: 'department-head' });
+
+      await repository.assignHead(id, second.userId);
+      await expect(teachers.findById(first.id)).resolves.toMatchObject({ position: null });
+      await expect(teachers.findById(second.id)).resolves.toMatchObject({ position: 'department-head' });
+      expect((await repository.findById(id))?.record.headUserId).toBe(second.userId);
+
+      // The current head again changes nothing.
+      const before = (await auditEntries(testDatabase.database)).length;
+      await repository.assignHead(id, second.userId);
+      expect(await auditEntries(testDatabase.database)).toHaveLength(before);
+
+      const heads = (await auditEntries(testDatabase.database)).filter((entry) => entry.event === 'head-assigned');
+      expect(heads.map((entry) => entry.changes)).toEqual([
+        { old: { headUserId: null }, attributes: { headUserId: first.userId } },
+        { old: { headUserId: first.userId }, attributes: { headUserId: second.userId } },
+      ]);
+      const positions = (await auditEntries(testDatabase.database)).filter(
+        (entry) => entry.subjectType === 'teacher' && entry.event === 'updated',
+      );
+      expect(positions.map((entry) => [entry.subjectId, entry.changes])).toEqual([
+        [first.id, { old: { position: null }, attributes: { position: 'department-head' } }],
+        [first.id, { old: { position: 'department-head' }, attributes: { position: null } }],
+        [second.id, { old: { position: 'research-coordinator' }, attributes: { position: 'department-head' } }],
+      ]);
+    });
+
+    it('groups live teachers by position, then regular faculty, leaving out empty groups', async () => {
+      const domId = (await repository.create(dom)).id;
+      const ditId = (await repository.create(dit)).id;
+      const ted = (await repository.create({ code: 'TED', name: 'Teacher Education Department' })).id;
+      await repository.delete(ted);
+      const head = await teacher(ditId, 'Juan', 'Cruz');
+      await repository.assignHead(ditId, head.userId);
+      const coordinator = await teacher(ditId, 'Maria', 'Santos', 'research-coordinator');
+      const faculty = await teacher(ditId, 'Ana', 'Santos');
+      const earlier = await teacher(ditId, 'Ben', 'Abad');
+      const gone = await teacher(ditId, 'Gone', 'Away');
+      await teachers.delete(gone.id);
+
+      const member = ({ id, userId, name, employeeNumber }: typeof head) => ({
+        id,
+        userId,
+        name,
+        employeeNumber,
+      });
+      expect(await repository.tree()).toEqual([
+        {
+          id: ditId,
+          code: 'DIT',
+          name: dit.name,
+          groups: [
+            { position: 'department-head', teachers: [member(head)] },
+            { position: 'research-coordinator', teachers: [member(coordinator)] },
+            { position: null, teachers: [member(earlier), member(faculty)] },
+          ],
+        },
+        { id: domId, code: 'DOM', name: dom.name, groups: [] },
+      ]);
     });
   });
 });

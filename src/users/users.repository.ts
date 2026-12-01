@@ -50,7 +50,9 @@ const keepAnAdmin = async (tx: Transaction, id: string) => {
   }
 };
 
-type CreateUserInput = Pick<User, 'name' | 'email'> & {
+type UserRow = typeof users.$inferSelect;
+
+export type CreateUserInput = Pick<User, 'name' | 'email'> & {
   /** Null for an account that sets its password through a welcome link. */
   passwordHash: string | null;
   emailVerifiedAt?: Date | null;
@@ -58,12 +60,107 @@ type CreateUserInput = Pick<User, 'name' | 'email'> & {
   roles?: RoleEnum[];
 };
 
-type UpdateUserInput = Patch<Omit<CreateUserInput, 'passwordHash' | 'roles'>> & {
+export type UpdateUserInput = Patch<Omit<CreateUserInput, 'passwordHash' | 'roles'>> & {
   id: string;
 };
 
 /** What `deactivate()` and `activate()` did: `changed` is false when it already was. */
 export type StatusChange = { user: User; changed: boolean };
+
+/**
+ * Creates the account and its roles in the caller's transaction, for a feature
+ * that creates its record with the account (teachers). A taken email is a unique
+ * violation the caller turns into its 409.
+ */
+export const insertUser = async (
+  tx: Transaction,
+  audit: AuditService,
+  { name, email, passwordHash, emailVerifiedAt = null, roles = [role.Applicant] }: CreateUserInput,
+): Promise<User> => {
+  const granted = [...new Set(roles)];
+  const [inserted] = await tx
+    .insert(users)
+    .values({ name, email: normalizeEmail(email), password: passwordHash, emailVerifiedAt })
+    .returning();
+  const row = defined(inserted);
+  await tx.insert(userRoles).values(granted.map((held) => ({ userId: row.id, role: held })));
+
+  const user = toUser(row, granted);
+  await audit.record(tx, {
+    subject: { type: auditSubjectType.User, id: row.id },
+    event: auditEvent.Created,
+    description: 'Created user',
+    attributes: user,
+  });
+
+  return user;
+};
+
+/**
+ * Changes the name and email in the caller's transaction. A new email is
+ * unverified. Returns the row, or `undefined` when the account is missing.
+ */
+export const updateUser = async (
+  tx: Transaction,
+  audit: AuditService,
+  { id, name, email }: UpdateUserInput,
+): Promise<UserRow | undefined> => {
+  const current = await lockRow(tx, users, id);
+  if (!current) return undefined;
+
+  const normalized = email ? normalizeEmail(email) : undefined;
+  const emailChanged = normalized !== undefined && normalized !== current.email;
+  const changes = {
+    name,
+    email: normalized,
+    ...(emailChanged && { emailVerifiedAt: null }),
+  };
+  if (!hasChanges(changes)) return current;
+
+  const [updated] = await tx.update(users).set(changes).where(eq(users.id, id)).returning();
+  await audit.record(tx, {
+    subject: { type: auditSubjectType.User, id },
+    event: auditEvent.Updated,
+    description: 'Updated user',
+    old: current,
+    attributes: defined(updated),
+  });
+
+  return updated;
+};
+
+/**
+ * Deactivates or activates the account in the caller's transaction. Logs only a
+ * real change, so callers (and account emails) can rely on `changed`.
+ */
+export const changeUserStatus = async (
+  tx: Transaction,
+  audit: AuditService,
+  id: string,
+  deactivated: boolean,
+): Promise<StatusChange | null> => {
+  const old = await lockRow(tx, users, id);
+  if (!old) return null;
+
+  const roles = await rolesIn(tx, id);
+  if ((old.deactivatedAt !== null) === deactivated) {
+    return { user: toUser(old, roles), changed: false };
+  }
+
+  if (deactivated) await deactivateRow(tx, users, id);
+  else await activateRow(tx, users, id);
+  const row = defined((await tx.select().from(users).where(eq(users.id, id)))[0]);
+
+  await audit.record(tx, {
+    subject: { type: auditSubjectType.User, id },
+    event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
+    description: deactivated ? 'Deactivated user' : 'Activated user',
+    old,
+    attributes: row,
+  });
+
+  return { user: toUser(row, roles), changed: true };
+};
 
 @Injectable()
 export class UsersRepository {
@@ -100,41 +197,10 @@ export class UsersRepository {
     );
   }
 
-  async create({
-    name,
-    email,
-    passwordHash,
-    emailVerifiedAt = null,
-    roles = [role.Applicant],
-  }: CreateUserInput): Promise<User> {
-    const granted = [...new Set(roles)];
-    const normalized = normalizeEmail(email);
-
+  async create(input: CreateUserInput): Promise<User> {
     try {
       // Awaited, so a unique violation is caught here.
-      return await this.database.transaction(async (tx) => {
-        const [inserted] = await tx
-          .insert(users)
-          .values({
-            name,
-            email: normalized,
-            password: passwordHash,
-            emailVerifiedAt,
-          })
-          .returning();
-        const row = defined(inserted);
-        await tx.insert(userRoles).values(granted.map((held) => ({ userId: row.id, role: held })));
-
-        const user = toUser(row, granted);
-        await this.audit.record(tx, {
-          subject: { type: auditSubjectType.User, id: row.id },
-          event: auditEvent.Created,
-          description: 'Created user',
-          attributes: user,
-        });
-
-        return user;
-      });
+      return await this.database.transaction((tx) => insertUser(tx, this.audit, input));
     } catch (error) {
       return rejectDuplicateEmail(error);
     }
@@ -152,34 +218,10 @@ export class UsersRepository {
     return row ? this.withRoles(row) : null;
   }
 
-  async update({ id, name, email }: UpdateUserInput): Promise<User | null> {
-    let row: typeof users.$inferSelect | undefined;
+  async update(input: UpdateUserInput): Promise<User | null> {
+    let row: UserRow | undefined;
     try {
-      row = await this.database.transaction(async (tx) => {
-        const where = eq(users.id, id);
-        const current = await lockRow(tx, users, id);
-        if (!current) return undefined;
-
-        const normalized = email ? normalizeEmail(email) : undefined;
-        const emailChanged = normalized !== undefined && normalized !== current.email;
-        const changes = {
-          name,
-          email: normalized,
-          ...(emailChanged && { emailVerifiedAt: null }),
-        };
-        if (!hasChanges(changes)) return current;
-
-        const [updated] = await tx.update(users).set(changes).where(where).returning();
-        await this.audit.record(tx, {
-          subject: { type: auditSubjectType.User, id },
-          event: auditEvent.Updated,
-          description: 'Updated user',
-          old: current,
-          attributes: defined(updated),
-        });
-
-        return updated;
-      });
+      row = await this.database.transaction((tx) => updateUser(tx, this.audit, input));
     } catch (error) {
       return rejectDuplicateEmail(error);
     }
@@ -265,31 +307,8 @@ export class UsersRepository {
     });
   }
 
-  /** Logs only a real change, so callers (and later, account emails) can rely on `changed`. */
-  private async changeStatus(id: string, deactivated: boolean): Promise<StatusChange | null> {
-    return this.database.transaction(async (tx) => {
-      const old = await lockRow(tx, users, id);
-      if (!old) return null;
-
-      const roles = await rolesIn(tx, id);
-      if ((old.deactivatedAt !== null) === deactivated) {
-        return { user: toUser(old, roles), changed: false };
-      }
-
-      if (deactivated) await deactivateRow(tx, users, id);
-      else await activateRow(tx, users, id);
-      const row = defined((await tx.select().from(users).where(eq(users.id, id)))[0]);
-
-      await this.audit.record(tx, {
-        subject: { type: auditSubjectType.User, id },
-        event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
-        description: deactivated ? 'Deactivated user' : 'Activated user',
-        old,
-        attributes: row,
-      });
-
-      return { user: toUser(row, roles), changed: true };
-    });
+  private changeStatus(id: string, deactivated: boolean): Promise<StatusChange | null> {
+    return this.database.transaction((tx) => changeUserStatus(tx, this.audit, id, deactivated));
   }
 
   private async recordRoles(tx: Transaction, userId: string, before: RoleEnum[]) {
