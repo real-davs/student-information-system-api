@@ -313,6 +313,10 @@ src/
 tests/                 # End-to-end and concurrency tests
 ```
 
+## Security
+
+Don't report vulnerabilities in public issues. See the [security policy](SECURITY.md) to report one privately.
+
 ## Contributing
 
 - Read [AGENTS.md](AGENTS.md) for the code layout and conventions.
