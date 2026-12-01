@@ -6,6 +6,7 @@ import { CoursesRepository } from '../../src/courses/courses.repository.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
+import { TermsRepository } from '../../src/terms/terms.repository.js';
 import { UsersRepository } from '../../src/users/users.repository.js';
 import { auditEntries, auditing } from '../helpers/audit.js';
 import { seedApplicant, seedApplication } from '../helpers/seed.js';
@@ -190,5 +191,39 @@ describe('Row locks (PostgreSQL)', () => {
     await departments.delete(id);
 
     await expect(departments.forceDelete(id)).rejects.toThrow(ConflictException);
+  });
+
+  it('keeps one current term when another request sets a different one', async () => {
+    const terms = new TermsRepository(pg.database, audit);
+    const first = await terms.create({
+      schoolYear: 2026,
+      term: 'first',
+      startsOn: '2026-08-10',
+      endsOn: '2026-12-18',
+    });
+    const second = await terms.create({
+      schoolYear: 2026,
+      term: 'second',
+      startsOn: '2027-01-11',
+      endsOn: '2027-05-21',
+    });
+
+    // Another request is setting the first term as current, as setCurrent() does.
+    const other = await holdTransaction(
+      pg.connect,
+      `select pg_advisory_xact_lock(hashtext('terms.current'));
+       update terms set is_current = true where id = '${first.id}';`,
+    );
+    const setSecond = terms.setCurrent(second.id);
+    expect(await isWaiting(setSecond)).toBe(true);
+
+    await other.commit();
+    await expect(setSecond).resolves.toMatchObject({ isCurrent: true });
+    await expect(terms.findById(first.id)).resolves.toMatchObject({ isCurrent: false });
+    expect(
+      (await auditEntries(pg.database))
+        .filter((entry) => entry.subjectType === 'term')
+        .map(({ subjectId, event }) => [subjectId, event]),
+    ).toContainEqual([first.id, 'current-unset']);
   });
 });
