@@ -41,7 +41,11 @@ describe('ApplicationsRepository', () => {
   const changeCourse = (id: string, values: Partial<typeof courses.$inferInsert>) =>
     testDatabase.database.update(courses).set(values).where(eq(courses.id, id));
 
-  const addDocument = (applicationId: string, status: 'pending' | 'verified' | 'rejected') =>
+  const addDocument = (
+    applicationId: string,
+    status: 'pending' | 'verified' | 'rejected',
+    deletedAt: Date | null = null,
+  ) =>
     testDatabase.database.insert(applicationDocuments).values({
       applicationId,
       type: 'photo',
@@ -50,7 +54,9 @@ describe('ApplicationsRepository', () => {
       mimeType: 'image/png',
       sizeBytes: 1,
       status,
+      uploadedBy: ownerId,
       uploadedAt: new Date(),
+      deletedAt,
     });
 
   beforeAll(async () => {
@@ -147,13 +153,15 @@ describe('ApplicationsRepository', () => {
     },
   );
 
-  it('counts documents, and the verified ones', async () => {
+  it('counts live documents, and the verified ones', async () => {
     const { id } = await create();
     const other = await create({ intakeSchoolYear: 2028 });
     for (const status of ['verified', 'verified', 'pending', 'rejected'] as const) {
       await addDocument(id, status);
     }
+    await addDocument(id, 'verified', new Date());
     await addDocument(other.id, 'pending');
+    await addDocument(other.id, 'pending', new Date());
 
     await expect(repository.findById(id)).resolves.toMatchObject({
       record: { documentsCount: 4, verifiedDocumentsCount: 2 },

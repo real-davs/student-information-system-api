@@ -12,7 +12,7 @@ const expected: Record<RoleEnum, string[]> = {
   applicant: grants({
     applicants: 'viewOwn createOwn updateOwn',
     applications: 'viewOwn createOwn updateOwn submitOwn',
-    applicationDocuments: 'viewOwn createOwn updateOwn deleteOwn replaceOwn',
+    applicationDocuments: 'viewOwn createOwn deleteOwn replaceOwn',
     courses: 'viewActive',
   }),
   registrar: grants({
@@ -60,7 +60,7 @@ const expected: Record<RoleEnum, string[]> = {
     departments: 'forceDelete',
     applicants: 'view update delete restore forceDelete',
     applications: 'view update startReview delete restore forceDelete',
-    applicationDocuments: 'view update delete restore forceDelete',
+    applicationDocuments: 'view delete restore forceDelete',
     courses: 'forceDelete',
     subjects: 'forceDelete',
     sections: 'forceDelete',

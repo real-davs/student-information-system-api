@@ -6,14 +6,20 @@ import type { DownloadLink } from '../../files/download-link.js';
 import type { ListQuery, Page } from '../../lib/list-query.js';
 import type { User } from '../../users/entities/user.entity.js';
 import type { CreateApplicationDocumentDto } from './dto/create-application-document.dto.js';
-import type { UpdateApplicationDocumentDto } from './dto/update-application-document.dto.js';
+import type { VerifyApplicationDocumentDto } from './dto/verify-application-document.dto.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';
 import { StoredFiles } from '../../files/stored-files.service.js';
 import { can } from '../../lib/permissions.js';
-import { listScope } from '../../lib/record-access.js';
+import { found } from '../../lib/utils.js';
 import { ApplicationDocumentPolicy } from './application-document.policy.js';
 import { applicationDocumentsList } from './application-documents.list.js';
-import { ApplicationDocumentsRepository } from './application-documents.repository.js';
+import {
+  ApplicationDocumentsRepository,
+  type FoundApplicationDocument,
+} from './application-documents.repository.js';
+
+const NOT_FOUND = 'Document not found';
+const APPLICATION_NOT_FOUND = 'Application not found';
 
 @Injectable()
 export class ApplicationDocumentsService {
@@ -25,77 +31,96 @@ export class ApplicationDocumentsService {
   ) {}
 
   async create(
-    createApplicationDocumentDto: CreateApplicationDocumentDto,
+    applicationId: string,
+    { type }: CreateApplicationDocumentDto,
     file: StoredUpload,
   ): Promise<ApplicationDocument> {
     // The upload is stored before this runs, and nothing else removes it when
     // the service refuses the request.
     try {
-      await this.authorizeAttach(createApplicationDocumentDto.applicationId);
+      const user = this.user();
+      await this.authorizeAttach(applicationId);
 
-      return await this.applicationDocumentsRepository.create({
-        ...createApplicationDocumentDto,
-        originalName: file.originalname,
-        path: file.key,
-        mimeType: file.contentType,
-        sizeBytes: file.size,
-        status: 'pending',
-        uploadedAt: new Date().toISOString(),
-      });
+      return await this.applicationDocumentsRepository.create(
+        {
+          applicationId,
+          type,
+          originalName: file.originalname,
+          path: file.key,
+          mimeType: file.contentType,
+          sizeBytes: file.size,
+          uploadedBy: user.id,
+        },
+        { replacementOnly: !can(user, 'applicationDocuments.create') },
+      );
     } catch (error) {
       await this.files.remove(file.key);
       throw error;
     }
   }
 
-  findAll(query: ListQuery): Promise<Page<ApplicationDocument>> {
+  async findAll(applicationId: string, query: ListQuery): Promise<Page<ApplicationDocument>> {
     const user = this.user();
+    await this.findVisibleApplication(applicationId);
 
     return this.applicationDocumentsRepository.findAll(
+      applicationId,
       applicationDocumentsList.window(query, user),
-      listScope(user, 'applicationDocuments'),
     );
   }
 
-  async findOne(id: string): Promise<ApplicationDocument> {
-    return (await this.findVisible(id)).record;
+  async findOne(applicationId: string, id: string): Promise<ApplicationDocument> {
+    return (await this.findVisible(applicationId, id)).record;
   }
 
   /** A short-lived link to the file, for whoever may see the document. */
-  async download(id: string): Promise<DownloadLink> {
-    const { record, key } = await this.findVisible(id);
+  async download(applicationId: string, id: string): Promise<DownloadLink> {
+    const { record, key } = await this.findVisible(applicationId, id);
 
     return this.files.downloadLink(key, record.originalName);
   }
 
-  async update(
+  async verify(
+    applicationId: string,
     id: string,
-    updateApplicationDocumentDto: UpdateApplicationDocumentDto,
+    { status, remarks }: VerifyApplicationDocumentDto,
   ): Promise<ApplicationDocument> {
     const user = this.user();
-    const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicationDocumentPolicy, 'update', user, access);
+    const { access } = await this.findVisible(applicationId, id);
+    await this.authorization.authorize(ApplicationDocumentPolicy, 'verify', user, access);
 
-    const document = await this.applicationDocumentsRepository.update(
-      { id, ...updateApplicationDocumentDto },
-      { requireOpen: !can(user, 'applicationDocuments.update') },
+    return found(
+      await this.applicationDocumentsRepository.verify(applicationId, id, {
+        status,
+        remarks: remarks ?? null,
+        verifiedBy: user.id,
+      }),
+      NOT_FOUND,
     );
-
-    if (document === null) throw new NotFoundException();
-
-    return document;
   }
 
-  async remove(id: string): Promise<void> {
+  /** A soft delete: the file stays until a force delete. */
+  async remove(applicationId: string, id: string): Promise<void> {
     const user = this.user();
-    const { access } = await this.findVisible(id);
+    const { access } = await this.findVisible(applicationId, id);
     await this.authorization.authorize(ApplicationDocumentPolicy, 'delete', user, access);
 
-    const key = await this.applicationDocumentsRepository.delete(id, {
+    const deleted = await this.applicationDocumentsRepository.delete(applicationId, id, {
       requireOpen: !can(user, 'applicationDocuments.delete'),
     });
 
-    if (key === null) throw new NotFoundException();
+    if (!deleted) throw new NotFoundException(NOT_FOUND);
+  }
+
+  async restore(applicationId: string, id: string): Promise<ApplicationDocument> {
+    return found(await this.applicationDocumentsRepository.restore(applicationId, id), NOT_FOUND);
+  }
+
+  async forceDelete(applicationId: string, id: string): Promise<void> {
+    const key = found(
+      await this.applicationDocumentsRepository.forceDelete(applicationId, id),
+      NOT_FOUND,
+    );
     // The row is gone for good, so its file goes too, now that the delete committed.
     await this.files.remove(key);
   }
@@ -104,30 +129,41 @@ export class ApplicationDocumentsService {
     return this.context.requireUser();
   }
 
-  private async authorizeAttach(applicationId: string) {
-    const user = this.user();
+  /** Someone else's application is a 404, so it doesn't reveal that it exists. */
+  private async findVisibleApplication(applicationId: string) {
     const access = await this.applicationDocumentsRepository.findApplicationAccess(applicationId);
 
     if (
       !access ||
-      !(await this.authorization.can(ApplicationDocumentPolicy, 'view', user, access))
+      !(await this.authorization.can(ApplicationDocumentPolicy, 'view', this.user(), access))
     ) {
-      throw new NotFoundException('Application not found');
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
-    await this.authorization.authorize(ApplicationDocumentPolicy, 'attach', user, access);
+
+    return access;
+  }
+
+  private async authorizeAttach(applicationId: string) {
+    const access = await this.findVisibleApplication(applicationId);
+    await this.authorization.authorize(ApplicationDocumentPolicy, 'attach', this.user(), access);
   }
 
   /** Someone else's record is a 404, so it doesn't reveal that it exists. */
-  private async findVisible(id: string) {
-    const found = await this.applicationDocumentsRepository.findById(id);
+  private async findVisible(applicationId: string, id: string): Promise<FoundApplicationDocument> {
+    const document = await this.applicationDocumentsRepository.findById(applicationId, id);
 
     if (
-      !found ||
-      !(await this.authorization.can(ApplicationDocumentPolicy, 'view', this.user(), found.access))
+      !document ||
+      !(await this.authorization.can(
+        ApplicationDocumentPolicy,
+        'view',
+        this.user(),
+        document.access,
+      ))
     ) {
-      throw new NotFoundException();
+      throw new NotFoundException(NOT_FOUND);
     }
 
-    return found;
+    return document;
   }
 }

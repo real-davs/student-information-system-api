@@ -10,14 +10,26 @@ export class ApplicationDocumentPolicy {
     return canSome(user, 'applicationDocuments.view');
   }
 
+  /** For your own application, or, as a registrar, for an applicant's. */
   create(user: User | null) {
-    return can(user, 'applicationDocuments.createOwn');
+    return can(user, 'applicationDocuments.createOwn') || can(user, 'applicationDocuments.create');
   }
 
-  change(user: User | null) {
-    return (
-      canSome(user, 'applicationDocuments.update') || canSome(user, 'applicationDocuments.delete')
-    );
+  remove(user: User | null) {
+    return canSome(user, 'applicationDocuments.delete');
+  }
+
+  check(user: User | null) {
+    return can(user, 'applicationDocuments.verify');
+  }
+
+  // Only admins restore and force delete, so no record is checked.
+  restore(user: User | null) {
+    return can(user, 'applicationDocuments.restore');
+  }
+
+  forceDelete(user: User | null) {
+    return can(user, 'applicationDocuments.forceDelete');
   }
 
   // Record abilities, checked by the service.
@@ -25,16 +37,29 @@ export class ApplicationDocumentPolicy {
     return canView(user, 'applicationDocuments', access);
   }
 
-  /** `access` is the application's: documents go on your own draft only. */
+  /**
+   * `access` is the application's. The owner uploads to their draft, and after
+   * submission only replaces a rejected document. Which status allows what is a
+   * 409 from the repository (`replacement-not-allowed`, `application-decided`).
+   */
   attach(user: User | null, access: RecordAccess) {
-    return access.open && owns(user, access) && can(user, 'applicationDocuments.createOwn');
+    return (
+      can(user, 'applicationDocuments.create') ||
+      (owns(user, access) &&
+        can(
+          user,
+          access.open ? 'applicationDocuments.createOwn' : 'applicationDocuments.replaceOwn',
+        ))
+    );
   }
 
-  update(user: User | null, access: RecordAccess) {
-    return canChange(user, 'applicationDocuments.update', access);
-  }
-
+  /** The owner only while the application is a draft. */
   delete(user: User | null, access: RecordAccess) {
     return canChange(user, 'applicationDocuments.delete', access);
+  }
+
+  /** Nobody checks the documents of their own application. */
+  verify(user: User | null, access: RecordAccess) {
+    return can(user, 'applicationDocuments.verify') && !owns(user, access);
   }
 }

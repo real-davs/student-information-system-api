@@ -37,10 +37,10 @@ const matrix = {
     admin: ['view', 'update', 'startReview', 'delete', 'restore', 'forceDelete'],
   },
   applicationDocuments: {
-    // `updateOwn` and the admin's `update` go when T14 removes `PATCH`.
-    applicant: ['viewOwn', 'createOwn', 'updateOwn', 'deleteOwn', 'replaceOwn'],
+    // No update: a replacement is a new document, and remarks belong to the verifier.
+    applicant: ['viewOwn', 'createOwn', 'deleteOwn', 'replaceOwn'],
     registrar: ['view', 'create', 'verify'],
-    admin: ['view', 'update', 'delete', 'restore', 'forceDelete'],
+    admin: ['view', 'delete', 'restore', 'forceDelete'],
   },
   evaluationNotes: {
     registrar: ['view', 'create'],

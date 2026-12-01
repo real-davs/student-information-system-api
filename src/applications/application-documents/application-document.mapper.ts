@@ -1,6 +1,7 @@
 import type { applicationDocuments } from '../../database/schemas/applications/application-document.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';
 
+/** Everything but `path`, the storage key, which never leaves the API. */
 export const toApplicationDocument = ({
   id,
   applicationId,
@@ -9,24 +10,26 @@ export const toApplicationDocument = ({
   mimeType,
   sizeBytes,
   status,
-  // verifiedBy,
-  verifiedAt,
   remarks,
-  // uploadedBy,
+  verifiedBy,
+  verifiedAt,
+  uploadedBy,
   uploadedAt,
-}: typeof applicationDocuments.$inferSelect): ApplicationDocument => {
-  return {
-    id,
-    applicationId,
-    type,
-    originalName,
-    mimeType,
-    sizeBytes,
-    status,
-    // verifiedBy,
-    verifiedAt: verifiedAt?.toISOString() ?? null,
-    remarks,
-    // uploadedBy,
-    uploadedAt: uploadedAt?.toISOString() ?? null,
-  };
-};
+  deletedAt,
+  createdAt,
+}: typeof applicationDocuments.$inferSelect): ApplicationDocument => ({
+  id,
+  applicationId,
+  type,
+  originalName,
+  mimeType,
+  sizeBytes,
+  status,
+  remarks,
+  verifiedBy,
+  verifiedAt: verifiedAt?.toISOString() ?? null,
+  uploadedBy,
+  uploadedAt: uploadedAt.toISOString(),
+  deletedAt: deletedAt?.toISOString() ?? null,
+  createdAt: createdAt.toISOString(),
+});

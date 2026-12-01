@@ -10,7 +10,6 @@ const submitted = { ownerId: 'owner', open: false };
 describe.each([
   ['ApplicantPolicy', new ApplicantPolicy()],
   ['ApplicationPolicy', new ApplicationPolicy()],
-  ['ApplicationDocumentPolicy', new ApplicationDocumentPolicy()],
 ])('%s', (_name, policy) => {
   it('gives student and teacher nothing, even on a record they own', () => {
     const user = as('owner', 'student', 'teacher');
@@ -29,11 +28,10 @@ describe.each([
     expect(policy.view(owner, submitted)).toBe(true);
     expect(policy.update(owner, draft)).toBe(true);
     // Only admins delete applicant profiles and applications.
-    const deletes = policy instanceof ApplicationDocumentPolicy;
-    expect(policy.delete(owner, draft)).toBe(deletes);
+    expect(policy.delete(owner)).toBe(false);
     // An application's draft state is checked by the write, which answers 409.
     expect(policy.update(owner, submitted)).toBe(policy instanceof ApplicationPolicy);
-    expect(policy.delete(owner, submitted)).toBe(false);
+    expect(policy.delete(owner)).toBe(false);
   });
 
   it('hides records from other applicants', () => {
@@ -52,7 +50,7 @@ describe.each([
     expect(policy.change(registrar)).toBe(false);
     expect(policy.view(registrar, draft)).toBe(true);
     expect(policy.update(registrar, draft)).toBe(false);
-    expect(policy.delete(registrar, draft)).toBe(false);
+    expect(policy.delete(registrar)).toBe(false);
   });
 
   it('lets an admin change anything, but create only as an applicant', () => {
@@ -60,7 +58,7 @@ describe.each([
 
     expect(policy.view(admin, submitted)).toBe(true);
     expect(policy.update(admin, submitted)).toBe(true);
-    expect(policy.delete(admin, submitted)).toBe(true);
+    expect(policy.delete(admin)).toBe(true);
     expect(policy.create(admin)).toBe(false);
     expect(policy.create(as('a', 'admin', 'applicant'))).toBe(true);
   });
@@ -101,13 +99,60 @@ describe('ApplicationPolicy workflow', () => {
   });
 });
 
-describe('ApplicationDocumentPolicy attach', () => {
+describe('ApplicationDocumentPolicy', () => {
   const policy = new ApplicationDocumentPolicy();
+  const owner = as('owner', 'applicant');
+  const registrar = as('r', 'registrar');
+  const admin = as('a', 'admin');
 
-  it('adds documents to your own draft only', () => {
-    expect(policy.attach(as('owner', 'applicant'), draft)).toBe(true);
-    expect(policy.attach(as('owner', 'applicant'), submitted)).toBe(false);
+  it('gives student and teacher nothing, even on a record they own', () => {
+    const user = as('owner', 'student', 'teacher');
+
+    for (const ability of ['read', 'create', 'remove', 'check', 'restore', 'forceDelete'] as const) {
+      expect(policy[ability](user)).toBe(false);
+    }
+    for (const ability of ['view', 'attach', 'delete', 'verify'] as const) {
+      expect(policy[ability](user, draft)).toBe(false);
+    }
+  });
+
+  it('lets the owner see their documents, and delete them only on a draft', () => {
+    expect(policy.view(owner, submitted)).toBe(true);
+    expect(policy.delete(owner, draft)).toBe(true);
+    expect(policy.delete(owner, submitted)).toBe(false);
+    expect(policy.view(as('other', 'applicant'), draft)).toBe(false);
+    expect(policy.delete(as('other', 'applicant'), draft)).toBe(false);
+  });
+
+  it('lets the owner upload to their draft, and a replacement after it', () => {
+    // Which documents a submitted application takes is the repository's 409.
+    expect(policy.attach(owner, draft)).toBe(true);
+    expect(policy.attach(owner, submitted)).toBe(true);
     expect(policy.attach(as('other', 'applicant'), draft)).toBe(false);
-    expect(policy.attach(as('a', 'admin'), draft)).toBe(false);
+  });
+
+  it('lets a registrar upload to and verify any application but their own', () => {
+    expect(policy.create(registrar)).toBe(true);
+    expect(policy.attach(registrar, submitted)).toBe(true);
+    expect(policy.check(registrar)).toBe(true);
+    expect(policy.verify(registrar, submitted)).toBe(true);
+    expect(policy.verify(as('owner', 'registrar', 'applicant'), submitted)).toBe(false);
+    expect(policy.verify(owner, submitted)).toBe(false);
+    expect(policy.delete(registrar, draft)).toBe(false);
+  });
+
+  it('lets only admins delete any document, restore and force delete', () => {
+    expect(policy.delete(admin, submitted)).toBe(true);
+    for (const ability of ['restore', 'forceDelete'] as const) {
+      expect(policy[ability](admin)).toBe(true);
+      expect(policy[ability](as('owner', 'applicant', 'registrar'))).toBe(false);
+    }
+    expect(policy.attach(admin, draft)).toBe(false);
+    expect(policy.verify(admin, submitted)).toBe(false);
+  });
+
+  it('denies a guest', () => {
+    expect(policy.read(null)).toBe(false);
+    expect(policy.view(null, draft)).toBe(false);
   });
 });

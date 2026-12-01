@@ -12,17 +12,22 @@ import { ApplicationDocumentsRepository } from './application-documents.reposito
 import { ApplicationDocumentsService } from './application-documents.service.js';
 
 describe('ApplicationDocumentsService', () => {
+  const applicationId = '00000000-0000-4000-8000-000000000002';
   const document: ApplicationDocument = {
     id: '00000000-0000-4000-8000-000000000003',
-    applicationId: '00000000-0000-4000-8000-000000000002',
+    applicationId,
     type: 'identification',
     originalName: 'id.pdf',
     mimeType: 'application/pdf',
     sizeBytes: 2048,
     status: 'pending',
-    verifiedAt: null,
     remarks: null,
+    verifiedBy: null,
+    verifiedAt: null,
+    uploadedBy: 'owner',
     uploadedAt: '2026-11-27T08:00:00.000Z',
+    deletedAt: null,
+    createdAt: '2026-11-27T08:00:00.000Z',
   };
 
   const repository = {
@@ -30,16 +35,13 @@ describe('ApplicationDocumentsService', () => {
     findAll: vi.fn(),
     findById: vi.fn(),
     findApplicationAccess: vi.fn(),
-    update: vi.fn(),
+    verify: vi.fn(),
     delete: vi.fn(),
+    restore: vi.fn(),
+    forceDelete: vi.fn(),
   };
   const files = { remove: vi.fn(), downloadLink: vi.fn() };
 
-  const input = {
-    applicationId: document.applicationId,
-    type: 'identification' as const,
-    remarks: null,
-  };
   const file = {
     originalname: 'id.pdf',
     key: 'a1b2.pdf',
@@ -84,128 +86,180 @@ describe('ApplicationDocumentsService', () => {
     service = moduleRef.get(ApplicationDocumentsService);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it('stores the uploaded file as a pending document and keeps it', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-27T08:00:00.000Z'));
-    repository.create.mockResolvedValue(document);
-
-    await expect(service.create(input, file)).resolves.toBe(document);
-
-    expect(repository.create).toHaveBeenCalledWith({
-      ...input,
+  describe('create', () => {
+    const fields = {
+      applicationId,
+      type: 'identification',
       originalName: 'id.pdf',
       path: 'a1b2.pdf',
       mimeType: 'application/pdf',
       sizeBytes: 2048,
-      status: 'pending',
-      uploadedAt: '2026-11-27T08:00:00.000Z',
+    };
+
+    it("stores the owner's upload, as a replacement only once submitted", async () => {
+      repository.create.mockResolvedValue(document);
+
+      await expect(service.create(applicationId, { type: 'identification' }, file)).resolves.toBe(document);
+
+      expect(repository.create).toHaveBeenCalledWith({ ...fields, uploadedBy: 'owner' }, { replacementOnly: true });
+      expect(files.remove).not.toHaveBeenCalled();
     });
-    expect(files.remove).not.toHaveBeenCalled();
-  });
 
-  it.each([
-    ['the application is missing', null, 'owner', NotFoundException],
-    ["it's someone else's", access(), 'other', NotFoundException],
-  ])('deletes the upload when %s', async (_case, found, userId, expected) => {
-    repository.findApplicationAccess.mockResolvedValue(found);
-    signedInAs(userId, 'applicant');
+    it('records the registrar as the uploader of any document', async () => {
+      signedInAs('staff', 'registrar');
+      repository.findApplicationAccess.mockResolvedValue(access(false));
 
-    await expect(service.create(input, file)).rejects.toThrow(expected);
+      await service.create(applicationId, { type: 'identification' }, file);
 
-    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
-    expect(repository.create).not.toHaveBeenCalled();
-  });
-
-  it('deletes the upload when attaching is forbidden', async () => {
-    repository.findApplicationAccess.mockResolvedValue(access(false));
-
-    await expect(service.create(input, file)).rejects.toMatchObject({
-      reason: 'forbidden',
-      ability: 'attach',
+      expect(repository.create).toHaveBeenCalledWith({ ...fields, uploadedBy: 'staff' }, { replacementOnly: false });
     });
-    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
+
+    it.each([
+      ['the application is missing', null, 'owner', NotFoundException],
+      ["it's someone else's", access(), 'other', NotFoundException],
+    ])('deletes the upload when %s', async (_case, found, userId, expected) => {
+      repository.findApplicationAccess.mockResolvedValue(found);
+      signedInAs(userId, 'applicant');
+
+      await expect(service.create(applicationId, { type: 'photo' }, file)).rejects.toThrow(expected);
+
+      expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('deletes the upload when attaching is forbidden', async () => {
+      signedInAs('a', 'admin');
+
+      await expect(service.create(applicationId, { type: 'photo' }, file)).rejects.toMatchObject({
+        reason: 'forbidden',
+        ability: 'attach',
+      });
+      expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
+    });
+
+    it('deletes the upload when the insert is refused', async () => {
+      repository.create.mockRejectedValue(new ConflictException('replacement-not-allowed'));
+
+      await expect(service.create(applicationId, { type: 'photo' }, file)).rejects.toThrow('replacement-not-allowed');
+      expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
+    });
   });
 
-  it('deletes the upload when the insert fails', async () => {
-    repository.create.mockRejectedValue(new ConflictException('submitted'));
+  it("lists an application's documents for whoever may see it", async () => {
+    await service.findAll(applicationId, listQuery());
+    expect(repository.findAll).toHaveBeenCalledWith(applicationId, expect.anything());
 
-    await expect(service.create(input, file)).rejects.toThrow('submitted');
-    expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
-  });
-
-  it("limits an applicant's list to their own", async () => {
-    await service.findAll(listQuery());
+    signedInAs('other', 'applicant');
+    await expect(service.findAll(applicationId, listQuery())).rejects.toThrow(NotFoundException);
+    repository.findApplicationAccess.mockResolvedValue(null);
     signedInAs('staff', 'registrar');
-    await service.findAll(listQuery());
-
-    expect(repository.findAll.mock.calls.map(([, ownerId]): unknown => ownerId)).toEqual(['owner', undefined]);
+    await expect(service.findAll(applicationId, listQuery())).rejects.toThrow(NotFoundException);
   });
 
   it("hides another user's document as not found", async () => {
     stored();
     signedInAs('other', 'applicant');
 
-    await expect(service.findOne('d')).rejects.toThrow(NotFoundException);
-    await expect(service.update('d', { type: 'photo', remarks: 'x' })).rejects.toThrow(NotFoundException);
-    await expect(service.remove('d')).rejects.toThrow(NotFoundException);
+    await expect(service.findOne(applicationId, 'd')).rejects.toThrow(NotFoundException);
+    await expect(service.download(applicationId, 'd')).rejects.toThrow(NotFoundException);
+    await expect(service.remove(applicationId, 'd')).rejects.toThrow(NotFoundException);
+    expect(repository.findById).toHaveBeenCalledWith(applicationId, 'd');
   });
 
-  it('forbids a registrar from changing a document', async () => {
-    stored();
-    signedInAs('staff', 'registrar');
+  describe('remove', () => {
+    it("soft deletes the owner's draft document, keeping the file", async () => {
+      stored();
+      repository.delete.mockResolvedValue(true);
 
-    await expect(service.findOne('d')).resolves.toBe(document);
-    await expect(service.remove('d')).rejects.toMatchObject({
-      reason: 'forbidden',
+      await service.remove(applicationId, 'd');
+
+      expect(repository.delete).toHaveBeenCalledWith(applicationId, 'd', { requireOpen: true });
+      expect(files.remove).not.toHaveBeenCalled();
+    });
+
+    it('forbids the owner once submitted, and the registrar always', async () => {
+      stored(false);
+      await expect(service.remove(applicationId, 'd')).rejects.toMatchObject({
+        reason: 'forbidden',
+      });
+
+      stored();
+      signedInAs('staff', 'registrar');
+      await expect(service.remove(applicationId, 'd')).rejects.toMatchObject({
+        reason: 'forbidden',
+      });
+      expect(repository.delete).not.toHaveBeenCalled();
+    });
+
+    it('lets an admin delete any, without the draft check', async () => {
+      stored(false);
+      signedInAs('a', 'admin');
+      repository.delete.mockResolvedValue(true);
+
+      await service.remove(applicationId, 'd');
+      expect(repository.delete).toHaveBeenCalledWith(applicationId, 'd', { requireOpen: false });
+
+      repository.delete.mockResolvedValue(false);
+      await expect(service.remove(applicationId, 'd')).rejects.toThrow(NotFoundException);
     });
   });
 
-  it("requires a draft for the owner's writes", async () => {
-    stored();
-    repository.update.mockResolvedValue(document);
-    repository.delete.mockResolvedValue('a1b2.pdf');
-
-    await service.update('d', { type: 'photo', remarks: 'blurry' });
-    await service.remove('d');
-
-    expect(repository.update).toHaveBeenCalledWith(
-      { id: 'd', type: 'photo', remarks: 'blurry' },
-      { requireOpen: true },
-    );
-    expect(repository.delete).toHaveBeenCalledWith('d', { requireOpen: true });
-  });
-
-  it('removes the file once the row is deleted, and only then', async () => {
-    stored();
-    repository.delete.mockResolvedValueOnce('a1b2.pdf');
-
-    await service.remove('d');
+  it('removes the file after a force delete, and only then', async () => {
+    repository.forceDelete.mockResolvedValueOnce('a1b2.pdf');
+    await service.forceDelete(applicationId, 'd');
     expect(files.remove).toHaveBeenCalledWith('a1b2.pdf');
 
     files.remove.mockClear();
-    repository.delete.mockResolvedValueOnce(null);
-    await expect(service.remove('d')).rejects.toThrow(NotFoundException);
-    repository.delete.mockRejectedValueOnce(new ConflictException('submitted'));
-    await expect(service.remove('d')).rejects.toThrow('submitted');
+    repository.forceDelete.mockResolvedValueOnce(null);
+    await expect(service.forceDelete(applicationId, 'd')).rejects.toThrow(NotFoundException);
+    repository.forceDelete.mockRejectedValueOnce(new ConflictException('record-not-deleted'));
+    await expect(service.forceDelete(applicationId, 'd')).rejects.toThrow('record-not-deleted');
     expect(files.remove).not.toHaveBeenCalled();
+  });
+
+  it('restores, or answers 404', async () => {
+    repository.restore.mockResolvedValueOnce(document);
+    await expect(service.restore(applicationId, 'd')).resolves.toBe(document);
+
+    repository.restore.mockResolvedValueOnce(null);
+    await expect(service.restore(applicationId, 'd')).rejects.toThrow(NotFoundException);
+  });
+
+  describe('verify', () => {
+    it('records the registrar as the verifier', async () => {
+      stored(false);
+      signedInAs('staff', 'registrar');
+      repository.verify.mockResolvedValue(document);
+
+      await service.verify(applicationId, 'd', { status: 'verified' });
+      await service.verify(applicationId, 'd', { status: 'rejected', remarks: 'Blurry' });
+
+      expect(repository.verify.mock.calls).toEqual([
+        [applicationId, 'd', { status: 'verified', remarks: null, verifiedBy: 'staff' }],
+        [applicationId, 'd', { status: 'rejected', remarks: 'Blurry', verifiedBy: 'staff' }],
+      ]);
+    });
+
+    it("forbids checking your own application's documents", async () => {
+      stored(false);
+      signedInAs('owner', 'registrar', 'applicant');
+
+      await expect(service.verify(applicationId, 'd', { status: 'verified' })).rejects.toMatchObject({
+        reason: 'forbidden',
+        ability: 'verify',
+      });
+      expect(repository.verify).not.toHaveBeenCalled();
+    });
   });
 
   it('links to the file for whoever may see the document', async () => {
     stored();
     files.downloadLink.mockResolvedValue({ url: 'https://files/x' });
 
-    await expect(service.download('d')).resolves.toEqual({ url: 'https://files/x' });
+    await expect(service.download(applicationId, 'd')).resolves.toEqual({ url: 'https://files/x' });
     expect(files.downloadLink).toHaveBeenCalledWith('a1b2.pdf', 'id.pdf');
 
-    files.downloadLink.mockClear();
-    signedInAs('other', 'applicant');
-    await expect(service.download('d')).rejects.toThrow(NotFoundException);
     signedInAs('staff', 'registrar');
-    await expect(service.download('d')).resolves.toEqual({ url: 'https://files/x' });
+    await expect(service.download(applicationId, 'd')).resolves.toEqual({ url: 'https://files/x' });
   });
 });
