@@ -10,8 +10,10 @@ describe('ApplicationDocumentsController', () => {
     findAll: vi.fn(),
     findOne: vi.fn(),
     download: vi.fn(),
-    update: vi.fn(),
+    verify: vi.fn(),
     remove: vi.fn(),
+    restore: vi.fn(),
+    forceDelete: vi.fn(),
   };
 
   let controller: ApplicationDocumentsController;
@@ -27,54 +29,39 @@ describe('ApplicationDocumentsController', () => {
     controller = moduleRef.get(ApplicationDocumentsController);
   });
 
-  it('passes the form fields and the uploaded file to the service', async () => {
-    const dto = {
-      applicationId: 'p1',
-      type: 'identification',
-      remarks: null,
-    } as const;
+  it('passes the application, the form fields and the uploaded file to the service', async () => {
     const file = { key: 'a1b2.pdf' } as StoredUpload;
 
-    await controller.create(dto, file);
+    await controller.create('p1', { type: 'identification' }, file);
 
-    expect(service.create).toHaveBeenCalledWith(dto, file);
+    expect(service.create).toHaveBeenCalledWith('p1', { type: 'identification' }, file);
   });
 
-  it('rejects a request without a file', async () => {
-    expect(() => controller.create({ applicationId: 'p1', type: 'identification', remarks: null }, undefined)).toThrow(
-      BadRequestException,
-    );
+  it('rejects a request without a file', () => {
+    expect(() => controller.create('p1', { type: 'identification' }, undefined)).toThrow(BadRequestException);
     expect(service.create).not.toHaveBeenCalled();
   });
 
-  it('delegates findAll to the service', async () => {
-    await controller.findAll({} as never);
+  it('passes the application to the list', async () => {
+    const query = {} as never;
+    await controller.findAll('p1', query);
 
-    expect(service.findAll).toHaveBeenCalledOnce();
+    expect(service.findAll).toHaveBeenCalledWith('p1', query);
   });
 
-  it('delegates findOne with the id', async () => {
-    await controller.findOne('d1');
+  it.each(['findOne', 'download', 'remove', 'restore', 'forceDelete'] as const)(
+    'passes the application and document ids to %s',
+    async (method) => {
+      await controller[method]('p1', 'd1');
 
-    expect(service.findOne).toHaveBeenCalledWith('d1');
-  });
+      expect(service[method]).toHaveBeenCalledWith('p1', 'd1');
+    },
+  );
 
-  it('delegates update with the id from the route', async () => {
-    const dto = { type: 'photo' as const, remarks: 'blurry' };
-    await controller.update('d1', dto);
+  it('passes the check to verify', async () => {
+    const dto = { status: 'rejected' as const, remarks: 'Blurry' };
+    await controller.verify('p1', 'd1', dto);
 
-    expect(service.update).toHaveBeenCalledWith('d1', dto);
-  });
-
-  it('delegates remove with the id', async () => {
-    await controller.remove('d1');
-
-    expect(service.remove).toHaveBeenCalledWith('d1');
-  });
-
-  it('delegates download with the id', async () => {
-    await controller.download('d1');
-
-    expect(service.download).toHaveBeenCalledWith('d1');
+    expect(service.verify).toHaveBeenCalledWith('p1', 'd1', dto);
   });
 });

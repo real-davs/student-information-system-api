@@ -4,13 +4,14 @@ import { ApplicantsRepository } from '../../src/applicants/applicants.repository
 import { ApplicationDocumentsRepository } from '../../src/applications/application-documents/application-documents.repository.js';
 import { ApplicationsRepository } from '../../src/applications/applications.repository.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
+import { applicationDocuments } from '../../src/database/schemas/applications/application-document.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
 import { TermsRepository } from '../../src/terms/terms.repository.js';
 import { UsersRepository } from '../../src/users/users.repository.js';
 import { auditEntries, auditing } from '../helpers/audit.js';
-import { seedApplicant, seedApplication, seedCourse } from '../helpers/seed.js';
+import { seedApplicant, seedApplication, seedCourse, seedUser } from '../helpers/seed.js';
 import { createPgDatabase, holdTransaction, isWaiting } from './pg-database.js';
 
 /**
@@ -75,34 +76,88 @@ describe('Row locks (PostgreSQL)', () => {
   });
 
   describe('a submitted application', () => {
+    let ownerId: string;
     let applicantId: string;
     let applicationId: string;
 
     beforeEach(async () => {
-      applicantId = await seedApplicant(pg.database);
+      ownerId = await seedUser(pg.database);
+      applicantId = await seedApplicant(pg.database, ownerId);
       applicationId = await seedApplication(pg.database, applicantId);
+    });
+
+    const document = () => ({
+      applicationId,
+      type: 'identification' as const,
+      originalName: 'id.pdf',
+      path: 'a1b2.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 2048,
+      uploadedBy: ownerId,
     });
 
     it('takes no new document once the submit commits', async () => {
       const documents = new ApplicationDocumentsRepository(pg.database, audit);
 
       const other = await submitInAnotherRequest(applicantId, applicationId);
-      const upload = documents.create({
-        applicationId,
-        type: 'identification',
-        remarks: null,
-        originalName: 'id.pdf',
-        path: 'a1b2.pdf',
-        mimeType: 'application/pdf',
-        sizeBytes: 2048,
-        status: 'pending',
-        uploadedAt: '2026-11-27T08:00:00.000Z',
-      });
+      const upload = documents.create(document(), { replacementOnly: true });
       expect(await isWaiting(upload)).toBe(true);
 
       await other.commit();
       await expect(upload).rejects.toThrow(
-        expect.objectContaining({ rule: 'application-not-draft' }),
+        expect.objectContaining({ rule: 'replacement-not-allowed' }),
+      );
+    });
+
+    it('takes only one of two simultaneous replacements', async () => {
+      const documents = new ApplicationDocumentsRepository(pg.database, audit);
+      await pg.database.insert(applicationDocuments).values({
+        ...document(),
+        status: 'rejected',
+        uploadedAt: new Date('2026-11-27T08:00:00.000Z'),
+      });
+      await pg.database.$client.query(
+        `update applications set status = 'submitted' where id = '${applicationId}'`,
+      );
+
+      const results = await Promise.allSettled([
+        documents.create(document(), { replacementOnly: true }),
+        documents.create(document(), { replacementOnly: true }),
+      ]);
+
+      expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+      expect(results.find((result) => result.status === 'rejected')?.reason).toMatchObject({
+        rule: 'replacement-not-allowed',
+      });
+    });
+
+    it('waits for a replacement being uploaded, then refuses another', async () => {
+      const documents = new ApplicationDocumentsRepository(pg.database, audit);
+      await pg.database.insert(applicationDocuments).values({
+        ...document(),
+        status: 'rejected',
+        uploadedAt: new Date('2026-11-27T08:00:00.000Z'),
+        createdAt: new Date('2026-11-27T08:00:00.000Z'),
+      });
+      await pg.database.$client.query(
+        `update applications set status = 'submitted' where id = '${applicationId}'`,
+      );
+
+      // Another request is inserting a replacement, as create() does.
+      const other = await holdTransaction(
+        pg.connect,
+        `select 1 from applications where id = '${applicationId}' for update;
+         insert into application_documents
+           (id, application_id, type, original_name, path, mime_type, size_bytes, status, uploaded_by, uploaded_at)
+         values (gen_random_uuid(), '${applicationId}', 'identification', 'id.pdf', 'c3d4.pdf',
+           'application/pdf', 2048, 'pending', '${ownerId}', now());`,
+      );
+      const upload = documents.create(document(), { replacementOnly: true });
+      expect(await isWaiting(upload)).toBe(true);
+
+      await other.commit();
+      await expect(upload).rejects.toThrow(
+        expect.objectContaining({ rule: 'replacement-not-allowed' }),
       );
     });
 

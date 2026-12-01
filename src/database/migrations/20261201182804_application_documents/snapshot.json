@@ -1,0 +1,311 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d1f9db1f-66cc-42b5-9555-0910dd1e99f4",
+  "prevIds": [
+    "ad65424c-1baf-4a74-a353-41e6b5c69e22"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "application_documents",
+        "application_documents_application_id_index"
+      ],
+      "writes": [
+        "s|idx|public.application_documents_application_id_index",
+        "n|idx|public.application_documents_application_id_index",
+        "e|idx|public.application_documents_application_id_index",
+        "n|rel|public.application_documents_application_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.application_documents",
+        "n|sch|public",
+        "e|col|public.application_documents.application_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "application_documents",
+        "verified_by"
+      ],
+      "writes": [
+        "s|col|public.application_documents.verified_by",
+        "n|col|public.application_documents.verified_by",
+        "e|col|public.application_documents.verified_by"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "application_documents",
+        "uploaded_by"
+      ],
+      "writes": [
+        "s|col|public.application_documents.uploaded_by",
+        "n|col|public.application_documents.uploaded_by",
+        "e|col|public.application_documents.uploaded_by"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "application_documents",
+        "deleted_at"
+      ],
+      "writes": [
+        "s|col|public.application_documents.deleted_at",
+        "n|col|public.application_documents.deleted_at",
+        "e|col|public.application_documents.deleted_at"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "application_documents",
+        "created_at"
+      ],
+      "writes": [
+        "s|col|public.application_documents.created_at",
+        "n|col|public.application_documents.created_at",
+        "e|col|public.application_documents.created_at"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "application_documents",
+        "application_documents_application_id_type_index"
+      ],
+      "writes": [
+        "s|idx|public.application_documents_application_id_type_index",
+        "n|idx|public.application_documents_application_id_type_index",
+        "e|idx|public.application_documents_application_id_type_index",
+        "n|rel|public.application_documents_application_id_type_index"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public",
+        "n|col|public.application_documents.application_id",
+        "n|col|public.application_documents.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "application_documents"
+      ],
+      "writes": [
+        "s|fk|public.application_documents.application_documents_verified_by_users_id_fkey",
+        "n|fk|public.application_documents.application_documents_verified_by_users_id_fkey",
+        "e|fk|public.application_documents.application_documents_verified_by_users_id_fkey",
+        "n|con|public.application_documents.application_documents_verified_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.application_documents.verified_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "application_documents"
+      ],
+      "writes": [
+        "s|fk|public.application_documents.application_documents_uploaded_by_users_id_fkey",
+        "n|fk|public.application_documents.application_documents_uploaded_by_users_id_fkey",
+        "e|fk|public.application_documents.application_documents_uploaded_by_users_id_fkey",
+        "n|con|public.application_documents.application_documents_uploaded_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.application_documents",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.application_documents.uploaded_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "verified_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "uploaded_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "deleted_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "application_documents_application_id_type_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "application_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "application_documents_verified_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "verified_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_documents",
+        "name": "application_documents_uploaded_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "uploaded_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"application_documents_application_id_index\"]"
+    }
+  ]
+}

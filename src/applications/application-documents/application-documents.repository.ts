@@ -1,59 +1,119 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, count, eq, getColumns } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/database.js';
-import type { Guarded, RecordAccess } from '../../lib/record-access.js';
+import type { RecordAccess } from '../../lib/record-access.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';
 import { type AuditEntry, AuditService } from '../../audit-log/audit.service.js';
 import { applicants } from '../../database/schemas/applicants/applicant.js';
 import { applicationDocuments } from '../../database/schemas/applications/application-document.js';
 import { applications } from '../../database/schemas/applications/application.js';
+import { applicationDocumentStatus } from '../../lib/enums/application-document-status.js';
 import { applicationStatus } from '../../lib/enums/application-status.js';
 import { auditEvent } from '../../lib/enums/audit-event.js';
 import { auditSubjectType } from '../../lib/enums/audit-subject-type.js';
-import { lockRow, notDeleted } from '../../lib/lifecycle.js';
+import { ruleCode } from '../../lib/enums/rule-code.js';
+import { forceDelete, lockRow, notDeleted, restore, softDelete } from '../../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../../lib/list-query.js';
+import { RuleViolation } from '../../lib/rule-violation.js';
+import { defined } from '../../lib/utils.js';
 import { requireDraft } from '../require-draft.js';
+import { toApplicationDocument } from './application-document.mapper.js';
 
-type CreateApplicationDocumentInput = Pick<
+type Row = typeof applicationDocuments.$inferSelect;
+
+export type CreateApplicationDocumentInput = Pick<
   ApplicationDocument,
-  | 'applicationId'
-  | 'type'
-  | 'remarks'
-  | 'originalName'
-  | 'mimeType'
-  | 'sizeBytes'
-  | 'status'
-  | 'uploadedAt'
+  'applicationId' | 'type' | 'originalName' | 'mimeType' | 'sizeBytes' | 'uploadedBy'
 > & { path: string }; // The storage key: saved, never returned.
 
-type UpdateApplicationDocumentInput = { id: string } & Partial<
-  Pick<ApplicationDocument, 'type' | 'remarks'>
->;
-import { defined } from '../../lib/utils.js';
-import { toApplicationDocument } from './application-document.mapper.js';
+/**
+ * `replacementOnly`: after submission, accept only a replacement for a rejected
+ * document, as for the owner. Staff upload any document while undecided.
+ */
+export type CreateOptions = { replacementOnly: boolean };
+
+export type VerifyApplicationDocumentInput = Pick<ApplicationDocument, 'status' | 'remarks'> & {
+  verifiedBy: string;
+};
+
+/** A document as the service sees it: with its application's access facts and storage key. */
+export type FoundApplicationDocument = {
+  record: ApplicationDocument;
+  access: RecordAccess;
+  /** The stored file's: for the service, never for a response. */
+  key: string;
+};
 
 /** `requireOpen` refuses the write unless the application is a draft. */
 type WriteOptions = { requireOpen: boolean };
 
-/**
- * The document, locked, after checking its application is a draft when asked
- * to. The application is locked first, as on submit, then the document.
- */
-const findForWrite = async (tx: Transaction, id: string, { requireOpen }: WriteOptions) => {
-  const [found] = await tx
-    .select({ applicationId: applicationDocuments.applicationId })
-    .from(applicationDocuments)
-    .where(eq(applicationDocuments.id, id));
-  if (!found) return undefined;
+const decided: ReadonlySet<string> = new Set([
+  applicationStatus.Admitted,
+  applicationStatus.Rejected,
+]);
 
-  if (requireOpen) await requireDraft(tx, found.applicationId);
+/**
+ * Locks the application, as `requireDraft()` does, so an upload and a submit, or
+ * two uploads, take turns. Then refuses what its status doesn't allow.
+ */
+const requireUploadable = async (
+  tx: Transaction,
+  { applicationId, type }: Pick<CreateApplicationDocumentInput, 'applicationId' | 'type'>,
+  { replacementOnly }: CreateOptions,
+) => {
+  const application = await lockRow(tx, applications, applicationId);
+  if (!application || application.deletedAt !== null) {
+    throw new NotFoundException('Application not found');
+  }
+
+  if (decided.has(application.status)) {
+    throw new RuleViolation(ruleCode.ApplicationDecided, 'The application has been decided.');
+  }
+  if (application.status === applicationStatus.Draft || !replacementOnly) return;
+
+  const [latest] = await tx
+    .select({ status: applicationDocuments.status })
+    .from(applicationDocuments)
+    .where(
+      and(
+        eq(applicationDocuments.applicationId, applicationId),
+        eq(applicationDocuments.type, type),
+        notDeleted(applicationDocuments),
+      ),
+    )
+    .orderBy(desc(applicationDocuments.createdAt), desc(applicationDocuments.id))
+    .limit(1);
+
+  if (latest?.status !== applicationDocumentStatus.Rejected) {
+    throw new RuleViolation(
+      ruleCode.ReplacementNotAllowed,
+      'The application is submitted: only a rejected document can be replaced.',
+    );
+  }
+};
+
+/**
+ * The document of this application, locked, after locking the application (as
+ * on submit) and checking it's a draft when asked to. A soft-deleted document
+ * counts as missing unless `trashed`.
+ */
+const findForWrite = async (
+  tx: Transaction,
+  applicationId: string,
+  id: string,
+  { requireOpen, trashed = false }: WriteOptions & { trashed?: boolean },
+): Promise<Row | undefined> => {
+  if (requireOpen) await requireDraft(tx, applicationId);
   else {
-    const application = await lockRow(tx, applications, found.applicationId);
+    const application = await lockRow(tx, applications, applicationId);
     if (!application || application.deletedAt !== null) return undefined;
   }
 
-  return lockRow(tx, applicationDocuments, id);
+  const row = await lockRow(tx, applicationDocuments, id);
+  if (!row || row.applicationId !== applicationId) return undefined;
+
+  return trashed || row.deletedAt === null ? row : undefined;
 };
 
 @Injectable()
@@ -66,7 +126,7 @@ export class ApplicationDocumentsRepository {
   /** Every entry names the application, for its history (`filter[applicationId]`). */
   private record(
     tx: Transaction,
-    row: typeof applicationDocuments.$inferSelect,
+    row: Row,
     entry: Pick<AuditEntry, 'event' | 'description' | 'old' | 'attributes'>,
   ) {
     return this.audit.record(tx, {
@@ -76,33 +136,35 @@ export class ApplicationDocumentsRepository {
     });
   }
 
-  /** Only on a draft, checked in the same transaction as the insert. */
-  async create({
-    applicationId,
-    type,
-    remarks,
-    originalName,
-    path,
-    mimeType,
-    sizeBytes,
-    status,
-    uploadedAt,
-  }: CreateApplicationDocumentInput): Promise<ApplicationDocument> {
+  /** A pending document, when the application's status allows it (see `requireUploadable`). */
+  async create(
+    {
+      applicationId,
+      type,
+      originalName,
+      path,
+      mimeType,
+      sizeBytes,
+      uploadedBy,
+    }: CreateApplicationDocumentInput,
+    options: CreateOptions,
+  ): Promise<ApplicationDocument> {
     return this.database.transaction(async (tx) => {
-      await requireDraft(tx, applicationId);
+      await requireUploadable(tx, { applicationId, type }, options);
 
       const rows = await tx
         .insert(applicationDocuments)
         .values({
           applicationId,
           type,
-          remarks,
           originalName,
           path,
           mimeType,
           sizeBytes,
-          status,
-          uploadedAt: new Date(uploadedAt),
+          status: applicationDocumentStatus.Pending,
+          uploadedBy,
+          // The file came with the request: the transaction's time, as `createdAt`.
+          uploadedAt: sql`now()`,
         })
         .returning();
       const row = defined(rows[0]);
@@ -116,35 +178,19 @@ export class ApplicationDocumentsRepository {
     });
   }
 
-  /**
-   * One page, of only documents of `ownerId`'s applications when given. A
-   * soft-deleted application's documents are left out.
-   */
-  async findAll(window: ListWindow, ownerId?: string): Promise<Page<ApplicationDocument>> {
-    const where = and(
-      notDeleted(applications),
-      ownerId ? eq(applicants.userId, ownerId) : undefined,
-      window.where,
-    );
-    const toApplication = eq(applicationDocuments.applicationId, applications.id);
-    const toApplicant = eq(applications.applicantId, applicants.id);
+  /** One page of one application's documents. `window.where` hides soft-deleted ones unless asked for. */
+  async findAll(applicationId: string, window: ListWindow): Promise<Page<ApplicationDocument>> {
+    const where = and(eq(applicationDocuments.applicationId, applicationId), window.where);
 
     const [rows, totals] = await Promise.all([
       this.database
-        .select(getColumns(applicationDocuments))
+        .select()
         .from(applicationDocuments)
-        .innerJoin(applications, toApplication)
-        .innerJoin(applicants, toApplicant)
         .where(where)
         .orderBy(...window.orderBy)
         .limit(window.perPage)
         .offset(offsetOf(window)),
-      this.database
-        .select({ total: count() })
-        .from(applicationDocuments)
-        .innerJoin(applications, toApplication)
-        .innerJoin(applicants, toApplicant)
-        .where(where),
+      this.database.select({ total: count() }).from(applicationDocuments).where(where),
     ]);
 
     return toPage(
@@ -154,16 +200,25 @@ export class ApplicationDocumentsRepository {
     );
   }
 
-  /** With `key`, the stored file's: for the service, never for a response. */
-  async findById(id: string): Promise<(Guarded<ApplicationDocument> & { key: string }) | null> {
+  /**
+   * A live document of this application; one of another application, or of a
+   * soft-deleted application, is missing.
+   */
+  async findById(applicationId: string, id: string): Promise<FoundApplicationDocument | null> {
     const [row] = await this.database
       .select()
       .from(applicationDocuments)
-      .where(eq(applicationDocuments.id, id))
+      .where(
+        and(
+          eq(applicationDocuments.id, id),
+          eq(applicationDocuments.applicationId, applicationId),
+          notDeleted(applicationDocuments),
+        ),
+      )
       .limit(1);
     if (!row) return null;
 
-    const access = await this.findApplicationAccess(row.applicationId);
+    const access = await this.findApplicationAccess(applicationId);
 
     return access ? { record: toApplicationDocument(row), access, key: row.path } : null;
   }
@@ -184,23 +239,26 @@ export class ApplicationDocumentsRepository {
       : null;
   }
 
-  async update(
-    { id, type, remarks }: UpdateApplicationDocumentInput,
-    options: WriteOptions,
+  /** Records the check. Called again, it corrects it, and the audit entry keeps the old values. */
+  async verify(
+    applicationId: string,
+    id: string,
+    { status, remarks, verifiedBy }: VerifyApplicationDocumentInput,
   ): Promise<ApplicationDocument | null> {
     return this.database.transaction(async (tx) => {
-      const current = await findForWrite(tx, id, options);
+      const current = await findForWrite(tx, applicationId, id, { requireOpen: false });
       if (!current) return null;
 
       const rows = await tx
         .update(applicationDocuments)
-        .set({ type, remarks })
+        .set({ status, remarks, verifiedBy, verifiedAt: new Date() })
         .where(eq(applicationDocuments.id, id))
         .returning();
       const row = defined(rows[0]);
+      const rejected = status === applicationDocumentStatus.Rejected;
       await this.record(tx, row, {
-        event: auditEvent.Updated,
-        description: 'Updated application document',
+        event: rejected ? auditEvent.Rejected : auditEvent.Verified,
+        description: rejected ? 'Rejected application document' : 'Verified application document',
         old: current,
         attributes: row,
       });
@@ -209,19 +267,64 @@ export class ApplicationDocumentsRepository {
     });
   }
 
-  /** The deleted row's storage key, for the caller to remove after the commit; `null` when missing. */
-  async delete(id: string, options: WriteOptions): Promise<string | null> {
+  /** Soft delete, keeping the file. `false` when missing or already deleted. */
+  async delete(applicationId: string, id: string, options: WriteOptions): Promise<boolean> {
     return this.database.transaction(async (tx) => {
-      const current = await findForWrite(tx, id, options);
-      if (!current) return null;
+      const current = await findForWrite(tx, applicationId, id, options);
+      if (!current || !(await softDelete(tx, applicationDocuments, id))) return false;
 
-      await tx.delete(applicationDocuments).where(eq(applicationDocuments.id, id));
       await this.record(tx, current, {
         event: auditEvent.Deleted,
         description: 'Deleted application document',
         old: current,
+        attributes: defined(await lockRow(tx, applicationDocuments, id)),
       });
+      return true;
+    });
+  }
 
+  /** Restoring a live document changes nothing, and logs nothing. */
+  async restore(applicationId: string, id: string): Promise<ApplicationDocument | null> {
+    return this.database.transaction(async (tx) => {
+      const current = await findForWrite(tx, applicationId, id, {
+        requireOpen: false,
+        trashed: true,
+      });
+      if (!current) return null;
+      if (current.deletedAt === null) return toApplicationDocument(current);
+
+      await restore(tx, applicationDocuments, id);
+      const row = defined(await lockRow(tx, applicationDocuments, id));
+      await this.record(tx, row, {
+        event: auditEvent.Restored,
+        description: 'Restored application document',
+        old: current,
+        attributes: row,
+      });
+      return toApplicationDocument(row);
+    });
+  }
+
+  /**
+   * Removes a soft-deleted document for good (`record-not-deleted` otherwise).
+   * Returns its storage key, for the caller to remove after the commit; `null`
+   * when missing.
+   */
+  async forceDelete(applicationId: string, id: string): Promise<string | null> {
+    return this.database.transaction(async (tx) => {
+      const current = await findForWrite(tx, applicationId, id, {
+        requireOpen: false,
+        trashed: true,
+      });
+      if (!current) return null;
+
+      // Nothing references a document, so the message is never used.
+      await forceDelete(tx, applicationDocuments, id, 'The document is in use.');
+      await this.record(tx, current, {
+        event: auditEvent.ForceDeleted,
+        description: 'Deleted application document for good',
+        old: current,
+      });
       return current.path;
     });
   }

@@ -17,7 +17,7 @@ import { everything } from './helpers/list.js';
 import { seedCourse } from './helpers/seed.js';
 import { createTestDatabase } from './helpers/test-database.js';
 
-const RECORD_ROUTES = ['applicants', 'applications', 'application/documents'];
+const RECORD_ROUTES = ['applicants', 'applications'];
 
 const historySchema = z.looseObject({
   data: z.array(
@@ -139,10 +139,8 @@ describe('Authorization (e2e)', () => {
     call('post', `applications/${applicationId}/submit`, token).send({ consent: true });
 
   const upload = (token: string, applicationId: string) =>
-    call('post', 'application/documents', token)
-      .field('applicationId', applicationId)
+    call('post', `applications/${applicationId}/documents`, token)
       .field('type', 'identification')
-      .field('remarks', 'front')
       .attach('file', Buffer.from('%PDF-1.4\n%test\n'), 'id.pdf');
 
   /** An applicant with a profile and a draft application. */
@@ -166,7 +164,7 @@ describe('Authorization (e2e)', () => {
     const theirs = [
       `applicants/${maria.applicantId}`,
       `applications/${maria.applicationId}`,
-      `application/documents/${idOf(document)}`,
+      `applications/${maria.applicationId}/documents/${idOf(document)}`,
     ];
 
     for (const path of theirs) {
@@ -175,16 +173,16 @@ describe('Authorization (e2e)', () => {
       await call('patch', path, juan.token)
         .send({})
         .expect((response) => {
-          // A document update has required fields, which are checked first.
+          // Documents have no update route.
           expect([400, 404, 422]).toContain(response.status);
         });
       // Only admins delete profiles and applications, so the route refuses
       // before looking one up.
-      await call('delete', path, juan.token).expect(
-        path.startsWith('application/documents/') ? 404 : 403,
-      );
+      await call('delete', path, juan.token).expect(path.includes('/documents/') ? 404 : 403);
     }
     await submit(maria.applicationId, juan.token).expect(404);
+    await call('get', `applications/${maria.applicationId}/documents`, juan.token).expect(404);
+    await upload(juan.token, maria.applicationId).expect(404);
 
     for (const path of RECORD_ROUTES) {
       const response = await call('get', path, juan.token).expect(200);
@@ -279,7 +277,8 @@ describe('Authorization (e2e)', () => {
     const applicant = `applicants/${lea.applicantId}`;
     const status = `${application}/status`;
     const attached = await upload(lea.token, lea.applicationId).expect(201);
-    const document = `application/documents/${idOf(attached)}`;
+    const documents = `${application}/documents`;
+    const document = `${documents}/${idOf(attached)}`;
 
     // Not even her own draft, or her own open profile.
     await call('delete', application, lea.token).expect(403);
@@ -324,6 +323,33 @@ describe('Authorization (e2e)', () => {
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-draft'));
     await call('patch', applicant, lea.token).send({ firstName: 'Leah' }).expect(403);
 
+    // After submission she may only replace a rejected document.
+    await upload(lea.token, lea.applicationId)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'replacement-not-allowed'));
+    await call('post', `${document}/verify`, lea.token).send({ status: 'verified' }).expect(403);
+    await call('post', `${document}/verify`, registrar.token)
+      .send({ status: 'rejected' })
+      .expect(422);
+    await call('post', `${document}/verify`, registrar.token)
+      .send({ status: 'rejected', remarks: 'Blurry, upload a clearer scan' })
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ status: 'rejected', verifiedBy: registrar.id }),
+      );
+    const replacement = await upload(lea.token, lea.applicationId).expect(201);
+    expect(replacement.body).toMatchObject({ status: 'pending', uploadedBy: lea.id });
+    await upload(lea.token, lea.applicationId)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'replacement-not-allowed'));
+    // The registrar may upload any document while undecided.
+    await upload(registrar.token, lea.applicationId)
+      .expect(201)
+      .expect(({ body }) => expect(body).toHaveProperty('uploadedBy', registrar.id));
+    await call('get', documents, lea.token)
+      .expect(200)
+      .expect(({ body }) => expect(body).toHaveProperty(['meta', 'total'], 3));
+
     for (const refused of ['draft', 'under-review']) {
       await call('patch', status, registrar.token).send({ status: refused }).expect(422);
     }
@@ -338,9 +364,24 @@ describe('Authorization (e2e)', () => {
     await call('post', `${application}/start-review`, lea.token).expect(403);
     await call('patch', status, lea.token).send({ status: 'admitted' }).expect(403);
     await call('patch', status, registrar.token).send({ status: 'admitted' }).expect(200);
+    await upload(registrar.token, lea.applicationId)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-decided'));
 
     // As an admin she may now edit and delete what was locked.
     await call('delete', document, lea.token).expect(200);
+    await call('get', document, lea.token).expect(404);
+    await call('post', `${document}/restore`, lea.token).expect(200);
+    await call('delete', `${document}/force`, lea.token)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'record-not-deleted'));
+    // Every document goes for good before the application can.
+    const listed = await call('get', documents, lea.token).expect(200);
+    const { data } = z.object({ data: z.array(z.object({ id: z.string() })) }).parse(listed.body);
+    for (const { id } of data) {
+      await call('delete', `${documents}/${id}`, lea.token).expect(200);
+      await call('delete', `${documents}/${id}/force`, lea.token).expect(200);
+    }
     await call('delete', application, lea.token).expect(200);
     await call('get', application, lea.token).expect(404);
     await call('get', 'applications?filter[trashed]=only', lea.token)
@@ -431,9 +472,12 @@ describe('Authorization (e2e)', () => {
 
     await upload(rita.token, other.applicationId).expect(404);
     await upload(rita.token, '00000000-0000-4000-8000-000000000000').expect(404);
-    await upload(rita.token, 'not-an-id').expect(422);
+    await call('post', `applications/${rita.applicationId}/documents`, rita.token)
+      .field('type', 'passport')
+      .attach('file', Buffer.from('%PDF-1.4\n%test\n'), 'id.pdf')
+      .expect(422);
     await submit(rita.applicationId, rita.token).expect(200);
-    await upload(rita.token, rita.applicationId).expect(403);
+    await upload(rita.token, rita.applicationId).expect(409);
 
     // The interceptor removes files for refused input just after responding.
     await vi.waitFor(() => expect(storedFiles()).toEqual(kept));
@@ -516,7 +560,11 @@ describe('Authorization (e2e)', () => {
   it("shows an application's history to staff only, and takes no writes", async () => {
     const maria = await applicantWithDraft('history@example.com');
     const document = await upload(maria.token, maria.applicationId).expect(201);
-    await call('delete', `application/documents/${idOf(document)}`, maria.token).expect(200);
+    await call(
+      'delete',
+      `applications/${maria.applicationId}/documents/${idOf(document)}`,
+      maria.token,
+    ).expect(200);
     await submit(maria.applicationId, maria.token).expect(200);
     const registrar = await account('auditor@example.com');
     await app.get(UserRolesService).grant(registrar.id, 'registrar');

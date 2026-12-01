@@ -11,11 +11,14 @@ export const applicationDocument = z
     mimeType: z.string(),
     sizeBytes: z.uint32(),
     status: z.enum(applicationDocumentStatus),
-    //   verifiedBy: z.uuid(),
-    verifiedAt: z.iso.datetime().nullable(),
+    /** The verifier's, written for the applicant: what to fix in a rejected document. */
     remarks: z.string().max(1000).nullable(),
-    //   uploadedBy: z.uuid(),
+    verifiedBy: z.uuid().nullable(),
+    verifiedAt: z.iso.datetime().nullable(),
+    uploadedBy: z.uuid(),
     uploadedAt: z.iso.datetime(),
+    deletedAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
   })
   .meta({ id: 'ApplicationDocument' });
 

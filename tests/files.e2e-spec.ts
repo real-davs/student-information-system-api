@@ -97,14 +97,13 @@ describe('Files (e2e)', () => {
     const application = await call('post', 'applications', user.token)
       .send({ courseId, intakeSchoolYear: 2027, lastCompletedStep: 1 })
       .expect(201);
-    const document = await call('post', 'application/documents', user.token)
-      .field('applicationId', idOf(application))
+    const documents = `applications/${idOf(application)}/documents`;
+    const document = await call('post', documents, user.token)
       .field('type', 'identification')
-      .field('remarks', 'front')
       .attach('file', PDF, 'birth certificate.pdf')
       .expect(201);
 
-    return { ...user, document: `application/documents/${idOf(document)}` };
+    return { ...user, document: `${documents}/${idOf(document)}` };
   };
 
   /** The link's path and query, for supertest, which needs the app's own server. */
@@ -157,7 +156,7 @@ describe('Files (e2e)', () => {
     await request(app.getHttpServer()).get('/api/v1/files').expect(403);
   });
 
-  it('removes the file when its document is deleted', async () => {
+  it('keeps the file on a soft delete, and removes it on a force delete', async () => {
     const rita = await applicantWithDocument('rita@example.com');
     const before = storedFiles();
     expect(before.every((key) => key.startsWith('application-documents/'))).toBe(true);
@@ -166,6 +165,12 @@ describe('Files (e2e)', () => {
     );
 
     await call('delete', rita.document, rita.token).expect(200);
+    expect(storedFiles()).toHaveLength(before.length);
+    await request(app.getHttpServer()).get(pathOf(url)).expect(200);
+
+    const admin = await account('admin@example.com');
+    await app.get(UserRolesService).grant(admin.id, 'admin');
+    await call('delete', `${rita.document}/force`, admin.token).expect(200);
 
     expect(storedFiles()).toHaveLength(before.length - 1);
     await request(app.getHttpServer()).get(pathOf(url)).expect(404);

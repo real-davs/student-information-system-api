@@ -128,8 +128,11 @@ export class ApplicationsRepository {
 
   /** Each application with its applicant, course and document counts. */
   private selectDetails() {
-    // T14 counts live documents only, once documents are soft-deleted.
-    const ofApplication = eq(applicationDocuments.applicationId, applications.id);
+    // Live documents only: a soft-deleted one no longer counts.
+    const ofApplication = and(
+      eq(applicationDocuments.applicationId, applications.id),
+      notDeleted(applicationDocuments),
+    );
 
     return this.database
       .select({

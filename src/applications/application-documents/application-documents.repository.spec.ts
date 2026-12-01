@@ -1,11 +1,13 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import type { ApplicationStatusEnum } from '../../lib/enums/application-status.js';
+import type { ApplicationDocument } from './entities/application-document.entity.js';
 import { auditEntries, auditing } from '../../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../../tests/helpers/list.js';
 import { seedApplicant, seedApplication, seedUser } from '../../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../../tests/helpers/test-database.js';
 import { applicationDocuments } from '../../database/schemas/applications/application-document.js';
 import { applications } from '../../database/schemas/applications/application.js';
-import { RuleViolation } from '../../lib/rule-violation.js';
 import { applicationDocumentsList } from './application-documents.list.js';
 import { ApplicationDocumentsRepository } from './application-documents.repository.js';
 
@@ -14,21 +16,59 @@ describe('ApplicationDocumentsRepository', () => {
   let testDatabase: Awaited<ReturnType<typeof createTestDatabase>>;
   let repository: ApplicationDocumentsRepository;
 
-  const fields = {
-    type: 'identification' as const,
-    remarks: null,
+  const missingId = '00000000-0000-4000-8000-000000000000';
+  const owner = { replacementOnly: true };
+  const staff = { replacementOnly: false };
+  let ownerId: string;
+  let staffId: string;
+  let applicantId: string;
+  let applicationId: string;
+  let clock: number;
+
+  const fields = () => ({
+    applicationId,
+    type: 'identification' as ApplicationDocument['type'],
     originalName: 'id.pdf',
     path: 'a1b2.pdf',
     mimeType: 'application/pdf',
     sizeBytes: 2048,
-    status: 'pending' as const,
-    uploadedAt: '2026-11-27T08:00:00.000Z',
+    uploadedBy: ownerId,
+  });
+
+  /**
+   * Uploads, then spaces `createdAt` a minute apart, so "the latest of a type"
+   * doesn't depend on two inserts landing in different milliseconds.
+   */
+  const upload = async (overrides: Partial<ReturnType<typeof fields>> = {}, options = owner) => {
+    const created = await repository.create({ ...fields(), ...overrides }, options);
+    const createdAt = new Date(Date.UTC(2026, 10, 27, 8, clock++));
+    await testDatabase.database
+      .update(applicationDocuments)
+      .set({ createdAt })
+      .where(eq(applicationDocuments.id, created.id));
+    return { ...created, createdAt: createdAt.toISOString() };
   };
-  const missingId = '00000000-0000-4000-8000-000000000000';
-  const open = { requireOpen: true };
-  const any = { requireOpen: false };
-  let ownerId: string;
-  let input: typeof fields & { applicationId: string };
+
+  const setStatus = (status: ApplicationStatusEnum) =>
+    testDatabase.database.update(applications).set({ status }).where(eq(applications.id, applicationId));
+
+  const check = (id: string, status: 'verified' | 'rejected') =>
+    repository.verify(applicationId, id, {
+      status,
+      remarks: status === 'rejected' ? 'Blurry' : null,
+      verifiedBy: staffId,
+    });
+
+  const list = (raw: Record<string, string> = {}, ...roles: Parameters<typeof caller>) =>
+    rows(
+      repository.findAll(
+        applicationId,
+        applicationDocumentsList.window(
+          applicationDocumentsList.schema.parse(raw),
+          caller(...(roles.length > 0 ? roles : (['admin'] as const))),
+        ),
+      ),
+    );
 
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
@@ -37,168 +77,302 @@ describe('ApplicationDocumentsRepository', () => {
 
   beforeEach(async () => {
     await testDatabase.clear();
+    clock = 0;
     ownerId = await seedUser(testDatabase.database);
-    const applicantId = await seedApplicant(testDatabase.database, ownerId);
-    input = {
-      ...fields,
-      applicationId: await seedApplication(testDatabase.database, applicantId),
-    };
+    staffId = await seedUser(testDatabase.database);
+    applicantId = await seedApplicant(testDatabase.database, ownerId);
+    applicationId = await seedApplication(testDatabase.database, applicantId);
   });
 
   afterAll(async () => {
     await testDatabase.close();
   });
 
-  it('saves every file field and returns all but the storage path', async () => {
-    const created = await repository.create(input);
-    const { path, ...returned } = input;
+  it('saves a pending document and returns all but the storage path', async () => {
+    const created = await repository.create(fields(), owner);
+    const { path, ...returned } = fields();
 
     expect(created).toEqual({
       ...returned,
       id: expect.any(String) as unknown,
+      status: 'pending',
+      remarks: null,
+      verifiedBy: null,
       verifiedAt: null,
+      deletedAt: null,
+      createdAt: expect.any(String) as unknown,
+      uploadedAt: created.createdAt,
     });
-    await expect(rows(repository.findAll(everything()))).resolves.toEqual([created]);
-    await expect(repository.findById(created.id)).resolves.toEqual({
+    await expect(rows(repository.findAll(applicationId, everything()))).resolves.toEqual([created]);
+    await expect(repository.findById(applicationId, created.id)).resolves.toEqual({
       record: created,
       access: { ownerId, open: true },
       key: path,
     });
-    await expect(
-      testDatabase.database.select({ path: applicationDocuments.path }).from(applicationDocuments),
-    ).resolves.toEqual([{ path }]);
   });
 
-  it('updates the type and remarks', async () => {
-    const created = await repository.create(input);
-
-    await expect(repository.update({ id: created.id, type: 'photo', remarks: 'Blurry' }, any)).resolves.toEqual({
-      ...created,
-      type: 'photo',
-      remarks: 'Blurry',
+  it('treats a document of another application as missing', async () => {
+    const created = await upload();
+    const otherId = await seedApplication(testDatabase.database, applicantId, {
+      intakeSchoolYear: 2028,
     });
-  });
 
-  it('returns null when the document does not exist', async () => {
-    await expect(repository.findById(missingId)).resolves.toBeNull();
-    await expect(repository.update({ id: missingId, remarks: 'x' }, any)).resolves.toBeNull();
+    await expect(repository.findById(otherId, created.id)).resolves.toBeNull();
+    await expect(rows(repository.findAll(otherId, everything()))).resolves.toEqual([]);
+    await expect(
+      repository.verify(otherId, created.id, { status: 'verified', remarks: null, verifiedBy: staffId }),
+    ).resolves.toBeNull();
+    await expect(repository.delete(otherId, created.id, { requireOpen: false })).resolves.toBe(false);
+    await expect(repository.restore(otherId, created.id)).resolves.toBeNull();
+    await expect(repository.forceDelete(otherId, created.id)).resolves.toBeNull();
   });
 
   it("treats a soft-deleted application's documents as missing", async () => {
-    const created = await repository.create(input);
+    const created = await upload();
     await testDatabase.database.update(applications).set({ deletedAt: new Date() });
 
-    await expect(rows(repository.findAll(everything()))).resolves.toEqual([]);
-    await expect(repository.findById(created.id)).resolves.toBeNull();
-    await expect(repository.findApplicationAccess(input.applicationId)).resolves.toBeNull();
-    await expect(repository.update({ id: created.id, remarks: 'x' }, any)).resolves.toBeNull();
-    await expect(repository.delete(created.id, any)).resolves.toBeNull();
-    for (const write of [
-      () => repository.create(input),
-      () => repository.update({ id: created.id, remarks: 'x' }, open),
-      () => repository.delete(created.id, open),
-    ]) {
-      await expect(write()).rejects.toThrow(NotFoundException);
-    }
+    await expect(repository.findById(applicationId, created.id)).resolves.toBeNull();
+    await expect(repository.findApplicationAccess(applicationId)).resolves.toBeNull();
+    await expect(check(created.id, 'verified')).resolves.toBeNull();
+    await expect(repository.delete(applicationId, created.id, { requireOpen: false })).resolves.toBe(false);
+    await expect(repository.create(fields(), staff)).rejects.toThrow(NotFoundException);
+    await expect(repository.delete(applicationId, created.id, { requireOpen: true })).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('rejects a value outside an enum', async () => {
-    await expect(repository.create({ ...input, type: 'unknown' as 'photo' })).rejects.toMatchObject({
+    await expect(repository.create({ ...fields(), type: 'unknown' as 'photo' }, owner)).rejects.toMatchObject({
       // invalid_text_representation: the value isn't a label of the enum type.
       cause: { code: '22P02' },
     });
   });
 
-  it("returns the deleted row's storage key, and null when there was none", async () => {
-    const { id } = await repository.create(input);
-
-    await expect(repository.delete(id, any)).resolves.toBe('a1b2.pdf');
-    await expect(repository.delete(id, any)).resolves.toBeNull();
-  });
-
-  it('lists only the documents of one owner when asked to', async () => {
-    const mine = await repository.create(input);
-    const otherApplicant = await seedApplicant(testDatabase.database);
-    await repository.create({
-      ...input,
-      applicationId: await seedApplication(testDatabase.database, otherApplicant),
+  describe('uploads after submission', () => {
+    beforeEach(async () => {
+      await setStatus('submitted');
     });
 
-    await expect(rows(repository.findAll(everything()))).resolves.toHaveLength(2);
-    await expect(rows(repository.findAll(everything(), ownerId))).resolves.toEqual([mine]);
-  });
+    it('takes a replacement when the latest of the type is rejected', async () => {
+      const first = await upload({}, staff);
+      await check(first.id, 'rejected');
 
-  it("filters within the owner's documents, newest upload first", async () => {
-    const older = await repository.create(input);
-    const newer = await repository.create({
-      ...input,
-      type: 'photo',
-      uploadedAt: '2026-11-28T08:00:00.000Z',
+      const replacement = await upload();
+
+      expect(replacement).toMatchObject({ status: 'pending', uploadedBy: ownerId });
+      // The rejected document stays, as history.
+      await expect(list()).resolves.toMatchObject([
+        { id: first.id, status: 'rejected' },
+        { id: replacement.id, status: 'pending' },
+      ]);
     });
-    const window = (raw: Record<string, string>) =>
-      applicationDocumentsList.window(applicationDocumentsList.schema.parse(raw), caller('applicant'));
 
-    await expect(rows(repository.findAll(window({}), ownerId))).resolves.toEqual([newer, older]);
-    await expect(rows(repository.findAll(window({ 'filter[type]': 'identification' }), ownerId))).resolves.toEqual([
-      older,
-    ]);
-    await expect(rows(repository.findAll(window({ 'filter[status]': 'verified' }), ownerId))).resolves.toEqual([]);
+    it('refuses a type with no document, or whose latest is pending or verified', async () => {
+      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+
+      const pending = await upload({}, staff);
+      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+
+      await check(pending.id, 'verified');
+      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+    });
+
+    it('judges by the latest document only, and of that type only', async () => {
+      const rejected = await upload({}, staff);
+      await check(rejected.id, 'rejected');
+      const replacement = await upload();
+      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+
+      // A second rejection allows another.
+      await check(replacement.id, 'rejected');
+      await expect(upload()).resolves.toMatchObject({ status: 'pending' });
+
+      await expect(upload({ type: 'photo' })).rejects.toMatchObject({
+        rule: 'replacement-not-allowed',
+      });
+    });
+
+    it("lets a registrar's pending upload block a replacement of its type", async () => {
+      const rejected = await upload({}, staff);
+      await check(rejected.id, 'rejected');
+      await upload({ uploadedBy: staffId }, staff);
+
+      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+    });
+
+    it('ignores a soft-deleted document', async () => {
+      const rejected = await upload({}, staff);
+      await check(rejected.id, 'rejected');
+      const pending = await upload({}, staff);
+      await repository.delete(applicationId, pending.id, { requireOpen: false });
+
+      await expect(upload()).resolves.toMatchObject({ status: 'pending' });
+    });
+
+    it.each(['submitted', 'under-review', 'waitlisted'] as const)(
+      'takes any document from the registrar while %s',
+      async (status) => {
+        await setStatus(status);
+
+        await expect(upload({ uploadedBy: staffId }, staff)).resolves.toMatchObject({
+          uploadedBy: staffId,
+        });
+      },
+    );
+
+    it('accepts a replacement while waitlisted', async () => {
+      const rejected = await upload({}, staff);
+      await check(rejected.id, 'rejected');
+      await setStatus('waitlisted');
+
+      await expect(upload()).resolves.toMatchObject({ status: 'pending' });
+    });
+
+    it.each(['admitted', 'rejected'] as const)('takes nothing once %s', async (status) => {
+      const rejected = await upload({}, staff);
+      await check(rejected.id, 'rejected');
+      await setStatus(status);
+
+      for (const options of [owner, staff]) {
+        await expect(repository.create(fields(), options)).rejects.toMatchObject({
+          rule: 'application-decided',
+        });
+      }
+    });
   });
 
-  // The service saw a draft, then it was submitted before the write.
-  it('refuses draft-only writes once the application is submitted', async () => {
-    const created = await repository.create(input);
-    await testDatabase.database.$client.exec("update applications set status = 'submitted'");
+  describe('verify', () => {
+    it('stamps the verifier and time, and can be corrected', async () => {
+      const created = await upload();
 
-    await expect(repository.create(input)).rejects.toThrow(ConflictException);
-    await expect(repository.update({ id: created.id, remarks: 'x' }, open)).rejects.toThrow(ConflictException);
-    await expect(repository.delete(created.id, open)).rejects.toThrow(ConflictException);
-    await expect(rows(repository.findAll(everything()))).resolves.toEqual([created]);
-    await expect(repository.delete(created.id, any)).resolves.toBe('a1b2.pdf');
+      const rejected = await check(created.id, 'rejected');
+      expect(rejected).toMatchObject({
+        status: 'rejected',
+        remarks: 'Blurry',
+        verifiedBy: staffId,
+        verifiedAt: expect.any(String) as unknown,
+      });
+
+      await expect(check(created.id, 'verified')).resolves.toMatchObject({
+        status: 'verified',
+        remarks: null,
+        verifiedBy: staffId,
+      });
+    });
+
+    it('returns null for a missing or soft-deleted document', async () => {
+      const created = await upload();
+      await repository.delete(applicationId, created.id, { requireOpen: false });
+
+      await expect(check(missingId, 'verified')).resolves.toBeNull();
+      await expect(check(created.id, 'verified')).resolves.toBeNull();
+    });
+  });
+
+  describe('delete, restore and force delete', () => {
+    it('soft deletes, hiding the document unless the list asks for trashed ones', async () => {
+      const created = await upload();
+
+      await expect(repository.delete(applicationId, created.id, { requireOpen: true })).resolves.toBe(true);
+      await expect(repository.delete(applicationId, created.id, { requireOpen: true })).resolves.toBe(false);
+
+      await expect(repository.findById(applicationId, created.id)).resolves.toBeNull();
+      await expect(list()).resolves.toEqual([]);
+      await expect(list({ 'filter[trashed]': 'only' })).resolves.toMatchObject([
+        { id: created.id, deletedAt: expect.any(String) as unknown },
+      ]);
+    });
+
+    it("refuses the owner's delete once the application is submitted", async () => {
+      const created = await upload();
+      await setStatus('submitted');
+
+      await expect(repository.delete(applicationId, created.id, { requireOpen: true })).rejects.toMatchObject({
+        rule: 'application-not-draft',
+      });
+      await expect(repository.delete(applicationId, created.id, { requireOpen: false })).resolves.toBe(true);
+    });
+
+    it('restores a deleted document, and leaves a live one as it is', async () => {
+      const created = await upload();
+      await repository.delete(applicationId, created.id, { requireOpen: false });
+
+      await expect(repository.restore(applicationId, created.id)).resolves.toEqual(created);
+      await expect(repository.restore(applicationId, created.id)).resolves.toEqual(created);
+      await expect(repository.restore(applicationId, missingId)).resolves.toBeNull();
+    });
+
+    it('force deletes only a deleted document, returning its storage key', async () => {
+      const created = await upload();
+
+      await expect(repository.forceDelete(applicationId, created.id)).rejects.toMatchObject({
+        rule: 'record-not-deleted',
+      });
+
+      await repository.delete(applicationId, created.id, { requireOpen: false });
+      await expect(repository.forceDelete(applicationId, created.id)).resolves.toBe('a1b2.pdf');
+      await expect(repository.forceDelete(applicationId, created.id)).resolves.toBeNull();
+      await expect(testDatabase.database.select().from(applicationDocuments)).resolves.toEqual([]);
+    });
+  });
+
+  it('filters and sorts, oldest first by default', async () => {
+    const id = await upload();
+    const photo = await upload({ type: 'photo' });
+    await check(photo.id, 'verified');
+
+    await expect(list()).resolves.toMatchObject([{ id: id.id }, { id: photo.id }]);
+    await expect(list({ sort: '-createdAt' })).resolves.toMatchObject([{ id: photo.id }, { id: id.id }]);
+    await expect(list({ 'filter[type]': 'photo' })).resolves.toMatchObject([{ id: photo.id }]);
+    await expect(list({ 'filter[status]': 'pending' })).resolves.toMatchObject([{ id: id.id }]);
+    // Only those who may restore see deleted documents.
+    expect(() => list({ 'filter[trashed]': 'with' }, 'registrar')).toThrow('Validation failed');
   });
 
   describe('audit log', () => {
     const entries = () => auditEntries(testDatabase.database);
 
     it('logs each write under the document, naming its application, never the path', async () => {
-      const created = await asUser(ownerId, () => repository.create(input));
-      await repository.update({ id: created.id, remarks: 'Front side' }, open);
-      await repository.delete(created.id, open);
+      const created = await asUser(ownerId, () => repository.create(fields(), owner));
+      await asUser(staffId, () => check(created.id, 'rejected'));
+      await repository.delete(applicationId, created.id, { requireOpen: false });
+      await repository.restore(applicationId, created.id);
+      await repository.delete(applicationId, created.id, { requireOpen: false });
+      await repository.forceDelete(applicationId, created.id);
 
-      expect(await entries()).toEqual([
-        expect.objectContaining({
-          event: 'created',
-          subjectType: 'application-document',
-          subjectId: created.id,
-          causerId: ownerId,
-          properties: { applicationId: input.applicationId },
-        }),
-        expect.objectContaining({
-          event: 'updated',
-          changes: {
-            old: { remarks: null },
-            attributes: { remarks: 'Front side' },
-          },
-          properties: { applicationId: input.applicationId },
-        }),
-        expect.objectContaining({
-          event: 'deleted',
-          properties: { applicationId: input.applicationId },
-        }),
+      const logged = await entries();
+      expect(logged.map((entry) => entry.event)).toEqual([
+        'created',
+        'rejected',
+        'deleted',
+        'restored',
+        'deleted',
+        'force-deleted',
       ]);
-      expect(JSON.stringify(await entries())).not.toContain(fields.path);
+      expect(logged[0]).toMatchObject({
+        subjectType: 'application-document',
+        subjectId: created.id,
+        causerId: ownerId,
+        properties: { applicationId },
+      });
+      expect(logged[1]).toMatchObject({
+        causerId: staffId,
+        changes: {
+          old: { status: 'pending', remarks: null, verifiedBy: null },
+          attributes: { status: 'rejected', remarks: 'Blurry', verifiedBy: staffId },
+        },
+      });
+      expect(logged.every((entry) => entry.properties?.['applicationId'] === applicationId)).toBe(true);
+      expect(JSON.stringify(logged)).not.toContain('a1b2.pdf');
     });
 
-    it('logs nothing when the application has left draft', async () => {
-      const created = await repository.create(input);
-      await testDatabase.database.$client.exec(
-        `update applications set status = 'submitted' where id = '${input.applicationId}'`,
-      );
+    it('logs nothing for a refused upload', async () => {
+      await setStatus('admitted');
 
-      await expect(repository.update({ id: created.id, remarks: 'x' }, open)).rejects.toThrow(RuleViolation);
-      await expect(repository.delete(created.id, open)).rejects.toThrow(RuleViolation);
-
-      expect((await entries()).map((entry) => entry.event)).toEqual(['created']);
+      await expect(repository.create(fields(), staff)).rejects.toMatchObject({
+        rule: 'application-decided',
+      });
+      await expect(entries()).resolves.toEqual([]);
     });
   });
 });
