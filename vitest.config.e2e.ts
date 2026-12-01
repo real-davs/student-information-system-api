@@ -4,8 +4,12 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     globals: true,
+    // Worker threads start faster than the default child processes, which matters on small CI runners.
+    pool: 'threads',
     root: './',
-    // Each file starts its own PGlite in beforeAll, which can take a while when many start at once.
+    // Builds the migrated PGlite once; each file restores a copy of it in beforeAll.
+    globalSetup: ['./tests/helpers/pglite-global-setup.ts'],
+    // Restoring that copy can still take a while when many files start at once.
     hookTimeout: 30_000,
     include: ['tests/**/*.e2e-spec.ts'],
     env: {
