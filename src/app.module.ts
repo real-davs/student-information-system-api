@@ -28,6 +28,7 @@ import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
 import { HealthModule } from './health/health.module.js';
 import { SubjectsModule } from './subjects/subjects.module.js';
+import { TeachersModule } from './teachers/teachers.module.js';
 import { TermsModule } from './terms/terms.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -122,6 +123,7 @@ import { UsersModule } from './users/users.module.js';
     SubjectsModule,
     TermsModule,
     CurriculaModule,
+    TeachersModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

@@ -10,6 +10,6 @@ import { UsersService } from './users.service.js';
 @Module({
   controllers: [UsersController, MeController],
   providers: [UsersRepository, UsersService, UserRolesService, UserPolicy, AccountStatusMailer],
-  exports: [UsersRepository],
+  exports: [UsersRepository, UsersService, AccountStatusMailer],
 })
 export class UsersModule {}

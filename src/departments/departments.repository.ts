@@ -1,10 +1,12 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, count, eq, getColumns } from 'drizzle-orm';
+import { and, asc, count, eq, getColumns } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
+import type { DepartmentTreeNode } from './entities/department-tree.entity.js';
 import type { Department } from './entities/department.entity.js';
 import { type AuditEntry, AuditService } from '../audit-log/audit.service.js';
 import { departments } from '../database/schemas/catalog/department.js';
+import { teachers } from '../database/schemas/catalog/teacher.js';
 import { users } from '../database/schemas/users/user.js';
 import {
   type CatalogRecords,
@@ -16,9 +18,13 @@ import {
 } from '../lib/catalog-lifecycle.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
+import { ruleCode } from '../lib/enums/rule-code.js';
+import { teacherPosition } from '../lib/enums/teacher-position.js';
 import { duplicateMessage, notDeleted } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
+import { RuleViolation } from '../lib/rule-violation.js';
 import { defined, hasChanges, isUniqueViolation, type Patch } from '../lib/utils.js';
+import { buildDepartmentTree } from './department-tree.js';
 import { toDepartment, headOf } from './department.mapper.js';
 
 type Row = typeof departments.$inferSelect;
@@ -228,6 +234,105 @@ export class DepartmentsRepository {
 
       return { record: toDepartment(row), oldLogoKey: current.logoPath };
     });
+  }
+
+  /**
+   * Makes a teacher of this department its head (`head-not-in-department`
+   * otherwise): their position becomes `department-head`, and the previous
+   * head's is cleared. Assigning the current head changes nothing, and logs
+   * nothing. `null` when the department is missing.
+   */
+  async assignHead(id: string, headUserId: string): Promise<Department | null> {
+    const changed = await this.database.transaction(async (tx) => {
+      const current = await findLive(tx, departments, id);
+      if (!current) return null;
+
+      const [head] = await tx
+        .select()
+        .from(teachers)
+        .where(
+          and(eq(teachers.userId, headUserId), eq(teachers.departmentId, id), notDeleted(teachers)),
+        )
+        .for('update');
+      if (!head) {
+        throw new RuleViolation(
+          ruleCode.HeadNotInDepartment,
+          'The head must be a teacher in this department.',
+        );
+      }
+      if (current.headUserId === headUserId) return true;
+
+      // At most one: only assign-head sets the position, and it clears the last head's.
+      const [previous] = await tx
+        .update(teachers)
+        .set({ position: null })
+        .where(
+          and(eq(teachers.departmentId, id), eq(teachers.position, teacherPosition.DepartmentHead)),
+        )
+        .returning({ id: teachers.id });
+      await tx
+        .update(teachers)
+        .set({ position: teacherPosition.DepartmentHead })
+        .where(eq(teachers.id, head.id));
+      const row = defined(
+        (await tx.update(departments).set({ headUserId }).where(byId(id)).returning())[0],
+      );
+
+      await this.record(tx, id, {
+        event: auditEvent.HeadAssigned,
+        description: 'Assigned department head',
+        old: current,
+        attributes: row,
+      });
+      if (previous) {
+        await this.audit.record(tx, {
+          subject: { type: auditSubjectType.Teacher, id: previous.id },
+          event: auditEvent.Updated,
+          description: 'No longer department head',
+          old: { position: teacherPosition.DepartmentHead },
+          attributes: { position: null },
+        });
+      }
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.Teacher, id: head.id },
+        event: auditEvent.Updated,
+        description: 'Made department head',
+        old: { position: head.position },
+        attributes: { position: teacherPosition.DepartmentHead },
+      });
+      return true;
+    });
+
+    return changed ? defined(await this.findById(id)).record : null;
+  }
+
+  /**
+   * Live departments by code, each with its live teachers grouped by position,
+   * by last name then first name.
+   */
+  async tree(): Promise<DepartmentTreeNode[]> {
+    const [rows, members] = await Promise.all([
+      this.database
+        .select({ id: departments.id, code: departments.code, name: departments.name })
+        .from(departments)
+        .where(notDeleted(departments))
+        .orderBy(asc(departments.code)),
+      this.database
+        .select({
+          id: teachers.id,
+          userId: teachers.userId,
+          name: users.name,
+          employeeNumber: teachers.employeeNumber,
+          departmentId: teachers.departmentId,
+          position: teachers.position,
+        })
+        .from(teachers)
+        .innerJoin(users, eq(teachers.userId, users.id))
+        .where(notDeleted(teachers))
+        .orderBy(asc(teachers.lastName), asc(teachers.firstName), asc(teachers.id)),
+    ]);
+
+    return buildDepartmentTree(rows, members);
   }
 
   private async changeStatus(id: string, deactivated: boolean): Promise<Department | null> {

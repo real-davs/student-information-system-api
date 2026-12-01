@@ -16,6 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import z from 'zod';
 import type { ListQuery } from '../lib/list-query.js';
 import { downloadLink } from '../files/download-link.js';
 import { acceptUpload, fileFolder, fileKind } from '../files/file-kinds.js';
@@ -24,8 +25,10 @@ import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/res
 import { DepartmentPolicy } from './department.policy.js';
 import { departmentsList } from './departments.list.js';
 import { DepartmentsService } from './departments.service.js';
+import { type AssignHeadDto, assignHeadSchema } from './dto/assign-head.dto.js';
 import { type CreateDepartmentDto, createDepartmentSchema } from './dto/create-department.dto.js';
 import { type UpdateDepartmentDto, updateDepartmentSchema } from './dto/update-department.dto.js';
+import { departmentTreeNode } from './entities/department-tree.entity.js';
 import { department } from './entities/department.entity.js';
 
 @ApiBearerAuth()
@@ -48,6 +51,14 @@ export class DepartmentsController {
   @Can(DepartmentPolicy, 'view')
   findAll(@Query({ schema: departmentsList.schema }) query: ListQuery) {
     return this.departmentsService.findAll(query);
+  }
+
+  // Before `:id`, which would take "tree" as an id.
+  @ApiOkResponse({ standardSchema: z.array(departmentTreeNode) })
+  @Get('tree')
+  @Can(DepartmentPolicy, 'view')
+  tree() {
+    return this.departmentsService.tree();
   }
 
   @ApiOkResponse({ standardSchema: department })
@@ -126,5 +137,18 @@ export class DepartmentsController {
   @Can(DepartmentPolicy, 'view')
   logo(@Param('id') id: string) {
     return this.departmentsService.logo(id);
+  }
+
+  @ApiOkResponse({ standardSchema: department })
+  @ApiValidationError()
+  @ApiRuleViolations(ruleCode.HeadNotInDepartment)
+  @Post(':id/assign-head')
+  @HttpCode(200)
+  @Can(DepartmentPolicy, 'assignHead')
+  assignHead(
+    @Param('id') id: string,
+    @Body({ schema: assignHeadSchema }) { headUserId }: AssignHeadDto,
+  ) {
+    return this.departmentsService.assignHead(id, headUserId);
   }
 }
