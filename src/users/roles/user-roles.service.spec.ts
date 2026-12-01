@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { UsersRepository } from './users.repository.js';
+import type { UsersRepository } from '../users.repository.js';
 import { UserRolesService } from './user-roles.service.js';
 
 describe('UserRolesService', () => {

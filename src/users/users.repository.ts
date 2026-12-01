@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
-import type { User } from './users.schema.js';
+import type { User } from './entities/user.entity.js';
 import { AuditService } from '../audit-log/audit.service.js';
 import { userRoles } from '../database/schemas/users/user-roles.js';
 import { users } from '../database/schemas/users/user.js';

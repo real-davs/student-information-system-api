@@ -1,5 +1,5 @@
 import { Policy } from '@nestjs/authorization';
-import type { User } from './users.schema.js';
+import type { User } from './entities/user.entity.js';
 import { can } from '../lib/permissions.js';
 
 @Policy()

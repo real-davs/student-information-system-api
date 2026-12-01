@@ -4,7 +4,7 @@ import { applicants } from '../database/schemas/applicants/applicant.js';
 import { defineList, filterBy } from '../lib/list-query.js';
 import { can } from '../lib/permissions.js';
 import { normalizeEmail } from '../lib/utils.js';
-import { user } from '../users/users.schema.js';
+import { user } from '../users/entities/user.entity.js';
 import { applicant } from './entities/applicant.entity.js';
 
 /** `GET /applicants`. Whose profiles is decided by `listScope`. */

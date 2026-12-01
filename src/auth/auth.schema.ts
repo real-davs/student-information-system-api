@@ -1,6 +1,6 @@
 import z from 'zod';
 import { namePartsSchema } from '../lib/utils.js';
-import { user } from '../users/users.schema.js';
+import { user } from '../users/entities/user.entity.js';
 
 export const signupSchema = namePartsSchema.extend({
   email: z.email(),

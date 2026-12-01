@@ -24,7 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { hours, minutes, SkipThrottle, Throttle } from '@nestjs/throttler';
 import { fullName } from '../lib/utils.js';
-import { type User, user as userSchema } from '../users/users.schema.js';
+import { type User, user as userSchema } from '../users/entities/user.entity.js';
 import { DEACTIVATED } from './auth.provider.js';
 import {
   type SigninDto,

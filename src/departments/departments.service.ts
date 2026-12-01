@@ -4,7 +4,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { extname } from 'node:path';
 import type { DownloadLink } from '../files/download-link.js';
 import type { ListQuery, Page } from '../lib/list-query.js';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import type { CreateDepartmentDto } from './dto/create-department.dto.js';
 import type { UpdateDepartmentDto } from './dto/update-department.dto.js';
 import type { Department } from './entities/department.entity.js';

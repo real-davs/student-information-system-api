@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Mailer } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
-import type { User } from './users.schema.js';
+import type { User } from '../entities/user.entity.js';
 import { AccountDeactivatedMail, AccountReactivatedMail, AccountStatusMailer } from './account-status.mailer.js';
 
 describe('AccountStatusMailer', () => {

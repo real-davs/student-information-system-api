@@ -1,7 +1,7 @@
 import { EmailVerificationService } from '@nestjs/authentication';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { User } from '../../users/users.schema.js';
+import type { User } from '../../users/entities/user.entity.js';
 import { EmailVerificationController } from './email-verification.controller.js';
 
 describe('EmailVerificationController', () => {

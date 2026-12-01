@@ -1,4 +1,4 @@
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { ApplicantPolicy } from '../applicants/applicant.policy.js';
 import { ApplicationDocumentPolicy } from './application-documents/application-document.policy.js';
 import { ApplicationPolicy } from './application.policy.js';

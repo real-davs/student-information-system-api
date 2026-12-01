@@ -1,4 +1,4 @@
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import type { RoleEnum } from './enums/role.js';
 import { can, permissions, permissionsOf } from './permissions.js';
 

@@ -1,7 +1,7 @@
 import { AuthenticationContext } from '@nestjs/authentication';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page } from '../lib/list-query.js';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import type { CreateSubjectDto } from './dto/create-subject.dto.js';
 import type { UpdateSubjectDto } from './dto/update-subject.dto.js';
 import type { Subject } from './entities/subject.entity.js';

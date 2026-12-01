@@ -2,7 +2,7 @@ import { AuthenticationContext } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import type { Application } from './entities/application.entity.js';
 import { listQuery } from '../../tests/helpers/list.js';
 import { ApplicationPolicy } from './application.policy.js';

@@ -2,7 +2,7 @@ import { AuthenticationContext } from '@nestjs/authentication';
 import { AuthorizationService } from '@nestjs/authorization';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page } from '../lib/list-query.js';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import type { ChangeApplicationStatusDto } from './dto/change-application-status.dto.js';
 import type { CreateApplicationDto } from './dto/create-application.dto.js';
 import type { UpdateApplicationDto } from './dto/update-application.dto.js';

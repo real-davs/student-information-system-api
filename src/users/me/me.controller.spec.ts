@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import type { User } from '../users.schema.js';
+import type { User } from '../entities/user.entity.js';
 import { MeController } from './me.controller.js';
 
 describe('MeController', () => {

@@ -1,5 +1,5 @@
 import type { ListQuery, ListWindow, Page } from '../../src/lib/list-query.js';
-import type { User } from '../../src/users/users.schema.js';
+import type { User } from '../../src/users/entities/user.entity.js';
 
 /** A caller for `list.window()`, which only reads the roles. */
 export const caller = (...roles: User['roles']): User => ({

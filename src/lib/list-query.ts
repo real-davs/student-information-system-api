@@ -1,6 +1,6 @@
 import { and, asc, desc, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 import z from 'zod';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { type SoftDeletable, trashedMode, trashedScope } from './lifecycle.js';
 import { defined } from './utils.js';
 import { validationException } from './validation-errors.js';

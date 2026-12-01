@@ -4,7 +4,7 @@ import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/c
 import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
 import { ruleCode } from '../../lib/enums/rule-code.js';
 import { RuleViolation } from '../../lib/rule-violation.js';
-import { type User } from '../../users/users.schema.js';
+import { type User } from '../../users/entities/user.entity.js';
 import {
   type EmailVerificationResponse,
   emailVerificationResponseSchema,

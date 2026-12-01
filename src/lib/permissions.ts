@@ -1,4 +1,4 @@
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { role, type RoleEnum } from './enums/role.js';
 
 type Grants = Partial<Record<RoleEnum, readonly string[]>>;

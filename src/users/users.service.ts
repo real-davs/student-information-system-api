@@ -3,11 +3,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page } from '../lib/list-query.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
-import type { User } from './users.schema.js';
+import type { User } from './entities/user.entity.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { fullName } from '../lib/utils.js';
-import { AccountStatusMailer } from './account-status.mailer.js';
+import { AccountStatusMailer } from './account-status/account-status.mailer.js';
 import { usersList } from './users.list.js';
 import { type StatusChange, UsersRepository } from './users.repository.js';
 

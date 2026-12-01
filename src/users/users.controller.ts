@@ -21,10 +21,10 @@ import { ruleCode } from '../lib/enums/rule-code.js';
 import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
 import { type CreateUserDto, createUserSchema } from './dto/create-user.dto.js';
 import { updateUserSchema, type UpdateUserDto } from './dto/update-user.dto.js';
-import { UserRolesService } from './user-roles.service.js';
+import { type User, user as userSchema } from './entities/user.entity.js';
+import { UserRolesService } from './roles/user-roles.service.js';
 import { UserPolicy } from './user.policy.js';
 import { usersList } from './users.list.js';
-import { type User, user as userSchema } from './users.schema.js';
 import { UsersService } from './users.service.js';
 
 const roleParam = z.enum(role);

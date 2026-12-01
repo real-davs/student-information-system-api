@@ -1,5 +1,5 @@
 import { Policy } from '@nestjs/authorization';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { can } from '../lib/permissions.js';
 
 /** Departments have no owner, so every check is the caller's permission alone. */

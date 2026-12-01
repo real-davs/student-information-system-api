@@ -11,7 +11,7 @@ import z from 'zod';
 import type { RoleEnum } from '../src/lib/enums/role.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { UserRolesService } from '../src/users/user-roles.service.js';
+import { UserRolesService } from '../src/users/roles/user-roles.service.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
 import { createTestDatabase } from './helpers/test-database.js';

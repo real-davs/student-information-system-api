@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { UserRolesService } from './user-roles.service.js';
+import { UserRolesService } from './roles/user-roles.service.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 
