@@ -29,8 +29,18 @@ Nest's packages are ESM only. A CommonJS project loads them through `require(esm
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
 
-## One-file layout
+## Layout
 
-All the code is in `src/main.ts`. `nest generate` (for example `nest g resource users`) writes new files under `src/` and registers them in `AppModule` there. It writes spec files once `@nestjs/testing` is in `package.json`. When `src/main.ts` gets long, move `AppModule` to `src/app.module.ts`: `nest generate` uses a `*.module.ts` file when there is one.
+`src/main.ts` only starts the app. `AppModule` is in `src/app.module.ts`, and `src/app.setup.ts` holds the setup that `main.ts` and the e2e tests share.
+
+Each feature has its own folder and module under `src/`, such as `src/courses/`:
+
+- `<feature>.module.ts`, `<feature>.controller.ts`, `<feature>.service.ts`, `<feature>.repository.ts`: HTTP, rules and queries.
+- `<name>.policy.ts`: who may do what. `<feature>.list.ts`: the list route's sorting, filters and includes (see `src/lib/list-query.ts`).
+- `<name>.mapper.ts`: turns a database row into the response shape. Never return rows directly.
+- `entities/<name>.entity.ts`: the Zod schema of the resource as the API returns it. `dto/`: request schemas.
+- A sub-feature with its own files gets a subfolder, such as `src/users/roles/` or `src/auth/password-reset/`.
+
+Drizzle tables are in `src/database/schemas/`, and shared helpers in `src/lib/`. Catalog records (departments, courses, subjects) share their delete, restore and activation writes through `src/lib/catalog-lifecycle.ts`.
 
 This project is ESM: relative imports end in `.js`, and `__dirname` doesn't exist (use `import.meta.dirname`).
