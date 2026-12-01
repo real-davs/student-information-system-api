@@ -20,12 +20,17 @@ export type OwnedResource = 'applicants' | 'applications' | 'applicationDocument
 
 export const owns = (user: User | null, access: RecordAccess) => user?.id === access.ownerId;
 
+/**
+ * The actions that also come as an `Own` permission. Only admins delete
+ * applicant profiles, so there's no `applicants.delete` here.
+ */
+export type OwnableAction =
+  | `${OwnedResource}.${'view' | 'update'}`
+  | `${Exclude<OwnedResource, 'applicants'>}.delete`;
+
 /** Whether the caller may do it to some record: anyone's, or their own. */
-export const canSome = (
-  user: User | null,
-  resource: OwnedResource,
-  ability: 'view' | 'update' | 'delete',
-) => can(user, `${resource}.${ability}`) || can(user, `${resource}.${ability}Own`);
+export const canSome = (user: User | null, action: OwnableAction) =>
+  can(user, action) || can(user, `${action}Own`);
 
 export const canView = (user: User | null, resource: OwnedResource, access: RecordAccess) =>
   can(user, `${resource}.view`) || (owns(user, access) && can(user, `${resource}.viewOwn`));
@@ -33,12 +38,9 @@ export const canView = (user: User | null, resource: OwnedResource, access: Reco
 /** On their own record, only while it's open. */
 export const canChange = (
   user: User | null,
-  resource: OwnedResource,
-  ability: 'update' | 'delete',
+  action: Exclude<OwnableAction, `${string}.view`>,
   access: RecordAccess,
-) =>
-  can(user, `${resource}.${ability}`) ||
-  (access.open && owns(user, access) && can(user, `${resource}.${ability}Own`));
+) => can(user, action) || (access.open && owns(user, access) && can(user, `${action}Own`));
 
 /** Whose records a list may include: `undefined` means everyone's. */
 export const listScope = (user: User, resource: OwnedResource) =>

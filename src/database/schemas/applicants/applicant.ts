@@ -7,6 +7,8 @@ import { users } from '../users/user.js';
 export const genderEnum = pgEnum('gender', gender);
 export const civilStatusEnum = pgEnum('civil_status', civilStatus);
 
+// Emails and owners stay unique across soft-deleted rows: a deleted profile is
+// restored, not created again.
 export const applicants = snakeCase.table('applicants', {
   id: text()
     .primaryKey()
@@ -25,6 +27,7 @@ export const applicants = snakeCase.table('applicants', {
   civilStatus: civilStatusEnum().notNull(),
   email: text().notNull().unique(),
   contactNumber: text().notNull(),
+  deletedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }),
   createdAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true, precision: 3, mode: 'date' })
     .notNull()

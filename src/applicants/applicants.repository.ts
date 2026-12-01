@@ -11,11 +11,19 @@ import { applicants } from '../database/schemas/applicants/applicant.js';
 import { applications } from '../database/schemas/applications/application.js';
 import { userRoles } from '../database/schemas/users/user-roles.js';
 import { users } from '../database/schemas/users/user.js';
+import { findLive } from '../lib/catalog-lifecycle.js';
 import { applicationStatus } from '../lib/enums/application-status.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { lockRow } from '../lib/lifecycle.js';
+import {
+  duplicateMessage,
+  forceDelete,
+  lockRow,
+  notDeleted,
+  restore,
+  softDelete,
+} from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import {
@@ -24,13 +32,11 @@ import {
   hasChanges,
   isUniqueViolation,
   normalizeEmail,
-  rejectDuplicateEmail,
-  rejectReferenced,
 } from '../lib/utils.js';
 import { toUser } from '../users/user.mapper.js';
 import { toApplicant } from './applicant.mapper.js';
 
-type CreateApplicantInput = Omit<Applicant, 'id'>;
+type CreateApplicantInput = Omit<Applicant, 'id' | 'createdAt' | 'deletedAt'>;
 
 type UpdateApplicantInput = Patch<Omit<CreateApplicantInput, 'userId'>> & {
   id: string;
@@ -70,9 +76,12 @@ const requireUnlocked = async (tx: Transaction, applicantId: string) => {
 /** Both the email and the owner are unique, so say which one clashed. */
 const rejectDuplicateApplicant = (error: unknown): never => {
   if (isUniqueViolation(error, 'applicants_user_id_key')) {
-    throw new ConflictException('You already have an applicant profile.');
+    throw new ConflictException(duplicateMessage('Your applicant profile'));
   }
-  return rejectDuplicateEmail(error);
+  if (isUniqueViolation(error)) {
+    throw new ConflictException(duplicateMessage('An applicant with this email'));
+  }
+  throw error;
 };
 
 @Injectable()
@@ -177,7 +186,7 @@ export class ApplicantsRepository {
     const [row] = await this.database
       .select()
       .from(applicants)
-      .where(eq(applicants.id, id))
+      .where(and(eq(applicants.id, id), notDeleted(applicants)))
       .limit(1);
 
     return row
@@ -219,7 +228,7 @@ export class ApplicantsRepository {
 
     try {
       return await this.database.transaction(async (tx) => {
-        const current = await lockRow(tx, applicants, id);
+        const current = await findLive(tx, applicants, id);
         if (!current) return null;
         if (requireOpen) await requireUnlocked(tx, id);
         if (!hasChanges(changes)) return toApplicant(current);
@@ -241,29 +250,73 @@ export class ApplicantsRepository {
         return toApplicant(row);
       });
     } catch (error) {
-      return rejectDuplicateEmail(error);
+      return rejectDuplicateApplicant(error);
     }
   }
 
-  async delete(id: string, { requireOpen }: WriteOptions): Promise<boolean> {
-    try {
-      return await this.database.transaction(async (tx) => {
-        if (!(await lockRow(tx, applicants, id))) return false;
-        if (requireOpen) await requireUnlocked(tx, id);
+  /** Soft delete. `false` when missing or already deleted. */
+  async delete(id: string): Promise<boolean> {
+    return this.database.transaction(async (tx) => {
+      const current = await findLive(tx, applicants, id);
+      if (!current || !(await softDelete(tx, applicants, id))) return false;
 
-        const [row] = await tx.delete(applicants).where(eq(applicants.id, id)).returning();
-        if (!row) return false;
-
-        await this.audit.record(tx, {
-          subject: { type: auditSubjectType.Applicant, id },
-          event: auditEvent.Deleted,
-          description: 'Deleted applicant profile',
-          old: row,
-        });
-        return true;
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.Applicant, id },
+        event: auditEvent.Deleted,
+        description: 'Deleted applicant profile',
+        old: current,
+        attributes: defined(await lockRow(tx, applicants, id)),
       });
-    } catch (error) {
-      return rejectReferenced("Delete the applicant's applications first.")(error);
-    }
+      return true;
+    });
+  }
+
+  /** Restoring a live profile changes nothing, and logs nothing. */
+  async restore(id: string): Promise<Applicant | null> {
+    return this.database.transaction(async (tx) => {
+      const current = await lockRow(tx, applicants, id);
+      if (!current) return null;
+      if (current.deletedAt === null) return toApplicant(current);
+
+      await restore(tx, applicants, id);
+      const row = defined(await lockRow(tx, applicants, id));
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.Applicant, id },
+        event: auditEvent.Restored,
+        description: 'Restored applicant profile',
+        old: current,
+        attributes: row,
+      });
+      return toApplicant(row);
+    });
+  }
+
+  /**
+   * Removes a soft-deleted profile for good (`record-not-deleted` otherwise),
+   * refused while it has applications. Returns whether it existed.
+   */
+  async forceDelete(id: string): Promise<boolean> {
+    return this.database.transaction(async (tx) => {
+      const current = await lockRow(tx, applicants, id);
+      if (
+        !current ||
+        !(await forceDelete(
+          tx,
+          applicants,
+          id,
+          'The applicant still has applications and cannot be deleted.',
+        ))
+      ) {
+        return false;
+      }
+
+      await this.audit.record(tx, {
+        subject: { type: auditSubjectType.Applicant, id },
+        event: auditEvent.ForceDeleted,
+        description: 'Deleted applicant profile for good',
+        old: current,
+      });
+      return true;
+    });
   }
 }

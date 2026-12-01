@@ -9,6 +9,8 @@ describe('ApplicantsController', () => {
     findOne: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    restore: vi.fn(),
+    forceDelete: vi.fn(),
   };
 
   let controller: ApplicantsController;
@@ -55,5 +57,13 @@ describe('ApplicantsController', () => {
     await controller.remove('a1');
 
     expect(service.remove).toHaveBeenCalledWith('a1');
+  });
+
+  it('delegates restore and force delete with the id', async () => {
+    await controller.restore('a1');
+    await controller.forceDelete('a2');
+
+    expect(service.restore).toHaveBeenCalledWith('a1');
+    expect(service.forceDelete).toHaveBeenCalledWith('a2');
   });
 });

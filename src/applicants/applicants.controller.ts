@@ -1,6 +1,6 @@
 import { Authenticate } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
@@ -19,6 +19,7 @@ export class ApplicantsController {
   constructor(private readonly applicantsService: ApplicantsService) {}
 
   @ApiCreatedResponse({ standardSchema: applicant })
+  @ApiValidationError()
   @Post()
   @Can(ApplicantPolicy, 'create')
   create(
@@ -44,6 +45,7 @@ export class ApplicantsController {
   }
 
   @ApiOkResponse({ standardSchema: applicant })
+  @ApiValidationError()
   @ApiRuleViolations(ruleCode.ProfileLocked)
   @Patch(':id')
   @Can(ApplicantPolicy, 'change')
@@ -56,10 +58,25 @@ export class ApplicantsController {
   }
 
   @ApiOkResponse()
-  @ApiRuleViolations(ruleCode.ProfileLocked)
   @Delete(':id')
-  @Can(ApplicantPolicy, 'change')
+  @Can(ApplicantPolicy, 'delete')
   remove(@Param('id') id: string) {
     return this.applicantsService.remove(id);
+  }
+
+  @ApiOkResponse({ standardSchema: applicant })
+  @Post(':id/restore')
+  @HttpCode(200)
+  @Can(ApplicantPolicy, 'restore')
+  restore(@Param('id') id: string) {
+    return this.applicantsService.restore(id);
+  }
+
+  @ApiOkResponse()
+  @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @Delete(':id/force')
+  @Can(ApplicantPolicy, 'forceDelete')
+  forceDelete(@Param('id') id: string) {
+    return this.applicantsService.forceDelete(id);
   }
 }

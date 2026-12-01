@@ -7,7 +7,7 @@ import { canChange, canSome, canView, owns, type RecordAccess } from '../../lib/
 export class ApplicationDocumentPolicy {
   // Route abilities: do the caller's permissions allow the action at all?
   read(user: User | null) {
-    return canSome(user, 'applicationDocuments', 'view');
+    return canSome(user, 'applicationDocuments.view');
   }
 
   create(user: User | null) {
@@ -16,8 +16,7 @@ export class ApplicationDocumentPolicy {
 
   change(user: User | null) {
     return (
-      canSome(user, 'applicationDocuments', 'update') ||
-      canSome(user, 'applicationDocuments', 'delete')
+      canSome(user, 'applicationDocuments.update') || canSome(user, 'applicationDocuments.delete')
     );
   }
 
@@ -32,10 +31,10 @@ export class ApplicationDocumentPolicy {
   }
 
   update(user: User | null, access: RecordAccess) {
-    return canChange(user, 'applicationDocuments', 'update', access);
+    return canChange(user, 'applicationDocuments.update', access);
   }
 
   delete(user: User | null, access: RecordAccess) {
-    return canChange(user, 'applicationDocuments', 'delete', access);
+    return canChange(user, 'applicationDocuments.delete', access);
   }
 }

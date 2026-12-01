@@ -29,6 +29,9 @@ describe('ApplicantsRepository', () => {
   const any = { requireOpen: false };
   let input: typeof fields & { userId: string };
 
+  const list = (query: Record<string, string>, ownerId?: string) =>
+    repository.findAll(applicantsList.window(applicantsList.schema.parse(query), caller('admin')), ownerId);
+
   beforeAll(async () => {
     testDatabase = await createTestDatabase();
     repository = new ApplicantsRepository(testDatabase.database, audit);
@@ -50,6 +53,8 @@ describe('ApplicantsRepository', () => {
       ...input,
       id: expect.any(String) as unknown,
       email: 'maria@example.com',
+      createdAt: expect.any(String) as unknown,
+      deletedAt: null,
     });
     await expect(rows(repository.findAll(everything()))).resolves.toEqual([created]);
     await expect(repository.findById(created.id)).resolves.toEqual({
@@ -67,7 +72,7 @@ describe('ApplicantsRepository', () => {
     });
     await testDatabase.database.insert(userRoles).values({ userId: input.userId, role: 'applicant' });
     const query = applicantsList.schema.parse({
-      'filter[email]': ' MARIA@example.com',
+      'filter[email]': 'MARIA@',
       include: 'user',
     });
 
@@ -93,14 +98,16 @@ describe('ApplicantsRepository', () => {
       userId: await seedUser(testDatabase.database),
     };
 
-    await expect(repository.create(other)).rejects.toThrow('Email is already registered.');
+    await expect(repository.create(other)).rejects.toThrow(
+      'An applicant with this email already exists, possibly deleted. Restore that record instead.',
+    );
   });
 
   it("allows one profile per user, and says that's the clash", async () => {
     await repository.create(input);
 
     await expect(repository.create({ ...input, email: 'second@example.com' })).rejects.toThrow(
-      'You already have an applicant profile.',
+      'Your applicant profile already exists, possibly deleted.',
     );
   });
 
@@ -150,11 +157,117 @@ describe('ApplicantsRepository', () => {
     await expect(repository.update({ id: created.id }, any)).resolves.toEqual(created);
   });
 
-  it('reports whether a delete removed a row', async () => {
+  it('hides a soft-deleted applicant until it is restored', async () => {
+    const created = await repository.create(input);
+
+    await expect(repository.delete(created.id)).resolves.toBe(true);
+    await expect(repository.delete(created.id)).resolves.toBe(false);
+    await expect(repository.findById(created.id)).resolves.toBeNull();
+    await expect(repository.update({ id: created.id, firstName: 'Ana' }, any)).resolves.toBeNull();
+    await expect(rows(list({}))).resolves.toEqual([]);
+    await expect(rows(list({}, input.userId))).resolves.toEqual([]);
+    for (const trashed of ['with', 'only']) {
+      await expect(rows(list({ 'filter[trashed]': trashed }))).resolves.toEqual([
+        { ...created, deletedAt: expect.any(String) as unknown },
+      ]);
+    }
+
+    await expect(repository.restore(created.id)).resolves.toEqual(created);
+    await expect(repository.findById(created.id)).resolves.not.toBeNull();
+    await expect(repository.restore(missingId)).resolves.toBeNull();
+  });
+
+  it("keeps a soft-deleted applicant's email and account taken", async () => {
+    const { id } = await repository.create(input);
+    await repository.delete(id);
+    const otherUser = await seedUser(testDatabase.database);
+
+    await expect(repository.create({ ...input, userId: otherUser })).rejects.toThrow(
+      'An applicant with this email already exists, possibly deleted.',
+    );
+    await expect(repository.create({ ...input, email: 'second@example.com' })).rejects.toThrow(
+      'Your applicant profile already exists, possibly deleted.',
+    );
+  });
+
+  it('force deletes only a soft-deleted applicant', async () => {
     const { id } = await repository.create(input);
 
-    await expect(repository.delete(id, any)).resolves.toBe(true);
-    await expect(repository.delete(id, any)).resolves.toBe(false);
+    await expect(repository.forceDelete(id)).rejects.toThrow(RuleViolation);
+    await repository.delete(id);
+    await expect(repository.forceDelete(id)).resolves.toBe(true);
+    await expect(repository.forceDelete(id)).resolves.toBe(false);
+    await expect(rows(list({ 'filter[trashed]': 'with' }))).resolves.toEqual([]);
+  });
+
+  it('only lets those who may restore see deleted applicants', () => {
+    const query = applicantsList.schema.parse({ 'filter[trashed]': 'only' });
+
+    expect(() => applicantsList.window(query, caller('registrar'))).toThrow(UnprocessableEntityException);
+  });
+
+  describe('list filters', () => {
+    let maria: string;
+    let juan: string;
+
+    beforeEach(async () => {
+      maria = (await repository.create({ ...input, suffix: 'III' })).id;
+      juan = (
+        await repository.create({
+          ...input,
+          userId: await seedUser(testDatabase.database),
+          firstName: 'Juan',
+          middleName: null,
+          lastName: 'Abad',
+          gender: 'male',
+          email: 'juan_100%@example.com',
+        })
+      ).id;
+    });
+
+    const ids = async (query: Record<string, string>) => (await rows(list(query))).map((row) => row.id);
+
+    it('sorts by last name unless asked otherwise', async () => {
+      await expect(ids({})).resolves.toEqual([juan, maria]);
+      await expect(ids({ sort: '-lastName' })).resolves.toEqual([maria, juan]);
+      await expect(ids({ sort: 'firstName' })).resolves.toEqual([juan, maria]);
+    });
+
+    it('filters by id, partial names and gender', async () => {
+      await expect(ids({ 'filter[id]': maria })).resolves.toEqual([maria]);
+      await expect(ids({ 'filter[firstName]': 'ARI' })).resolves.toEqual([maria]);
+      await expect(ids({ 'filter[lastName]': 'aba' })).resolves.toEqual([juan]);
+      await expect(ids({ 'filter[gender]': 'male' })).resolves.toEqual([juan]);
+    });
+
+    it.each(['maria', 'SANTOS', 'cruz', 'iii', 'maria@example'])('searches for "%s"', async (search) => {
+      await expect(ids({ 'filter[search]': search })).resolves.toEqual([maria]);
+    });
+
+    it('needs every word, in any column', async () => {
+      await expect(ids({ 'filter[search]': ' cruz   maria ' })).resolves.toEqual([maria]);
+      await expect(ids({ 'filter[search]': 'maria abad' })).resolves.toEqual([]);
+    });
+
+    it('matches % and _ literally', async () => {
+      await expect(ids({ 'filter[search]': '%' })).resolves.toEqual([juan]);
+      await expect(ids({ 'filter[search]': 'n_1' })).resolves.toEqual([juan]);
+      await expect(ids({ 'filter[search]': 'm_ria' })).resolves.toEqual([]);
+    });
+
+    it('uses only the first five words, and ignores a blank search', async () => {
+      await expect(ids({ 'filter[search]': 'a a a a a nowhere' })).resolves.toEqual([juan, maria]);
+      await expect(ids({ 'filter[search]': '   ' })).resolves.toEqual([juan, maria]);
+    });
+
+    it('refuses a search over 100 characters', () => {
+      expect(applicantsList.schema.safeParse({ 'filter[search]': 'a'.repeat(101) }).success).toBe(false);
+      expect(applicantsList.schema.safeParse({ 'filter[search]': 'a'.repeat(100) }).success).toBe(true);
+    });
+
+    it("keeps a search inside the owner's scope", async () => {
+      await expect(rows(list({ 'filter[search]': 'juan' }, input.userId))).resolves.toEqual([]);
+    });
   });
 
   it("lists only one owner's profile when asked to", async () => {
@@ -183,26 +296,33 @@ describe('ApplicantsRepository', () => {
       access: { open: false },
     });
     await expect(repository.update({ id, firstName: 'Eva' }, open)).rejects.toThrow('The profile is locked');
-    await expect(repository.delete(id, open)).rejects.toThrow('The profile is locked');
     await expect(repository.update({ id, firstName: 'Eva' }, any)).resolves.toMatchObject({ firstName: 'Eva' });
   });
 
-  it('keeps a profile that has applications', async () => {
+  it('soft deletes a profile with applications, but never force deletes it', async () => {
     const { id } = await repository.create(input);
     await seedApplication(testDatabase.database, id);
 
-    await expect(repository.delete(id, any)).rejects.toThrow("Delete the applicant's applications first.");
-    await expect(repository.findById(id)).resolves.not.toBeNull();
+    await expect(repository.delete(id)).resolves.toBe(true);
+    await expect(repository.forceDelete(id)).rejects.toThrow(
+      'The applicant still has applications and cannot be deleted.',
+    );
+    await expect(repository.restore(id)).resolves.not.toBeNull();
   });
 
   describe('audit log', () => {
     const entries = () => auditEntries(testDatabase.database);
 
-    it('logs create, update and delete with the causer', async () => {
+    it('logs every lifecycle write with the causer', async () => {
       const created = await asUser(input.userId, () => repository.create(input));
       await asUser(input.userId, () => repository.update({ id: created.id, firstName: 'Ana' }, open));
       await repository.update({ id: created.id, firstName: 'Ana' }, open);
-      await repository.delete(created.id, open);
+      await repository.delete(created.id);
+      await repository.restore(created.id);
+      // Restoring a live profile logs nothing.
+      await repository.restore(created.id);
+      await repository.delete(created.id);
+      await repository.forceDelete(created.id);
 
       expect(await entries()).toEqual([
         expect.objectContaining({
@@ -227,6 +347,11 @@ describe('ApplicantsRepository', () => {
         expect.objectContaining({
           event: 'deleted',
           causerId: null,
+        }),
+        expect.objectContaining({ event: 'restored' }),
+        expect.objectContaining({ event: 'deleted' }),
+        expect.objectContaining({
+          event: 'force-deleted',
           changes: {
             old: expect.objectContaining({ firstName: 'Ana' }) as unknown,
           },
@@ -241,7 +366,7 @@ describe('ApplicantsRepository', () => {
       });
 
       await expect(repository.update({ id: created.id, firstName: 'Ana' }, open)).rejects.toThrow(RuleViolation);
-      await expect(repository.delete(created.id, any)).rejects.toThrow(ConflictException);
+      await expect(repository.forceDelete(created.id)).rejects.toThrow(RuleViolation);
 
       expect((await entries()).map((entry) => entry.event)).toEqual(['created']);
     });

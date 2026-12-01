@@ -67,7 +67,11 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse({ standardSchema: application })
-  @ApiRuleViolations(ruleCode.ApplicationNotDraft, ruleCode.ConsentRequired)
+  @ApiRuleViolations(
+    ruleCode.ApplicationNotDraft,
+    ruleCode.ConsentRequired,
+    ruleCode.ApplicantProfileMissing,
+  )
   @Post(':id/submit')
   @HttpCode(200)
   @Can(ApplicationPolicy, 'create')
