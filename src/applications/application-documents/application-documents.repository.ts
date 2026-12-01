@@ -11,7 +11,7 @@ import { applications } from '../../database/schemas/applications/application.js
 import { applicationStatus } from '../../lib/enums/application-status.js';
 import { auditEvent } from '../../lib/enums/audit-event.js';
 import { auditSubjectType } from '../../lib/enums/audit-subject-type.js';
-import { lockRow } from '../../lib/lifecycle.js';
+import { lockRow, notDeleted } from '../../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../../lib/list-query.js';
 import { requireDraft } from '../require-draft.js';
 
@@ -48,7 +48,10 @@ const findForWrite = async (tx: Transaction, id: string, { requireOpen }: WriteO
   if (!found) return undefined;
 
   if (requireOpen) await requireDraft(tx, found.applicationId);
-  else await lockRow(tx, applications, found.applicationId);
+  else {
+    const application = await lockRow(tx, applications, found.applicationId);
+    if (!application || application.deletedAt !== null) return undefined;
+  }
 
   return lockRow(tx, applicationDocuments, id);
 };
@@ -113,9 +116,16 @@ export class ApplicationDocumentsRepository {
     });
   }
 
-  /** One page, of only documents of `ownerId`'s applications when given. */
+  /**
+   * One page, of only documents of `ownerId`'s applications when given. A
+   * soft-deleted application's documents are left out.
+   */
   async findAll(window: ListWindow, ownerId?: string): Promise<Page<ApplicationDocument>> {
-    const where = and(ownerId ? eq(applicants.userId, ownerId) : undefined, window.where);
+    const where = and(
+      notDeleted(applications),
+      ownerId ? eq(applicants.userId, ownerId) : undefined,
+      window.where,
+    );
     const toApplication = eq(applicationDocuments.applicationId, applications.id);
     const toApplicant = eq(applications.applicantId, applicants.id);
 
@@ -163,7 +173,7 @@ export class ApplicationDocumentsRepository {
       .select({ ownerId: applicants.userId, status: applications.status })
       .from(applications)
       .innerJoin(applicants, eq(applications.applicantId, applicants.id))
-      .where(eq(applications.id, applicationId))
+      .where(and(eq(applications.id, applicationId), notDeleted(applications)))
       .limit(1);
 
     return row

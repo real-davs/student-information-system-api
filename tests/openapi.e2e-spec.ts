@@ -24,6 +24,7 @@ const EMPTY = new Set([
   'DELETE /api/v1/applicants/{id}',
   'DELETE /api/v1/applicants/{id}/force',
   'DELETE /api/v1/applications/{id}',
+  'DELETE /api/v1/applications/{id}/force',
   'DELETE /api/v1/application/documents/{id}',
   'DELETE /api/v1/departments/{id}',
   'DELETE /api/v1/departments/{id}/force',
@@ -124,7 +125,7 @@ describe('OpenAPI document (e2e)', () => {
     const conflict = JSON.stringify(submit?.responses?.['409']);
 
     expect(conflict).toContain('application-not-draft');
-    expect(conflict).toContain('consent-required');
+    expect(conflict).toContain('record-deactivated');
   });
 
   it('resolves every schema reference', () => {

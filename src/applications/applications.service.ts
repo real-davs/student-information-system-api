@@ -1,7 +1,7 @@
 import { AuthenticationContext } from '@nestjs/authentication';
 import { AuthorizationService } from '@nestjs/authorization';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { ListQuery, Page } from '../lib/list-query.js';
+import type { ListQuery, Page, ShowQuery } from '../lib/list-query.js';
 import type { User } from '../users/entities/user.entity.js';
 import type { ChangeApplicationStatusDto } from './dto/change-application-status.dto.js';
 import type { CreateApplicationDto } from './dto/create-application.dto.js';
@@ -11,9 +11,17 @@ import { ruleCode } from '../lib/enums/rule-code.js';
 import { can } from '../lib/permissions.js';
 import { listScope } from '../lib/record-access.js';
 import { RuleViolation } from '../lib/rule-violation.js';
+import { found } from '../lib/utils.js';
+import { validationException } from '../lib/validation-errors.js';
 import { ApplicationPolicy } from './application.policy.js';
-import { type ApplicationListItem, applicationsList } from './applications.list.js';
+import {
+  type ApplicationDetail,
+  type ApplicationInclude,
+  applicationsList,
+} from './applications.list.js';
 import { ApplicationsRepository } from './applications.repository.js';
+
+const NOT_FOUND = 'Application not found';
 
 @Injectable()
 export class ApplicationsService {
@@ -23,34 +31,51 @@ export class ApplicationsService {
     private readonly context: AuthenticationContext<User>,
   ) {}
 
-  /** The application goes under the caller's own profile. */
-  async create(createApplicationDto: CreateApplicationDto): Promise<Application> {
-    const applicantId = await this.applicationsRepository.findApplicantId(this.user().id);
+  /**
+   * A registrar may name the applicant. Everyone else's application goes under
+   * their own profile, whatever they send.
+   */
+  async create({ applicantId, ...input }: CreateApplicationDto): Promise<Application> {
+    const user = this.user();
 
-    if (applicantId === null) {
+    if (applicantId !== undefined && can(user, 'applications.create')) {
+      return this.applicationsRepository.create(
+        { ...input, applicantId, createdBy: user.id },
+        { namedApplicant: true },
+      );
+    }
+
+    if (!can(user, 'applications.createOwn')) {
+      throw validationException([{ path: ['applicantId'], message: 'Name the applicant.' }]);
+    }
+    const ownId = await this.applicationsRepository.findApplicantId(user.id);
+
+    if (ownId === null) {
       throw new RuleViolation(
         ruleCode.ApplicantProfileMissing,
         'Create your applicant profile first.',
       );
     }
 
-    return this.applicationsRepository.create({
-      ...createApplicationDto,
-      applicantId,
-    });
-  }
-
-  findAll(query: ListQuery): Promise<Page<ApplicationListItem>> {
-    const user = this.user();
-
-    return this.applicationsRepository.findAll(
-      applicationsList.window(query, user),
-      listScope(user, 'applications'),
+    return this.applicationsRepository.create(
+      { ...input, applicantId: ownId, createdBy: user.id },
+      { namedApplicant: false },
     );
   }
 
-  async findOne(id: string): Promise<Application> {
-    return (await this.findVisible(id)).record;
+  findAll(query: ListQuery): Promise<Page<ApplicationDetail>> {
+    const user = this.user();
+
+    return this.applicationsRepository.findAll(applicationsList.window(query, user), {
+      ownerId: listScope(user, 'applications'),
+      ...this.courseVisibility(user),
+    });
+  }
+
+  async findOne(id: string, query: ShowQuery): Promise<ApplicationDetail> {
+    const include = applicationsList.showIncludes(query, this.user());
+
+    return (await this.findVisible(id, include)).record;
   }
 
   async update(id: string, updateApplicationDto: UpdateApplicationDto): Promise<Application> {
@@ -58,11 +83,12 @@ export class ApplicationsService {
     const { access } = await this.findVisible(id);
     await this.authorization.authorize(ApplicationPolicy, 'update', user, access);
 
-    return this.found(
+    return found(
       await this.applicationsRepository.update(
         { id, ...updateApplicationDto },
         { requireOpen: !can(user, 'applications.update') },
       ),
+      NOT_FOUND,
     );
   }
 
@@ -70,50 +96,64 @@ export class ApplicationsService {
     const { access } = await this.findVisible(id);
     await this.authorization.authorize(ApplicationPolicy, 'submit', this.user(), access);
 
-    return this.found(await this.applicationsRepository.submit(id));
+    return found(await this.applicationsRepository.submit(id), NOT_FOUND);
+  }
+
+  async startReview(id: string): Promise<Application> {
+    await this.authorizeReview(id);
+
+    return found(await this.applicationsRepository.startReview(id), NOT_FOUND);
   }
 
   async changeStatus(id: string, { status }: ChangeApplicationStatusDto): Promise<Application> {
-    const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicationPolicy, 'changeStatus', this.user(), access);
+    await this.authorizeReview(id);
 
-    return this.found(await this.applicationsRepository.changeStatus(id, status));
+    return found(await this.applicationsRepository.changeStatus(id, status), NOT_FOUND);
   }
 
+  /** Soft delete. Only the route's policy guards these: owners can't do them. */
   async remove(id: string): Promise<void> {
-    const user = this.user();
-    const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicationPolicy, 'delete', user, access);
+    if (!(await this.applicationsRepository.delete(id))) throw new NotFoundException(NOT_FOUND);
+  }
 
-    const deleted = await this.applicationsRepository.delete(id, {
-      requireOpen: !can(user, 'applications.delete'),
-    });
+  async restore(id: string): Promise<Application> {
+    return found(await this.applicationsRepository.restore(id), NOT_FOUND);
+  }
 
-    if (!deleted) throw new NotFoundException();
+  async forceDelete(id: string): Promise<void> {
+    if (!(await this.applicationsRepository.forceDelete(id))) {
+      throw new NotFoundException(NOT_FOUND);
+    }
   }
 
   private user() {
     return this.context.requireUser();
   }
 
-  /** `null` means the record went away after it was checked. */
-  private found(application: Application | null): Application {
-    if (application === null) throw new NotFoundException();
+  private courseVisibility(user: User) {
+    return { activeCoursesOnly: !can(user, 'courses.view') };
+  }
 
-    return application;
+  private async authorizeReview(id: string) {
+    const { access } = await this.findVisible(id);
+    await this.authorization.authorize(ApplicationPolicy, 'changeStatus', this.user(), access);
   }
 
   /** Someone else's record is a 404, so it doesn't reveal that it exists. */
-  private async findVisible(id: string) {
-    const found = await this.applicationsRepository.findById(id);
+  private async findVisible(id: string, include: ReadonlySet<ApplicationInclude> = new Set()) {
+    const user = this.user();
+    const guarded = await this.applicationsRepository.findById(id, {
+      include,
+      ...this.courseVisibility(user),
+    });
 
     if (
-      !found ||
-      !(await this.authorization.can(ApplicationPolicy, 'view', this.user(), found.access))
+      !guarded ||
+      !(await this.authorization.can(ApplicationPolicy, 'view', user, guarded.access))
     ) {
-      throw new NotFoundException();
+      throw new NotFoundException(NOT_FOUND);
     }
 
-    return found;
+    return guarded;
   }
 }

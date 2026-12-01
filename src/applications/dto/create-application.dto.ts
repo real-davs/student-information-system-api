@@ -1,10 +1,13 @@
 import z from 'zod';
-import { application } from '../entities/application.entity.js';
+import { applicationFields } from './application-fields.js';
 
-export const createApplicationSchema = application.pick({
-  intakeSchoolYear: true,
-  lastCompletedStep: true,
-  consent: true,
+export const createApplicationSchema = z.object({
+  ...applicationFields,
+  /**
+   * For a registrar creating a draft for an applicant. Ignored from anyone who
+   * can't: their application goes under their own profile.
+   */
+  applicantId: z.uuid().optional(),
 });
 
 export type CreateApplicationDto = z.infer<typeof createApplicationSchema>;

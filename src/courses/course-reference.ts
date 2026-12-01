@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Transaction } from '../database/database.js';
 import { courses } from '../database/schemas/catalog/course.js';
 import { notDeleted, requireActive } from '../lib/lifecycle.js';
+import { defined } from '../lib/utils.js';
 import { validationException } from '../lib/validation-errors.js';
 
 /**
@@ -20,4 +21,20 @@ export const requireUsableCourse = async (tx: Transaction, id: string): Promise<
     throw validationException([{ path: ['courseId'], message: 'No such course' }]);
   }
   requireActive(course, 'The course');
+};
+
+/**
+ * For a later use of a course a record already has, such as submitting: a
+ * deactivated or deleted one is `record-deactivated`. It holds a share lock on
+ * the course until the transaction ends.
+ */
+export const requireOfferedCourse = async (tx: Transaction, id: string): Promise<void> => {
+  const [course] = await tx
+    .select({ deactivatedAt: courses.deactivatedAt, deletedAt: courses.deletedAt })
+    .from(courses)
+    .where(eq(courses.id, id))
+    .for('share');
+  const { deactivatedAt, deletedAt } = defined(course);
+
+  requireActive({ deactivatedAt: deactivatedAt ?? deletedAt }, 'The course');
 };

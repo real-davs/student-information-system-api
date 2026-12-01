@@ -13,16 +13,20 @@ describe('ApplicationsService', () => {
   const application: Application = {
     id: '00000000-0000-4000-8000-000000000002',
     applicantId: '00000000-0000-4000-8000-000000000001',
+    courseId: '00000000-0000-4000-8000-000000000003',
     intakeSchoolYear: 2027,
     status: 'draft',
     lastCompletedStep: 1,
-    consent: true,
     submittedAt: null,
+    consentGivenAt: null,
+    createdBy: 'owner',
+    createdAt: '2026-11-28T08:00:00.000Z',
+    deletedAt: null,
   };
   const input = {
+    courseId: application.courseId,
     intakeSchoolYear: 2027,
     lastCompletedStep: 1,
-    consent: true,
   };
 
   const repository = {
@@ -32,9 +36,13 @@ describe('ApplicationsService', () => {
     findApplicantId: vi.fn(),
     update: vi.fn(),
     submit: vi.fn(),
+    startReview: vi.fn(),
     changeStatus: vi.fn(),
     delete: vi.fn(),
+    restore: vi.fn(),
+    forceDelete: vi.fn(),
   };
+  const noInclude = { include: [] };
 
   let current: User;
   let service: ApplicationsService;
@@ -70,16 +78,35 @@ describe('ApplicationsService', () => {
     service = moduleRef.get(ApplicationsService);
   });
 
-  it("creates under the caller's own profile", async () => {
+  it("creates under the caller's own profile, whatever applicant they name", async () => {
     repository.findApplicantId.mockResolvedValue(application.applicantId);
 
-    await service.create(input);
+    await service.create({ ...input, applicantId: 'someone-else' });
 
     expect(repository.findApplicantId).toHaveBeenCalledWith('owner');
-    expect(repository.create).toHaveBeenCalledWith({
-      ...input,
-      applicantId: application.applicantId,
-    });
+    expect(repository.create).toHaveBeenCalledWith(
+      { ...input, applicantId: application.applicantId, createdBy: 'owner' },
+      { namedApplicant: false },
+    );
+  });
+
+  it('lets a registrar create for the applicant they name', async () => {
+    signedInAs('staff', 'registrar');
+
+    await service.create({ ...input, applicantId: application.applicantId });
+
+    expect(repository.findApplicantId).not.toHaveBeenCalled();
+    expect(repository.create).toHaveBeenCalledWith(
+      { ...input, applicantId: application.applicantId, createdBy: 'staff' },
+      { namedApplicant: true },
+    );
+  });
+
+  it('asks a registrar who is no applicant to name one', async () => {
+    signedInAs('staff', 'registrar');
+
+    await expect(service.create(input)).rejects.toMatchObject({ status: 422 });
+    expect(repository.create).not.toHaveBeenCalled();
   });
 
   it('asks for a profile before the first application', async () => {
@@ -94,7 +121,10 @@ describe('ApplicationsService', () => {
     signedInAs('staff', 'registrar');
     await service.findAll(listQuery());
 
-    expect(repository.findAll.mock.calls.map(([, ownerId]): unknown => ownerId)).toEqual(['owner', undefined]);
+    expect(repository.findAll.mock.calls.map(([, scope]): unknown => scope)).toEqual([
+      { ownerId: 'owner', activeCoursesOnly: true },
+      { ownerId: undefined, activeCoursesOnly: false },
+    ]);
   });
 
   it("hides another applicant's application as not found", async () => {
@@ -102,42 +132,43 @@ describe('ApplicationsService', () => {
     signedInAs('other', 'applicant');
 
     for (const attempt of [
-      () => service.findOne('a'),
+      () => service.findOne('a', noInclude),
       () => service.update('a', {}),
       () => service.submit('a'),
+      () => service.startReview('a'),
       () => service.changeStatus('a', { status: 'admitted' }),
-      () => service.remove('a'),
     ]) {
       await expect(attempt()).rejects.toThrow(NotFoundException);
     }
     expect(repository.update).not.toHaveBeenCalled();
-    expect(repository.delete).not.toHaveBeenCalled();
+    expect(repository.submit).not.toHaveBeenCalled();
+    expect(repository.startReview).not.toHaveBeenCalled();
   });
 
-  it('forbids the owner from changing a submitted application', async () => {
+  it("makes only the owner's writes depend on the draft", async () => {
+    // Submitted already: the repository answers that with a 409, not a 403.
     stored(false);
+    repository.update.mockResolvedValue(application);
+
+    await service.update('a', { lastCompletedStep: 2 });
+    signedInAs('boss', 'admin');
+    await service.update('a', { lastCompletedStep: 2 });
+
+    expect(repository.update.mock.calls.map(([, options]): unknown => options)).toEqual([
+      { requireOpen: true },
+      { requireOpen: false },
+    ]);
+  });
+
+  it("forbids a registrar from changing an applicant's draft", async () => {
+    stored();
+    signedInAs('staff', 'registrar');
 
     await expect(service.update('a', {})).rejects.toMatchObject({
       reason: 'forbidden',
       ability: 'update',
     });
-    await expect(service.remove('a')).rejects.toMatchObject({
-      reason: 'forbidden',
-      ability: 'delete',
-    });
-  });
-
-  it("makes only the owner's writes depend on the draft", async () => {
-    stored();
-    repository.update.mockResolvedValue(application);
-    repository.delete.mockResolvedValue(true);
-
-    await service.update('a', { lastCompletedStep: 2 });
-    signedInAs('boss', 'admin');
-    await service.remove('a');
-
-    expect(repository.update).toHaveBeenCalledWith({ id: 'a', lastCompletedStep: 2 }, { requireOpen: true });
-    expect(repository.delete).toHaveBeenCalledWith('a', { requireOpen: false });
+    expect(repository.update).not.toHaveBeenCalled();
   });
 
   it('lets only the owner submit', async () => {
@@ -155,20 +186,46 @@ describe('ApplicationsService', () => {
 
   it.each(['registrar', 'admin'] as const)('lets a %s review others, but not themselves', async (staff) => {
     stored(false);
+    repository.startReview.mockResolvedValue(application);
     repository.changeStatus.mockResolvedValue(application);
 
     signedInAs('owner', 'applicant', staff);
-    await expect(service.changeStatus('a', { status: 'admitted' })).rejects.toMatchObject({ reason: 'forbidden' });
+    for (const attempt of [() => service.startReview('a'), () => service.changeStatus('a', { status: 'admitted' })]) {
+      await expect(attempt()).rejects.toMatchObject({ reason: 'forbidden' });
+    }
+    expect(repository.startReview).not.toHaveBeenCalled();
     expect(repository.changeStatus).not.toHaveBeenCalled();
 
     signedInAs('someone-else', staff);
+    await service.startReview('a');
     await service.changeStatus('a', { status: 'admitted' });
+    expect(repository.startReview).toHaveBeenCalledWith('a');
     expect(repository.changeStatus).toHaveBeenCalledWith('a', 'admitted');
   });
 
   it('answers 404 when there is no such application', async () => {
     repository.findById.mockResolvedValue(null);
+    repository.delete.mockResolvedValue(false);
+    repository.restore.mockResolvedValue(null);
+    repository.forceDelete.mockResolvedValue(false);
 
-    await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
+    for (const attempt of [
+      () => service.findOne('missing', noInclude),
+      () => service.remove('missing'),
+      () => service.restore('missing'),
+      () => service.forceDelete('missing'),
+    ]) {
+      await expect(attempt()).rejects.toThrow(NotFoundException);
+    }
+  });
+
+  it('refuses an include the caller may not read', async () => {
+    stored();
+    signedInAs('boss', 'admin');
+
+    // Admins can't read courses.
+    await expect(service.findOne('a', { include: ['course'] })).rejects.toMatchObject({
+      status: 422,
+    });
   });
 });

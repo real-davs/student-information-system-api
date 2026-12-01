@@ -28,9 +28,11 @@ describe.each([
 
     expect(policy.view(owner, submitted)).toBe(true);
     expect(policy.update(owner, draft)).toBe(true);
-    // Only admins delete applicant profiles.
-    expect(policy.delete(owner, draft)).toBe(!(policy instanceof ApplicantPolicy));
-    expect(policy.update(owner, submitted)).toBe(false);
+    // Only admins delete applicant profiles and applications.
+    const deletes = policy instanceof ApplicationDocumentPolicy;
+    expect(policy.delete(owner, draft)).toBe(deletes);
+    // An application's draft state is checked by the write, which answers 409.
+    expect(policy.update(owner, submitted)).toBe(policy instanceof ApplicationPolicy);
     expect(policy.delete(owner, submitted)).toBe(false);
   });
 
@@ -45,7 +47,8 @@ describe.each([
     const registrar = as('r', 'registrar');
 
     expect(policy.read(registrar)).toBe(true);
-    expect(policy.create(registrar)).toBe(false);
+    // Registrars create applications for applicants.
+    expect(policy.create(registrar)).toBe(policy instanceof ApplicationPolicy);
     expect(policy.change(registrar)).toBe(false);
     expect(policy.view(registrar, draft)).toBe(true);
     expect(policy.update(registrar, draft)).toBe(false);
@@ -70,6 +73,18 @@ describe.each([
 
 describe('ApplicationPolicy workflow', () => {
   const policy = new ApplicationPolicy();
+
+  it('lets only admins delete, restore and force delete', () => {
+    for (const ability of ['delete', 'restore', 'forceDelete'] as const) {
+      expect(policy[ability](as('a', 'admin'))).toBe(true);
+      expect(policy[ability](as('owner', 'applicant', 'registrar'))).toBe(false);
+    }
+  });
+
+  it('keeps the submit route to applicants', () => {
+    expect(policy.submitSome(as('owner', 'applicant'))).toBe(true);
+    expect(policy.submitSome(as('r', 'registrar', 'admin'))).toBe(false);
+  });
 
   it('lets only an applicant owner submit', () => {
     expect(policy.submit(as('owner', 'applicant'), draft)).toBe(true);

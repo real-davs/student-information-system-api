@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { ApplicantsRepository } from '../../src/applicants/applicants.repository.js';
 import { ApplicationDocumentsRepository } from '../../src/applications/application-documents/application-documents.repository.js';
+import { ApplicationsRepository } from '../../src/applications/applications.repository.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
@@ -9,7 +10,7 @@ import { RuleViolation } from '../../src/lib/rule-violation.js';
 import { TermsRepository } from '../../src/terms/terms.repository.js';
 import { UsersRepository } from '../../src/users/users.repository.js';
 import { auditEntries, auditing } from '../helpers/audit.js';
-import { seedApplicant, seedApplication } from '../helpers/seed.js';
+import { seedApplicant, seedApplication, seedCourse } from '../helpers/seed.js';
 import { createPgDatabase, holdTransaction, isWaiting } from './pg-database.js';
 
 /**
@@ -118,6 +119,24 @@ describe('Row locks (PostgreSQL)', () => {
       await other.commit();
       await expect(edit).rejects.toThrow(expect.objectContaining({ rule: 'profile-locked' }));
     });
+  });
+
+  it('submits nothing for a course that is being deactivated', async () => {
+    const applications = new ApplicationsRepository(pg.database, audit);
+    const courseId = await seedCourse(pg.database);
+    const applicantId = await seedApplicant(pg.database);
+    const applicationId = await seedApplication(pg.database, applicantId, { courseId });
+
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from courses where id = '${courseId}' for update;
+       update courses set deactivated_at = now() where id = '${courseId}';`,
+    );
+    const submit = applications.submit(applicationId);
+    expect(await isWaiting(submit)).toBe(true);
+
+    await other.commit();
+    await expect(submit).rejects.toThrow(expect.objectContaining({ rule: 'record-deactivated' }));
   });
 
   it('creates no course in a department that is being deactivated', async () => {

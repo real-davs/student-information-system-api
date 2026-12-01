@@ -142,6 +142,35 @@ describe('defineList', () => {
     });
   });
 
+  it('refuses a filter the caller may not use', async () => {
+    const guarded = defineList({
+      sort: { name: things.name },
+      defaultSort: 'name',
+      tiebreaker: things.id,
+      filter: {
+        name: filterBy(
+          z.string(),
+          (name) => eq(things.name, name),
+          (user) => user.roles.includes('admin'),
+        ),
+      },
+    });
+    const query = guarded.schema.parse({ 'filter[name]': 'a' });
+
+    expect(guarded.window(query, admin).where).toBeDefined();
+    expect(() => guarded.window(query, applicant)).toThrow(UnprocessableEntityException);
+  });
+
+  it("takes the list's includes on a show, and nothing else", () => {
+    const query = list.showSchema.parse({ include: 'owner,owner' });
+
+    expect([...list.showIncludes(query, admin)]).toEqual(['owner']);
+    expect(() => list.showIncludes(query, applicant)).toThrow(UnprocessableEntityException);
+    expect(list.showSchema.safeParse({ include: 'colour' }).success).toBe(false);
+    expect(list.showSchema.safeParse({ sort: 'name' }).success).toBe(false);
+    expect([...list.showIncludes(list.showSchema.parse({}), applicant)]).toEqual([]);
+  });
+
   it('hides deleted rows unless a caller who may restore asks for them', async () => {
     const live = list.window(await parse({}), applicant);
     expect(toSql(live).sql).toContain('"deletedAt" is null');

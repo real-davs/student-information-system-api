@@ -24,8 +24,10 @@ const searched = [
   applicants.email,
 ];
 
+export const searchTerm = z.string().trim().max(100);
+
 /** Every word must appear in one of the searched columns. A blank search matches all. */
-const matchesSearch = (search: string) =>
+export const matchesSearch = (search: string) =>
   and(
     ...search
       .normalize('NFC')
@@ -50,7 +52,7 @@ export const applicantsList = defineList<'user'>({
     lastName: partial(applicants.lastName),
     email: partial(applicants.email),
     gender: filterBy(z.enum(gender), (value) => eq(applicants.gender, value)),
-    search: filterBy(z.string().trim().max(100), matchesSearch),
+    search: filterBy(searchTerm, matchesSearch),
   },
   // Only those who may list accounts (`UserPolicy.list`) see them here.
   include: { user: (caller) => can(caller, 'users.view') },

@@ -13,6 +13,7 @@ import { configureApp } from '../src/app.setup.js';
 import { UserRolesService } from '../src/users/roles/user-roles.service.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
+import { seedCourse } from './helpers/seed.js';
 import { createTestDatabase } from './helpers/test-database.js';
 
 const PDF = Buffer.from('%PDF-1.4\n%test\n');
@@ -22,10 +23,12 @@ describe('Files (e2e)', () => {
   const password = 'correct horse battery';
   const storageRoot = mkdtempSync(join(tmpdir(), 'files-'));
   let app: NestExpressApplication;
+  let courseId: string;
 
   beforeAll(async () => {
     vi.stubEnv('STORAGE_ROOT', storageRoot);
     const { database } = await createTestDatabase();
+    courseId = await seedCourse(database);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getDrizzleToken())
       .useValue(database)
@@ -92,7 +95,7 @@ describe('Files (e2e)', () => {
       })
       .expect(201);
     const application = await call('post', 'applications', user.token)
-      .send({ intakeSchoolYear: 2027, lastCompletedStep: 1, consent: true })
+      .send({ courseId, intakeSchoolYear: 2027, lastCompletedStep: 1 })
       .expect(201);
     const document = await call('post', 'application/documents', user.token)
       .field('applicationId', idOf(application))

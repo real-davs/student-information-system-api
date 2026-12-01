@@ -1,9 +1,10 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { auditEntries, auditing } from '../../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../../tests/helpers/list.js';
 import { seedApplicant, seedApplication, seedUser } from '../../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../../tests/helpers/test-database.js';
 import { applicationDocuments } from '../../database/schemas/applications/application-document.js';
+import { applications } from '../../database/schemas/applications/application.js';
 import { RuleViolation } from '../../lib/rule-violation.js';
 import { applicationDocumentsList } from './application-documents.list.js';
 import { ApplicationDocumentsRepository } from './application-documents.repository.js';
@@ -81,6 +82,24 @@ describe('ApplicationDocumentsRepository', () => {
   it('returns null when the document does not exist', async () => {
     await expect(repository.findById(missingId)).resolves.toBeNull();
     await expect(repository.update({ id: missingId, remarks: 'x' }, any)).resolves.toBeNull();
+  });
+
+  it("treats a soft-deleted application's documents as missing", async () => {
+    const created = await repository.create(input);
+    await testDatabase.database.update(applications).set({ deletedAt: new Date() });
+
+    await expect(rows(repository.findAll(everything()))).resolves.toEqual([]);
+    await expect(repository.findById(created.id)).resolves.toBeNull();
+    await expect(repository.findApplicationAccess(input.applicationId)).resolves.toBeNull();
+    await expect(repository.update({ id: created.id, remarks: 'x' }, any)).resolves.toBeNull();
+    await expect(repository.delete(created.id, any)).resolves.toBeNull();
+    for (const write of [
+      () => repository.create(input),
+      () => repository.update({ id: created.id, remarks: 'x' }, open),
+      () => repository.delete(created.id, open),
+    ]) {
+      await expect(write()).rejects.toThrow(NotFoundException);
+    }
   });
 
   it('rejects a value outside an enum', async () => {
