@@ -2,6 +2,8 @@ allowBuilds:
   esbuild: true
 overrides:
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  # GHSA-ghv9-86vm-4v8m, through @swc/cli > … > execa
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
 permissions:
   '@scarf/scarf':
     build: true
