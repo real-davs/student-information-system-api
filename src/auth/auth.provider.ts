@@ -6,7 +6,7 @@ import {
   SessionService,
 } from '@nestjs/authentication';
 import { type ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { UsersRepository } from '../users/users.repository.js';
 
 export const DEACTIVATED = 'This account has been deactivated.';

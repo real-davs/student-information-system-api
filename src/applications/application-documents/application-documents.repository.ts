@@ -15,36 +15,6 @@ import { lockRow } from '../../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../../lib/list-query.js';
 import { requireDraft } from '../require-draft.js';
 
-const toApplicationDocument = ({
-  id,
-  applicationId,
-  type,
-  originalName,
-  mimeType,
-  sizeBytes,
-  status,
-  // verifiedBy,
-  verifiedAt,
-  remarks,
-  // uploadedBy,
-  uploadedAt,
-}: typeof applicationDocuments.$inferSelect): ApplicationDocument => {
-  return {
-    id,
-    applicationId,
-    type,
-    originalName,
-    mimeType,
-    sizeBytes,
-    status,
-    // verifiedBy,
-    verifiedAt: verifiedAt?.toISOString() ?? null,
-    remarks,
-    // uploadedBy,
-    uploadedAt: uploadedAt?.toISOString() ?? null,
-  };
-};
-
 type CreateApplicationDocumentInput = Pick<
   ApplicationDocument,
   | 'applicationId'
@@ -61,6 +31,7 @@ type UpdateApplicationDocumentInput = { id: string } & Partial<
   Pick<ApplicationDocument, 'type' | 'remarks'>
 >;
 import { defined } from '../../lib/utils.js';
+import { toApplicationDocument } from './application-document.mapper.js';
 
 /** `requireOpen` refuses the write unless the application is a draft. */
 type WriteOptions = { requireOpen: boolean };

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import z from 'zod';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { defineList, filterBy, type ListQuery, type ListWindow, toPage } from './list-query.js';
 import { validationException } from './validation-errors.js';
 

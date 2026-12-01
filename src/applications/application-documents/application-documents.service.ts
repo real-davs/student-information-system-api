@@ -4,7 +4,7 @@ import { AuthorizationService } from '@nestjs/authorization';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { DownloadLink } from '../../files/download-link.js';
 import type { ListQuery, Page } from '../../lib/list-query.js';
-import type { User } from '../../users/users.schema.js';
+import type { User } from '../../users/entities/user.entity.js';
 import type { CreateApplicationDocumentDto } from './dto/create-application-document.dto.js';
 import type { UpdateApplicationDocumentDto } from './dto/update-application-document.dto.js';
 import type { ApplicationDocument } from './entities/application-document.entity.js';

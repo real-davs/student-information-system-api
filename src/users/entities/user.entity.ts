@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { role } from '../lib/enums/role.js';
-import { permissions } from '../lib/permissions.js';
+import { role } from '../../lib/enums/role.js';
+import { permissions } from '../../lib/permissions.js';
 
 export const user = z
   .object({

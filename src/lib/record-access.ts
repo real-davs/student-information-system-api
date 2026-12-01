@@ -1,4 +1,4 @@
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { can } from './permissions.js';
 
 /** What the policies need to know about a record. Never part of a response. */

@@ -15,6 +15,9 @@ graphify-out
 # Local planning docs
 /docs/
 
+# Local developer scripts (src/scripts is tracked)
+/scripts/
+
 # TypeScript build cache
 *.tsbuildinfo
 

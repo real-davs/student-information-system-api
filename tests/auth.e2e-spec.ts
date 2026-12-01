@@ -4,7 +4,7 @@ import { getDrizzleToken } from '@nestjs/drizzle';
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import type { User } from '../src/users/users.schema.js';
+import type { User } from '../src/users/entities/user.entity.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { WelcomeMail } from '../src/auth/password-reset/password-reset.mailer.js';
@@ -12,7 +12,7 @@ import { defined } from '../src/lib/utils.js';
 import {
   AccountDeactivatedMail,
   AccountReactivatedMail,
-} from '../src/users/account-status.mailer.js';
+} from '../src/users/account-status/account-status.mailer.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
 import { createTestDatabase } from './helpers/test-database.js';

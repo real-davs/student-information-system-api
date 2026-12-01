@@ -1,7 +1,7 @@
 import { EmailVerificationService, SessionService } from '@nestjs/authentication';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { AuthController } from './auth.controller.js';
 import { CredentialsService } from './credentials/credentials.service.js';
 

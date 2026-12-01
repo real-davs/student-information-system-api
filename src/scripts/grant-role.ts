@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import z from 'zod';
 import { AppModule } from '../app.module.js';
 import { role } from '../lib/enums/role.js';
-import { UserRolesService } from '../users/user-roles.service.js';
+import { UserRolesService } from '../users/roles/user-roles.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 
 const args = z.tuple([z.email(), z.enum(role)]).safeParse(process.argv.slice(2));

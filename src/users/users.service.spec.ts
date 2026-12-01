@@ -1,8 +1,8 @@
 import { PasswordResetService, SessionService } from '@nestjs/authentication';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { User } from './users.schema.js';
-import { AccountStatusMailer } from './account-status.mailer.js';
+import type { User } from './entities/user.entity.js';
+import { AccountStatusMailer } from './account-status/account-status.mailer.js';
 import { UsersRepository } from './users.repository.js';
 import { UsersService } from './users.service.js';
 

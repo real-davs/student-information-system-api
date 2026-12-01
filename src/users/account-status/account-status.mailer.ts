@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Mailer, type Mailable } from '@nestjs/mail';
-import type { User } from './users.schema.js';
+import type { User } from '../entities/user.entity.js';
 
 @Injectable()
 export class AccountDeactivatedMail implements Mailable {

@@ -1,18 +1,6 @@
 import z from 'zod';
-import { applicant } from '../entities/applicant.entity.js';
+import { createApplicantSchema } from './create-applicant.dto.js';
 
-export const updateApplicantSchema = applicant
-  .pick({
-    firstName: true,
-    middleName: true,
-    lastName: true,
-    suffix: true,
-    gender: true,
-    birthDate: true,
-    civilStatus: true,
-    email: true,
-    contactNumber: true,
-  })
-  .partial();
+export const updateApplicantSchema = createApplicantSchema.partial();
 
 export type UpdateApplicantDto = z.infer<typeof updateApplicantSchema>;

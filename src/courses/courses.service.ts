@@ -1,18 +1,16 @@
 import { AuthenticationContext } from '@nestjs/authentication';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page } from '../lib/list-query.js';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import type { CreateCourseDto } from './dto/create-course.dto.js';
 import type { UpdateCourseDto } from './dto/update-course.dto.js';
 import type { Course } from './entities/course.entity.js';
 import { can } from '../lib/permissions.js';
+import { found } from '../lib/utils.js';
 import { coursesList } from './courses.list.js';
 import { type CourseVisibility, CoursesRepository } from './courses.repository.js';
 
-const found = <T>(value: T | null | undefined): T => {
-  if (value === null || value === undefined) throw new NotFoundException('Course not found');
-  return value;
-};
+const NOT_FOUND = 'Course not found';
 
 @Injectable()
 export class CoursesService {
@@ -39,34 +37,34 @@ export class CoursesService {
   async findOne(id: string): Promise<Course> {
     const user = this.context.requireUser();
 
-    return found(await this.coursesRepository.findById(id, this.visibility(user)));
+    return found(await this.coursesRepository.findById(id, this.visibility(user)), NOT_FOUND);
   }
 
   async update(id: string, updateCourseDto: UpdateCourseDto): Promise<Course> {
-    return found(await this.coursesRepository.update({ id, ...updateCourseDto }));
+    return found(await this.coursesRepository.update({ id, ...updateCourseDto }), NOT_FOUND);
   }
 
   async remove(id: string): Promise<void> {
     if (!(await this.coursesRepository.delete(id))) {
-      throw new NotFoundException('Course not found');
+      throw new NotFoundException(NOT_FOUND);
     }
   }
 
   async restore(id: string): Promise<Course> {
-    return found(await this.coursesRepository.restore(id));
+    return found(await this.coursesRepository.restore(id), NOT_FOUND);
   }
 
   async forceDelete(id: string): Promise<void> {
     if (!(await this.coursesRepository.forceDelete(id))) {
-      throw new NotFoundException('Course not found');
+      throw new NotFoundException(NOT_FOUND);
     }
   }
 
   async activate(id: string): Promise<Course> {
-    return found(await this.coursesRepository.activate(id));
+    return found(await this.coursesRepository.activate(id), NOT_FOUND);
   }
 
   async deactivate(id: string): Promise<Course> {
-    return found(await this.coursesRepository.deactivate(id));
+    return found(await this.coursesRepository.deactivate(id), NOT_FOUND);
   }
 }

@@ -3,7 +3,7 @@ import { Can } from '@nestjs/authorization';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
-import type { User } from '../users/users.schema.js';
+import type { User } from '../users/entities/user.entity.js';
 import { ApiValidationError, paginated } from '../openapi/responses.js';
 import { auditLogList } from './audit-log.list.js';
 import { AuditLogPolicy } from './audit-log.policy.js';

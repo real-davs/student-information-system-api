@@ -6,38 +6,22 @@ import type { Course } from './entities/course.entity.js';
 import { type AuditEntry, AuditService } from '../audit-log/audit.service.js';
 import { courses } from '../database/schemas/catalog/course.js';
 import { requireUsableDepartment } from '../departments/department-reference.js';
+import {
+  type CatalogRecords,
+  changeStatus,
+  deleteRecord,
+  findLive,
+  forceDeleteRecord,
+  restoreRecord,
+} from '../lib/catalog-lifecycle.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
-import {
-  activate,
-  deactivate,
-  duplicateMessage,
-  forceDelete,
-  lockRow,
-  notDeleted,
-  restore,
-  softDelete,
-} from '../lib/lifecycle.js';
+import { duplicateMessage, notDeleted } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { defined, hasChanges, isUniqueViolation, type Patch } from '../lib/utils.js';
+import { toCourse } from './course.mapper.js';
 
 type Row = typeof courses.$inferSelect;
-
-export const toCourse = ({
-  id,
-  departmentId,
-  code,
-  name,
-  deactivatedAt,
-  deletedAt,
-}: Row): Course => ({
-  id,
-  departmentId,
-  code,
-  name,
-  deactivatedAt: deactivatedAt?.toISOString() ?? null,
-  deletedAt: deletedAt?.toISOString() ?? null,
-});
 
 export type CreateCourseInput = Pick<Course, 'departmentId' | 'code' | 'name'>;
 
@@ -60,19 +44,6 @@ const byId = (id: string) => eq(courses.id, id);
 const visible = ({ activeOnly }: CourseVisibility): SQL | undefined =>
   activeOnly ? isNull(courses.deactivatedAt) : undefined;
 
-/** A live row, locked until the transaction ends. */
-const findLive = async (tx: Transaction, id: string) => {
-  const [row] = await tx
-    .select()
-    .from(courses)
-    .where(and(byId(id), notDeleted(courses)))
-    .for('update');
-  return row;
-};
-
-/** The row, deleted or not, locked until the transaction ends. */
-const findAny = (tx: Transaction, id: string) => lockRow(tx, courses, id);
-
 @Injectable()
 export class CoursesRepository {
   constructor(
@@ -93,6 +64,12 @@ export class CoursesRepository {
       ...(entry.attributes && { attributes: toCourse(entry.attributes) }),
     });
   }
+
+  private readonly lifecycle: CatalogRecords<typeof courses> = {
+    table: courses,
+    noun: 'course',
+    record: (tx, id, entry) => this.record(tx, id, entry),
+  };
 
   /** The department must exist and be active (`record-deactivated`). */
   async create({ departmentId, code, name }: CreateCourseInput): Promise<Course> {
@@ -148,7 +125,7 @@ export class CoursesRepository {
   async update({ id, departmentId, code, name }: UpdateCourseInput): Promise<Course | null> {
     try {
       return await this.database.transaction(async (tx) => {
-        const current = await findLive(tx, id);
+        const current = await findLive(tx, courses, id);
         if (!current) return null;
 
         if (departmentId !== undefined && departmentId !== current.departmentId) {
@@ -174,39 +151,14 @@ export class CoursesRepository {
   }
 
   /** Soft delete. Returns whether it existed and wasn't already deleted. */
-  async delete(id: string): Promise<boolean> {
-    return this.database.transaction(async (tx) => {
-      const current = await findLive(tx, id);
-      if (!current || !(await softDelete(tx, courses, id))) return false;
-
-      await this.record(tx, id, {
-        event: auditEvent.Deleted,
-        description: 'Deleted course',
-        old: current,
-        attributes: defined(await findAny(tx, id)),
-      });
-      return true;
-    });
+  delete(id: string): Promise<boolean> {
+    return this.database.transaction((tx) => deleteRecord(tx, this.lifecycle, id));
   }
 
   /** Restoring a live course changes nothing, and logs nothing. */
   async restore(id: string): Promise<Course | null> {
-    return this.database.transaction(async (tx) => {
-      const current = await findAny(tx, id);
-      if (!current) return null;
-      if (current.deletedAt === null) return toCourse(current);
-
-      await restore(tx, courses, id);
-      const row = defined(await findAny(tx, id));
-      await this.record(tx, id, {
-        event: auditEvent.Restored,
-        description: 'Restored course',
-        old: current,
-        attributes: row,
-      });
-
-      return toCourse(row);
-    });
+    const row = await this.database.transaction((tx) => restoreRecord(tx, this.lifecycle, id));
+    return row ? toCourse(row) : null;
   }
 
   /**
@@ -214,22 +166,8 @@ export class CoursesRepository {
    * refused while anything references it. Returns whether it existed.
    */
   async forceDelete(id: string): Promise<boolean> {
-    return this.database.transaction(async (tx) => {
-      const current = await findAny(tx, id);
-      if (
-        !current ||
-        !(await forceDelete(tx, courses, id, 'The course is still in use and cannot be deleted.'))
-      ) {
-        return false;
-      }
-
-      await this.record(tx, id, {
-        event: auditEvent.ForceDeleted,
-        description: 'Deleted course for good',
-        old: current,
-      });
-      return true;
-    });
+    const row = await this.database.transaction((tx) => forceDeleteRecord(tx, this.lifecycle, id));
+    return row !== undefined;
   }
 
   deactivate(id: string): Promise<Course | null> {
@@ -240,25 +178,10 @@ export class CoursesRepository {
     return this.changeStatus(id, false);
   }
 
-  /** Logs only a real change; deactivating twice keeps the first time. */
   private async changeStatus(id: string, deactivated: boolean): Promise<Course | null> {
-    return this.database.transaction(async (tx) => {
-      const current = await findLive(tx, id);
-      if (!current) return null;
-      if ((current.deactivatedAt !== null) === deactivated) return toCourse(current);
-
-      if (deactivated) await deactivate(tx, courses, id);
-      else await activate(tx, courses, id);
-      const row = defined(await findAny(tx, id));
-
-      await this.record(tx, id, {
-        event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
-        description: deactivated ? 'Deactivated course' : 'Activated course',
-        old: current,
-        attributes: row,
-      });
-
-      return toCourse(row);
-    });
+    const row = await this.database.transaction((tx) =>
+      changeStatus(tx, this.lifecycle, id, deactivated),
+    );
+    return row ? toCourse(row) : null;
   }
 }

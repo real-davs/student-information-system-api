@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
-import type { User } from './users.schema.js';
+import type { User } from './entities/user.entity.js';
 import { AuditService } from '../audit-log/audit.service.js';
 import { userRoles } from '../database/schemas/users/user-roles.js';
 import { users } from '../database/schemas/users/user.js';
@@ -20,18 +20,7 @@ import {
   normalizeEmail,
   rejectDuplicateEmail,
 } from '../lib/utils.js';
-
-export const toUser = (
-  { id, name, email, emailVerifiedAt, deactivatedAt }: typeof users.$inferSelect,
-  roles: RoleEnum[],
-): User => ({
-  id,
-  name,
-  email,
-  emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
-  deactivatedAt: deactivatedAt?.toISOString() ?? null,
-  roles: [...roles].toSorted(),
-});
+import { toUser } from './user.mapper.js';
 
 /** The user's roles, sorted, as the transaction sees them. */
 const rolesIn = async (tx: Transaction, userId: string): Promise<RoleEnum[]> => {

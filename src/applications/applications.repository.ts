@@ -5,7 +5,7 @@ import type { Database } from '../database/database.js';
 import type { Guarded } from '../lib/record-access.js';
 import type { ApplicationListItem } from './applications.list.js';
 import type { Application } from './entities/application.entity.js';
-import { toApplicant } from '../applicants/applicants.repository.js';
+import { toApplicant } from '../applicants/applicant.mapper.js';
 import { AuditService } from '../audit-log/audit.service.js';
 import { applicants } from '../database/schemas/applicants/applicant.js';
 import { applications } from '../database/schemas/applications/application.js';
@@ -23,27 +23,8 @@ import {
   isUniqueViolation,
   rejectReferenced,
 } from '../lib/utils.js';
+import { toApplication } from './application.mapper.js';
 import { requireDraft } from './require-draft.js';
-
-const toApplication = ({
-  id,
-  applicantId,
-  intakeSchoolYear,
-  status,
-  lastCompletedStep,
-  consent,
-  submittedAt,
-}: typeof applications.$inferSelect): Application => {
-  return {
-    id,
-    applicantId,
-    intakeSchoolYear,
-    status,
-    lastCompletedStep,
-    consent,
-    submittedAt: submittedAt?.toISOString() ?? null,
-  };
-};
 
 type CreateApplicationInput = Pick<
   Application,

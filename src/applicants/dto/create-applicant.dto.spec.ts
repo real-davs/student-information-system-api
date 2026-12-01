@@ -34,4 +34,19 @@ describe('applicant DTOs', () => {
     expect(updateApplicantSchema.safeParse({ firstName: 'Ana' }).success).toBe(true);
     expect(updateApplicantSchema.safeParse({}).success).toBe(true);
   });
+
+  it.each(['firstName', 'lastName', 'contactNumber'])('rejects a blank %s', (field) => {
+    for (const blank of ['', '   ']) {
+      expect(createApplicantSchema.safeParse({ ...valid, [field]: blank }).success).toBe(false);
+      expect(updateApplicantSchema.safeParse({ [field]: blank }).success).toBe(false);
+    }
+  });
+
+  it('trims the names and contact number', () => {
+    const padded = { firstName: ' Maria ', lastName: ' Dela Cruz ', contactNumber: ' 09123456789 ' };
+    const trimmed = { firstName: 'Maria', lastName: 'Dela Cruz', contactNumber: '09123456789' };
+
+    expect(createApplicantSchema.parse({ ...valid, ...padded })).toMatchObject(trimmed);
+    expect(updateApplicantSchema.parse(padded)).toEqual(trimmed);
+  });
 });
