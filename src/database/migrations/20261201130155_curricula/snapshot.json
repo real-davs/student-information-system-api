@@ -1,0 +1,1101 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b6fe5a7b-2b4f-45d7-94dd-141a0820fa53",
+  "prevIds": [
+    "8cff3903-1ffe-4601-9930-0b139d8cffff"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "requisite_type"
+      ],
+      "writes": [
+        "s|enum|public.requisite_type",
+        "n|enum|public.requisite_type",
+        "e|enum|public.requisite_type",
+        "n|type|public.requisite_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "subject_category"
+      ],
+      "writes": [
+        "s|enum|public.subject_category",
+        "n|enum|public.subject_category",
+        "e|enum|public.subject_category",
+        "n|type|public.subject_category"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "year_level"
+      ],
+      "writes": [
+        "s|enum|public.year_level",
+        "n|enum|public.year_level",
+        "e|enum|public.year_level",
+        "n|type|public.year_level"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "curriculum_status"
+      ],
+      "writes": [
+        "s|enum|public.curriculum_status",
+        "n|enum|public.curriculum_status",
+        "e|enum|public.curriculum_status",
+        "n|type|public.curriculum_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_subject_type"
+      ],
+      "writes": [
+        "s|enum|public.audit_subject_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "curriculum_requisites"
+      ],
+      "writes": [
+        "s|tbl|public.curriculum_requisites",
+        "n|tbl|public.curriculum_requisites",
+        "e|tbl|public.curriculum_requisites",
+        "n|rel|public.curriculum_requisites",
+        "n|type|public.curriculum_requisites",
+        "n|rel|public.curriculum_requisites_pkey",
+        "n|rel|public.curriculum_requisites_curriculum_subject_id_requisite_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.requisite_type"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "curriculum_subjects"
+      ],
+      "writes": [
+        "s|tbl|public.curriculum_subjects",
+        "n|tbl|public.curriculum_subjects",
+        "e|tbl|public.curriculum_subjects",
+        "n|rel|public.curriculum_subjects",
+        "n|type|public.curriculum_subjects",
+        "n|rel|public.curriculum_subjects_pkey",
+        "n|rel|public.curriculum_subjects_curriculum_id_subject_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.year_level",
+        "n|enum|public.term_kind",
+        "n|enum|public.subject_category"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "curricula"
+      ],
+      "writes": [
+        "s|tbl|public.curricula",
+        "n|tbl|public.curricula",
+        "e|tbl|public.curricula",
+        "n|rel|public.curricula",
+        "n|type|public.curricula",
+        "n|rel|public.curricula_pkey",
+        "n|rel|public.curricula_course_id_intake_school_year_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.curriculum_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "curriculum_requisites",
+        "curriculum_requisites_requisite_id_index"
+      ],
+      "writes": [
+        "s|idx|public.curriculum_requisites_requisite_id_index",
+        "n|idx|public.curriculum_requisites_requisite_id_index",
+        "e|idx|public.curriculum_requisites_requisite_id_index",
+        "n|rel|public.curriculum_requisites_requisite_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.curriculum_requisites",
+        "n|sch|public",
+        "n|col|public.curriculum_requisites.requisite_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "curriculum_subjects",
+        "curriculum_subjects_subject_id_index"
+      ],
+      "writes": [
+        "s|idx|public.curriculum_subjects_subject_id_index",
+        "n|idx|public.curriculum_subjects_subject_id_index",
+        "e|idx|public.curriculum_subjects_subject_id_index",
+        "n|rel|public.curriculum_subjects_subject_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.curriculum_subjects",
+        "n|sch|public",
+        "n|col|public.curriculum_subjects.subject_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curriculum_requisites"
+      ],
+      "writes": [
+        "s|fk|public.curriculum_requisites.curriculum_requisites_TFQRKir4UALN_fkey",
+        "n|fk|public.curriculum_requisites.curriculum_requisites_TFQRKir4UALN_fkey",
+        "e|fk|public.curriculum_requisites.curriculum_requisites_TFQRKir4UALN_fkey",
+        "n|con|public.curriculum_requisites.curriculum_requisites_TFQRKir4UALN_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curriculum_requisites",
+        "n|sch|public",
+        "n|tbl|public.curriculum_subjects",
+        "n|sch|public",
+        "n|col|public.curriculum_requisites.curriculum_subject_id",
+        "n|col|public.curriculum_subjects.id",
+        "e|uniqueness|public.curriculum_subjects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curriculum_requisites"
+      ],
+      "writes": [
+        "s|fk|public.curriculum_requisites.curriculum_requisites_requisite_id_curriculum_subjects_id_fkey",
+        "n|fk|public.curriculum_requisites.curriculum_requisites_requisite_id_curriculum_subjects_id_fkey",
+        "e|fk|public.curriculum_requisites.curriculum_requisites_requisite_id_curriculum_subjects_id_fkey",
+        "n|con|public.curriculum_requisites.curriculum_requisites_requisite_id_curriculum_subjects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curriculum_requisites",
+        "n|sch|public",
+        "n|tbl|public.curriculum_subjects",
+        "n|sch|public",
+        "n|col|public.curriculum_requisites.requisite_id",
+        "n|col|public.curriculum_subjects.id",
+        "e|uniqueness|public.curriculum_subjects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curriculum_subjects"
+      ],
+      "writes": [
+        "s|fk|public.curriculum_subjects.curriculum_subjects_curriculum_id_curricula_id_fkey",
+        "n|fk|public.curriculum_subjects.curriculum_subjects_curriculum_id_curricula_id_fkey",
+        "e|fk|public.curriculum_subjects.curriculum_subjects_curriculum_id_curricula_id_fkey",
+        "n|con|public.curriculum_subjects.curriculum_subjects_curriculum_id_curricula_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curriculum_subjects",
+        "n|sch|public",
+        "n|tbl|public.curricula",
+        "n|sch|public",
+        "n|col|public.curriculum_subjects.curriculum_id",
+        "n|col|public.curricula.id",
+        "e|uniqueness|public.curricula.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curriculum_subjects"
+      ],
+      "writes": [
+        "s|fk|public.curriculum_subjects.curriculum_subjects_subject_id_subjects_id_fkey",
+        "n|fk|public.curriculum_subjects.curriculum_subjects_subject_id_subjects_id_fkey",
+        "e|fk|public.curriculum_subjects.curriculum_subjects_subject_id_subjects_id_fkey",
+        "n|con|public.curriculum_subjects.curriculum_subjects_subject_id_subjects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curriculum_subjects",
+        "n|sch|public",
+        "n|tbl|public.subjects",
+        "n|sch|public",
+        "n|col|public.curriculum_subjects.subject_id",
+        "n|col|public.subjects.id",
+        "e|uniqueness|public.subjects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curricula"
+      ],
+      "writes": [
+        "s|fk|public.curricula.curricula_course_id_courses_id_fkey",
+        "n|fk|public.curricula.curricula_course_id_courses_id_fkey",
+        "e|fk|public.curricula.curricula_course_id_courses_id_fkey",
+        "n|con|public.curricula.curricula_course_id_courses_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curricula",
+        "n|sch|public",
+        "n|tbl|public.courses",
+        "n|sch|public",
+        "n|col|public.curricula.course_id",
+        "n|col|public.courses.id",
+        "e|uniqueness|public.courses.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curricula"
+      ],
+      "writes": [
+        "s|fk|public.curricula.curricula_proposed_by_users_id_fkey",
+        "n|fk|public.curricula.curricula_proposed_by_users_id_fkey",
+        "e|fk|public.curricula.curricula_proposed_by_users_id_fkey",
+        "n|con|public.curricula.curricula_proposed_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curricula",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.curricula.proposed_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "curricula"
+      ],
+      "writes": [
+        "s|fk|public.curricula.curricula_published_by_users_id_fkey",
+        "n|fk|public.curricula.curricula_published_by_users_id_fkey",
+        "e|fk|public.curricula.curricula_published_by_users_id_fkey",
+        "n|con|public.curricula.curricula_published_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.curricula",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.curricula.published_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "curriculum_requisites",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "curriculum_subjects",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "curricula",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "requisite_type",
+        "values": [
+          "prerequisite",
+          "corequisite"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "subject_category",
+        "values": [
+          "general-education",
+          "major"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "year_level",
+        "values": [
+          "first",
+          "second",
+          "third",
+          "fourth",
+          "fifth"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "curriculum_status",
+        "values": [
+          "draft",
+          "proposed",
+          "published"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_subject_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "requisite_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "type",
+        "type": "requisite_type",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "curriculum_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "subject_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "year_level",
+        "type": "year_level",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "term",
+        "type": "term_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "category",
+        "type": "subject_category",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "course_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "intake_school_year",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "status",
+        "type": "curriculum_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'draft'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "proposed_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "published_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "published_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_requisites_requisite_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "requisite_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "curriculum_subjects_subject_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "subject_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_requisites_TFQRKir4UALN_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "curriculum_subject_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "curriculum_subjects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_requisites_requisite_id_curriculum_subjects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "requisite_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "curriculum_subjects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "curriculum_subjects_curriculum_id_curricula_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "curriculum_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "curricula",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "curriculum_subjects_subject_id_subjects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "subject_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "subjects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "curricula_course_id_courses_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "course_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "courses",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "curricula_proposed_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "proposed_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "curricula_published_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "published_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_requisites_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "curriculum_subjects_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "curricula_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_requisites_curriculum_subject_id_requisite_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "curriculum_subject_id",
+          "requisite_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_subjects",
+        "name": "curriculum_subjects_curriculum_id_subject_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "curriculum_id",
+          "subject_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "curricula_course_id_intake_school_year_key",
+        "nameExplicit": true,
+        "columns": [
+          "course_id",
+          "intake_school_year"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curriculum_requisites",
+        "name": "curriculum_requisites_not_self_check",
+        "value": "\"curriculum_subject_id\" <> \"requisite_id\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "curricula",
+        "name": "curricula_intake_school_year_check",
+        "value": "\"intake_school_year\" between 2000 and 2100",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"audit_subject_type\"]",
+      "set": {
+        "values": [
+          "user",
+          "applicant",
+          "application",
+          "application-document",
+          "department",
+          "course",
+          "subject",
+          "term",
+          "curriculum",
+          "curriculum-subject",
+          "curriculum-requisite"
+        ]
+      }
+    }
+  ]
+}
