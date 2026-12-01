@@ -321,4 +321,4 @@ tests/                 # End-to-end and concurrency tests
 
 ## License
 
-This is a private, unlicensed project (`UNLICENSED`).
+Copyright (c) 2026 Davis Tumbaga. All rights reserved. This project is not open source (`UNLICENSED`). See [LICENSE](LICENSE).
