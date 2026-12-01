@@ -22,11 +22,9 @@ export const owns = (user: User | null, access: RecordAccess) => user?.id === ac
 
 /**
  * The actions that also come as an `Own` permission. Only admins delete
- * applicant profiles, so there's no `applicants.delete` here.
+ * applicant profiles and applications, so their `delete` isn't here.
  */
-export type OwnableAction =
-  | `${OwnedResource}.${'view' | 'update'}`
-  | `${Exclude<OwnedResource, 'applicants'>}.delete`;
+export type OwnableAction = `${OwnedResource}.${'view' | 'update'}` | 'applicationDocuments.delete';
 
 /** Whether the caller may do it to some record: anyone's, or their own. */
 export const canSome = (user: User | null, action: OwnableAction) =>

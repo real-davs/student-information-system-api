@@ -32,7 +32,7 @@ const matrix = {
     admin: ['view', 'update', 'delete', 'restore', 'forceDelete'],
   },
   applications: {
-    applicant: ['viewOwn', 'createOwn', 'updateOwn', 'deleteOwn', 'submitOwn'],
+    applicant: ['viewOwn', 'createOwn', 'updateOwn', 'submitOwn'],
     registrar: ['view', 'create', 'startReview'],
     admin: ['view', 'update', 'startReview', 'delete', 'restore', 'forceDelete'],
   },

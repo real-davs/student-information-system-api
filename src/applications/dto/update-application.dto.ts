@@ -1,12 +1,6 @@
 import z from 'zod';
-import { application } from '../entities/application.entity.js';
+import { applicationFields } from './application-fields.js';
 
-export const updateApplicationSchema = application
-  .pick({
-    intakeSchoolYear: true,
-    lastCompletedStep: true,
-    consent: true,
-  })
-  .partial();
+export const updateApplicationSchema = z.object(applicationFields).partial();
 
 export type UpdateApplicationDto = z.infer<typeof updateApplicationSchema>;

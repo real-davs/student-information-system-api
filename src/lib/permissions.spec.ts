@@ -11,7 +11,7 @@ const grants = (byResource: Record<string, string>) =>
 const expected: Record<RoleEnum, string[]> = {
   applicant: grants({
     applicants: 'viewOwn createOwn updateOwn',
-    applications: 'viewOwn createOwn updateOwn deleteOwn submitOwn',
+    applications: 'viewOwn createOwn updateOwn submitOwn',
     applicationDocuments: 'viewOwn createOwn updateOwn deleteOwn replaceOwn',
     courses: 'viewActive',
   }),

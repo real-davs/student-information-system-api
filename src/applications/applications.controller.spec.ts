@@ -38,9 +38,10 @@ describe('ApplicationsController', () => {
   });
 
   it('delegates findOne with the id', async () => {
-    await controller.findOne('a1');
+    const query = { include: [] };
+    await controller.findOne('a1', query);
 
-    expect(service.findOne).toHaveBeenCalledWith('a1');
+    expect(service.findOne).toHaveBeenCalledWith('a1', query);
   });
 
   it('delegates update with the id and body', async () => {

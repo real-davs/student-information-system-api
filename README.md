@@ -244,7 +244,7 @@ All paths are relative to the base URL. The Swagger UI documents request and res
 | `/me`, `/auth/user`                                           | The signed-in user and their permissions |
 | `/users`                                                      | User management, roles and activation    |
 | `/applicants`                                                 | Applicant profiles                       |
-| `/applications`                                               | Applications, submission and status      |
+| `/applications`                                               | Applications, submission and review      |
 | `/application/documents`                                      | Application documents and downloads      |
 | `/departments`                                                | Departments and logos                    |
 | `/courses`                                                    | Courses                                  |
@@ -255,8 +255,8 @@ All paths are relative to the base URL. The Swagger UI documents request and res
 ### API conventions
 
 - **Data format:** JSON keys are camelCase, IDs are UUID strings (audit log IDs are the exception) and dates are UTC ISO 8601 strings.
-- **Lists:** paginated lists return `{ "data": [], "meta": { "page", "perPage", "total", "lastPage" } }`. They accept `page`, `perPage` (default 15, maximum 100) and `sort` (prefix with `-` for descending). Supported `filter[...]` and `include` values vary by route, and unsupported values return a 400.
-- **Validation errors:** invalid input returns a 400. `message` lists the errors, and `errors` groups them by field.
+- **Lists:** paginated lists return `{ "data": [], "meta": { "page", "perPage", "total", "lastPage" } }`. They accept `page`, `perPage` (default 15, maximum 100) and `sort` (prefix with `-` for descending). Supported `filter[...]` and `include` values vary by route, and unsupported values return a 422.
+- **Validation errors:** invalid input returns a 422 with `"message": "Validation failed"` and an `errors` list of `{ "path", "message" }`. A request that can't be read, such as malformed JSON or a missing upload file, returns a 400, as does an invalid or expired email link.
 - **Conflicts:** business rule violations, duplicates and other state conflicts return a 409. Business rule violations also include a stable `rule` code. Use that code in clients instead of the message text.
 - **Authorization:** routes are denied by default. Applicants can access only their own records.
 - **Sessions:** a session ends after 8 hours, or after 30 minutes without activity.

@@ -2,11 +2,11 @@ import { Authenticate } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
-import type { ListQuery } from '../lib/list-query.js';
+import type { ListQuery, ShowQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
 import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
 import { ApplicationPolicy } from './application.policy.js';
-import { applicationListItem, applicationsList } from './applications.list.js';
+import { applicationDetail, applicationsList } from './applications.list.js';
 import { ApplicationsService } from './applications.service.js';
 import {
   type ChangeApplicationStatusDto,
@@ -16,6 +16,10 @@ import {
   type CreateApplicationDto,
   createApplicationSchema,
 } from './dto/create-application.dto.js';
+import {
+  type SubmitApplicationDto,
+  submitApplicationSchema,
+} from './dto/submit-application.dto.js';
 import {
   type UpdateApplicationDto,
   updateApplicationSchema,
@@ -29,7 +33,8 @@ export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
 
   @ApiCreatedResponse({ standardSchema: application })
-  @ApiRuleViolations(ruleCode.ApplicantProfileMissing)
+  @ApiValidationError()
+  @ApiRuleViolations(ruleCode.ApplicantProfileMissing, ruleCode.RecordDeactivated)
   @Post()
   @Can(ApplicationPolicy, 'create')
   create(
@@ -39,7 +44,7 @@ export class ApplicationsController {
     return this.applicationsService.create(createApplicationDto);
   }
 
-  @ApiOkResponse({ standardSchema: paginated(applicationListItem) })
+  @ApiOkResponse({ standardSchema: paginated(applicationDetail) })
   @ApiValidationError()
   @Get()
   @Can(ApplicationPolicy, 'read')
@@ -47,15 +52,20 @@ export class ApplicationsController {
     return this.applicationsService.findAll(query);
   }
 
-  @ApiOkResponse({ standardSchema: application })
+  @ApiOkResponse({ standardSchema: applicationDetail })
+  @ApiValidationError()
   @Get(':id')
   @Can(ApplicationPolicy, 'read')
-  findOne(@Param('id') id: string) {
-    return this.applicationsService.findOne(id);
+  findOne(
+    @Param('id') id: string,
+    @Query({ schema: applicationsList.showSchema }) query: ShowQuery,
+  ) {
+    return this.applicationsService.findOne(id, query);
   }
 
   @ApiOkResponse({ standardSchema: application })
-  @ApiRuleViolations(ruleCode.ApplicationNotDraft)
+  @ApiValidationError()
+  @ApiRuleViolations(ruleCode.ApplicationNotDraft, ruleCode.RecordDeactivated)
   @Patch(':id')
   @Can(ApplicationPolicy, 'change')
   update(
@@ -67,19 +77,34 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse({ standardSchema: application })
+  @ApiValidationError()
   @ApiRuleViolations(
     ruleCode.ApplicationNotDraft,
-    ruleCode.ConsentRequired,
+    ruleCode.RecordDeactivated,
     ruleCode.ApplicantProfileMissing,
   )
   @Post(':id/submit')
   @HttpCode(200)
-  @Can(ApplicationPolicy, 'create')
-  submit(@Param('id') id: string) {
+  @Can(ApplicationPolicy, 'submitSome')
+  // The body is only the consent, which the schema requires: nothing to pass on.
+  submit(
+    @Param('id') id: string,
+    @Body({ schema: submitApplicationSchema }) _consent: SubmitApplicationDto,
+  ) {
     return this.applicationsService.submit(id);
   }
 
   @ApiOkResponse({ standardSchema: application })
+  @ApiRuleViolations(ruleCode.ApplicationNotSubmitted)
+  @Post(':id/start-review')
+  @HttpCode(200)
+  @Can(ApplicationPolicy, 'review')
+  startReview(@Param('id') id: string) {
+    return this.applicationsService.startReview(id);
+  }
+
+  @ApiOkResponse({ standardSchema: application })
+  @ApiValidationError()
   @ApiRuleViolations(ruleCode.ApplicationNotSubmitted)
   @Patch(':id/status')
   @Can(ApplicationPolicy, 'review')
@@ -92,10 +117,25 @@ export class ApplicationsController {
   }
 
   @ApiOkResponse()
-  @ApiRuleViolations(ruleCode.ApplicationNotDraft)
   @Delete(':id')
-  @Can(ApplicationPolicy, 'change')
+  @Can(ApplicationPolicy, 'delete')
   remove(@Param('id') id: string) {
     return this.applicationsService.remove(id);
+  }
+
+  @ApiOkResponse({ standardSchema: application })
+  @Post(':id/restore')
+  @HttpCode(200)
+  @Can(ApplicationPolicy, 'restore')
+  restore(@Param('id') id: string) {
+    return this.applicationsService.restore(id);
+  }
+
+  @ApiOkResponse()
+  @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @Delete(':id/force')
+  @Can(ApplicationPolicy, 'forceDelete')
+  forceDelete(@Param('id') id: string) {
+    return this.applicationsService.forceDelete(id);
   }
 }

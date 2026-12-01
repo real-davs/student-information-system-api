@@ -13,13 +13,16 @@ export type ListFilter<V = unknown> = {
   schema: z.ZodType<V>;
   // Method syntax, so a ListFilter<string> is also a ListFilter<unknown>.
   where(value: V): SQL | undefined;
+  /** Who may use it, when not everyone who may list. */
+  allowed?: ((user: User) => boolean) | undefined;
 };
 
 /** Keeps the value type of a filter's schema and condition in step. */
 export const filterBy = <V>(
   schema: z.ZodType<V>,
   where: (value: V) => SQL | undefined,
-): ListFilter<V> => ({ schema, where });
+  allowed?: (user: User) => boolean,
+): ListFilter<V> => ({ schema, where, allowed });
 
 type ListSpec<Include extends string> = {
   /** Sortable keys and the column each sorts by. */
@@ -58,6 +61,9 @@ export type ListWindow<Include extends string = string> = {
   include: ReadonlySet<Include>;
 };
 
+/** The query string of a show route, after validation. */
+export type ShowQuery = { include: string[] };
+
 export type Page<T> = {
   data: T[];
   meta: { page: number; perPage: number; total: number; lastPage: number };
@@ -70,6 +76,9 @@ export type Page<T> = {
  */
 const orderBy = (column: SQLWrapper, descending: boolean): SQL =>
   descending ? sql`${desc(column)} nulls last` : sql`${asc(column)} nulls first`;
+
+const parseInclude = (raw: string | undefined): string[] =>
+  raw ? [...new Set(raw.split(','))] : [];
 
 const parseSort = (raw: string): SortTerm[] =>
   raw.split(',').map((term) => ({
@@ -105,8 +114,25 @@ const allowList = (allowed: string[]) =>
  */
 export function defineList<Include extends string = never>(spec: ListSpec<Include>) {
   const filters = spec.filter ?? {};
-  const includes: Record<string, (user: User) => boolean> = spec.include ?? {};
-  const isInclude = (name: string): name is Include => Object.hasOwn(includes, name);
+  // A Map, so a name finds only a declared include, never an inherited method.
+  const includes = new Map<string, (user: User) => boolean>(
+    Object.entries<(user: User) => boolean>(spec.include ?? {}),
+  );
+  const includeNames = [...includes.keys()];
+  const isInclude = (name: string): name is Include => includes.has(name);
+  const includeParam = allowList(includeNames).describe(
+    `Comma-separated: ${includeNames.join(', ') || 'none'}.`,
+  );
+
+  const mayInclude = (name: string, user: User) => {
+    const allowed = includes.get(name);
+    return typeof allowed === 'function' && allowed(user);
+  };
+
+  const refusedIncludes = (names: string[], user: User) =>
+    names
+      .filter((name) => !mayInclude(name, user))
+      .map((name) => ({ message: `"${name}" isn't allowed here`, path: ['include'] }));
 
   const schema = z
     .object({
@@ -115,9 +141,7 @@ export function defineList<Include extends string = never>(spec: ListSpec<Includ
       sort: allowList(Object.keys(spec.sort)).describe(
         `Comma-separated, "-" first for descending: ${Object.keys(spec.sort).join(', ')}. Default ${spec.defaultSort}.`,
       ),
-      include: allowList(Object.keys(includes)).describe(
-        `Comma-separated: ${Object.keys(includes).join(', ') || 'none'}.`,
-      ),
+      include: includeParam,
       ...Object.fromEntries(
         Object.entries(filters).map(([key, entry]) => [`filter[${key}]`, entry.schema.optional()]),
       ),
@@ -128,7 +152,7 @@ export function defineList<Include extends string = never>(spec: ListSpec<Includ
       page,
       perPage,
       sort: parseSort(sort ?? spec.defaultSort),
-      include: include ? [...new Set(include.split(','))] : [],
+      include: parseInclude(include),
       filter: Object.fromEntries(
         Object.entries(rest)
           .filter(([, value]) => value !== undefined)
@@ -145,12 +169,10 @@ export function defineList<Include extends string = never>(spec: ListSpec<Includ
     const trashed = trashedMode.optional().parse(rawTrashed);
 
     const refused = [
-      ...query.include
-        .filter((name) => !includes[name]?.(user))
-        .map((name) => ({
-          message: `"${name}" isn't allowed here`,
-          path: ['include'],
-        })),
+      ...refusedIncludes(query.include, user),
+      ...Object.keys(filter)
+        .filter((key) => filters[key]?.allowed?.(user) === false)
+        .map((key) => ({ message: 'Not allowed here', path: [`filter[${key}]`] })),
       ...(trashed && !spec.trashed?.allowed(user)
         ? [{ message: 'Not allowed here', path: ['filter[trashed]'] }]
         : []),
@@ -172,7 +194,21 @@ export function defineList<Include extends string = never>(spec: ListSpec<Includ
     };
   };
 
-  return { schema, window };
+  /** A show route accepts the list's includes, and nothing else. */
+  const showSchema = z
+    .object({ include: includeParam })
+    .strict()
+    .transform(({ include }): ShowQuery => ({ include: parseInclude(include) }));
+
+  /** The includes of a show request, refused as on the list. */
+  const showIncludes = (query: ShowQuery, user: User): ReadonlySet<Include> => {
+    const refused = refusedIncludes(query.include, user);
+    if (refused.length) throw validationException(refused);
+
+    return new Set(query.include.filter(isInclude));
+  };
+
+  return { schema, window, showSchema, showIncludes };
 }
 
 export const offsetOf = ({ page, perPage }: Pick<ListWindow, 'page' | 'perPage'>) =>

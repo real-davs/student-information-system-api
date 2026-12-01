@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../src/database/database.js';
 import type { ApplicationStatusEnum } from '../../src/lib/enums/application-status.js';
@@ -8,6 +9,7 @@ import { departments } from '../../src/database/schemas/catalog/department.js';
 import { subjects } from '../../src/database/schemas/catalog/subject.js';
 import { teachers } from '../../src/database/schemas/catalog/teacher.js';
 import { users } from '../../src/database/schemas/users/user.js';
+import { defined } from '../../src/lib/utils.js';
 
 /** Rows that records need before they can exist. Each returns the new id. */
 export const seedUser = async (database: Database) => {
@@ -37,22 +39,31 @@ export const seedApplicant = async (database: Database, userId?: string) => {
   return id;
 };
 
+/** For a new course or `courseId`, created by the applicant's own account. */
 export const seedApplication = async (
   database: Database,
   applicantId: string,
   {
     status = 'draft',
     intakeSchoolYear = 2027,
-  }: { status?: ApplicationStatusEnum; intakeSchoolYear?: number } = {},
+    courseId,
+  }: { status?: ApplicationStatusEnum; intakeSchoolYear?: number; courseId?: string } = {},
 ) => {
   const id = randomUUID();
+  const [applicant] = await database
+    .select({ userId: applicants.userId })
+    .from(applicants)
+    .where(eq(applicants.id, applicantId));
+  const submittedAt = status === 'draft' ? null : new Date();
   await database.insert(applications).values({
     id,
     applicantId,
+    courseId: courseId ?? (await seedCourse(database)),
     intakeSchoolYear,
     status,
-    consent: true,
-    submittedAt: status === 'draft' ? null : new Date(),
+    createdBy: defined(applicant).userId,
+    submittedAt,
+    consentGivenAt: submittedAt,
   });
   return id;
 };

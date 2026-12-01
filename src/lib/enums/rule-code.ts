@@ -12,7 +12,6 @@ export const ruleCode = {
   ApplicationNotSubmitted: 'application-not-submitted',
   ApplicationDecided: 'application-decided',
   ReplacementNotAllowed: 'replacement-not-allowed',
-  ConsentRequired: 'consent-required',
   // Decisions
   AlreadyAdmitted: 'already-admitted',
   AlreadyWaitlisted: 'already-waitlisted',

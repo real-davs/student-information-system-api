@@ -14,6 +14,7 @@ import { UserRolesService } from '../src/users/roles/user-roles.service.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
 import { everything } from './helpers/list.js';
+import { seedCourse } from './helpers/seed.js';
 import { createTestDatabase } from './helpers/test-database.js';
 
 const RECORD_ROUTES = ['applicants', 'applications', 'application/documents'];
@@ -33,12 +34,14 @@ describe('Authorization (e2e)', () => {
   /** The authorization module reports routes without a check as errors. */
   const problems: string[] = [];
   let app: NestExpressApplication;
+  let courseId: string;
 
   const storageRoot = mkdtempSync(join(tmpdir(), 'uploads-'));
 
   beforeAll(async () => {
     vi.stubEnv('STORAGE_ROOT', storageRoot);
     const { database } = await createTestDatabase();
+    courseId = await seedCourse(database);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getDrizzleToken())
       .useValue(database)
@@ -130,7 +133,10 @@ describe('Authorization (e2e)', () => {
     email,
     contactNumber: '09123456789',
   });
-  const draft = { intakeSchoolYear: 2027, lastCompletedStep: 1, consent: true };
+  const draft = () => ({ courseId, intakeSchoolYear: 2027, lastCompletedStep: 1 });
+
+  const submit = (applicationId: string, token: string) =>
+    call('post', `applications/${applicationId}/submit`, token).send({ consent: true });
 
   const upload = (token: string, applicationId: string) =>
     call('post', 'application/documents', token)
@@ -143,7 +149,7 @@ describe('Authorization (e2e)', () => {
   const applicantWithDraft = async (email: string) => {
     const user = await account(email);
     const created = await call('post', 'applicants', user.token).send(profile(email)).expect(201);
-    const application = await call('post', 'applications', user.token).send(draft).expect(201);
+    const application = await call('post', 'applications', user.token).send(draft()).expect(201);
 
     return {
       ...user,
@@ -172,10 +178,13 @@ describe('Authorization (e2e)', () => {
           // A document update has required fields, which are checked first.
           expect([400, 404, 422]).toContain(response.status);
         });
-      // Only admins delete profiles, so the route refuses before looking one up.
-      await call('delete', path, juan.token).expect(path.startsWith('applicants/') ? 403 : 404);
+      // Only admins delete profiles and applications, so the route refuses
+      // before looking one up.
+      await call('delete', path, juan.token).expect(
+        path.startsWith('application/documents/') ? 404 : 403,
+      );
     }
-    await call('post', `applications/${maria.applicationId}/submit`, juan.token).expect(404);
+    await submit(maria.applicationId, juan.token).expect(404);
 
     for (const path of RECORD_ROUTES) {
       const response = await call('get', path, juan.token).expect(200);
@@ -225,7 +234,7 @@ describe('Authorization (e2e)', () => {
   it('takes owners and status from the server, not the request', async () => {
     const ana = await account('ana@example.com');
 
-    await call('post', 'applications', ana.token).send(draft).expect(409, {
+    await call('post', 'applications', ana.token).send(draft()).expect(409, {
       statusCode: 409,
       error: 'Conflict',
       message: 'Create your applicant profile first.',
@@ -238,7 +247,11 @@ describe('Authorization (e2e)', () => {
     await call('post', 'applicants', ana.token).send(profile('ana.second@example.com')).expect(409);
 
     const drafted = await call('post', 'applications', ana.token)
-      .send({ ...draft, status: 'admitted', applicantId: 'someone-else' })
+      .send({
+        ...draft(),
+        status: 'admitted',
+        applicantId: '00000000-0000-4000-8000-000000000000',
+      })
       .expect(201);
     const body: unknown = drafted.body;
     expect(body).toMatchObject({
@@ -250,7 +263,7 @@ describe('Authorization (e2e)', () => {
       .send({ status: 'admitted' })
       .expect(200, drafted.body);
     // A duplicate is a plain 409, with no rule code.
-    const duplicate = await call('post', 'applications', ana.token).send(draft).expect(409);
+    const duplicate = await call('post', 'applications', ana.token).send(draft()).expect(409);
     expect(duplicate.body).not.toHaveProperty('rule');
     await call('patch', 'applicants/' + idOf(created), ana.token)
       .send({ email: 'maria@example.com' })
@@ -268,29 +281,36 @@ describe('Authorization (e2e)', () => {
     const attached = await upload(lea.token, lea.applicationId).expect(201);
     const document = `application/documents/${idOf(attached)}`;
 
-    // Children have to go first.
-    await call('delete', application, lea.token).expect(409);
-    // Not even her own open profile.
+    // Not even her own draft, or her own open profile.
+    await call('delete', application, lea.token).expect(403);
     await call('delete', applicant, lea.token).expect(403);
 
-    // A registrar reads drafts, but changes, creates and submits nothing.
+    // A registrar reads drafts, but changes, deletes and submits nothing.
     for (const path of [applicant, application, document]) {
       await call('get', path, registrar.token).expect(200);
       await call('delete', path, registrar.token).expect(403);
     }
-    await call('post', `${application}/submit`, registrar.token).expect(403);
+    await submit(lea.applicationId, registrar.token).expect(403);
+    await call('post', `${application}/start-review`, registrar.token)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-submitted'));
     await call('patch', status, registrar.token)
       .send({ status: 'admitted' })
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-submitted'));
     await call('patch', status, lea.token).send({ status: 'admitted' }).expect(403);
 
-    const submitted = await call('post', `${application}/submit`, lea.token).expect(200);
+    // Submitting without consent is refused.
+    for (const body of [{}, { consent: false }]) {
+      await call('post', `${application}/submit`, lea.token).send(body).expect(422);
+    }
+    const submitted = await submit(lea.applicationId, lea.token).expect(200);
     expect(submitted.body).toMatchObject({
       status: 'submitted',
       submittedAt: expect.any(String) as unknown,
+      consentGivenAt: expect.any(String) as unknown,
     });
-    await call('post', `${application}/submit`, lea.token)
+    await submit(lea.applicationId, lea.token)
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-draft'));
     await call('patch', applicant, lea.token).send({ firstName: 'Lea' }).expect(403);
@@ -298,26 +318,45 @@ describe('Authorization (e2e)', () => {
     for (const path of [applicant, application, document]) {
       await call('delete', path, lea.token).expect(403);
     }
-    await call('patch', application, lea.token).send({ lastCompletedStep: 4 }).expect(403);
+    await call('patch', application, lea.token)
+      .send({ lastCompletedStep: 4 })
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-draft'));
     await call('patch', applicant, lea.token).send({ firstName: 'Leah' }).expect(403);
 
-    await call('patch', status, registrar.token).send({ status: 'draft' }).expect(422);
-    await call('patch', status, registrar.token).send({ status: 'under-review' }).expect(200);
+    for (const refused of ['draft', 'under-review']) {
+      await call('patch', status, registrar.token).send({ status: refused }).expect(422);
+    }
+    await call('post', `${application}/start-review`, registrar.token)
+      .expect(200)
+      .expect(({ body }) => expect(body).toHaveProperty('status', 'under-review'));
 
     // Staff roles don't let her review herself.
     for (const staff of ['registrar', 'admin'] as const) {
       await roles.grant(lea.id, staff);
     }
+    await call('post', `${application}/start-review`, lea.token).expect(403);
     await call('patch', status, lea.token).send({ status: 'admitted' }).expect(403);
     await call('patch', status, registrar.token).send({ status: 'admitted' }).expect(200);
 
     // As an admin she may now edit and delete what was locked.
     await call('delete', document, lea.token).expect(200);
     await call('delete', application, lea.token).expect(200);
+    await call('get', application, lea.token).expect(404);
+    await call('get', 'applications?filter[trashed]=only', lea.token)
+      .expect(200)
+      .expect(({ body }) => expect(body).toHaveProperty(['meta', 'total'], 1));
+    await call('post', `${application}/restore`, lea.token).expect(200);
+    await call('delete', `${application}/force`, lea.token)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'record-not-deleted'));
+    await call('delete', application, lea.token).expect(200);
+    // The profile can't go for good while the deleted application exists.
+    await call('delete', `${application}/force`, lea.token).expect(200);
     await call('delete', applicant, lea.token).expect(200);
     await call('get', applicant, lea.token).expect(404);
     await call('post', 'applications', lea.token)
-      .send(draft)
+      .send(draft())
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'applicant-profile-missing'));
     await call('post', `${applicant}/restore`, lea.token).expect(200);
@@ -326,6 +365,58 @@ describe('Authorization (e2e)', () => {
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'record-not-deleted'));
     await call('delete', applicant, lea.token).expect(200);
     await call('delete', `${applicant}/force`, lea.token).expect(200);
+  });
+
+  it('lets a registrar draft for an applicant, who then submits', async () => {
+    const nina = await account('nina@example.com');
+    const created = await call('post', 'applicants', nina.token)
+      .send(profile('nina@example.com'))
+      .expect(201);
+    const registrar = await account('drafting@example.com');
+    const roles = app.get(UserRolesService);
+    await roles.grant(registrar.id, 'registrar');
+    await roles.revoke(registrar.id, 'applicant');
+    const body = { ...draft(), applicantId: idOf(created) };
+
+    await call('post', 'applications', registrar.token).send(draft()).expect(422);
+    await call('post', 'applications', registrar.token)
+      .send({ ...body, applicantId: '00000000-0000-4000-8000-000000000000' })
+      .expect(404);
+    await call('post', 'applications', registrar.token)
+      .send({ ...body, consent: true })
+      .expect(422);
+    const drafted = await call('post', 'applications', registrar.token).send(body).expect(201);
+    expect(drafted.body).toMatchObject({
+      applicantId: idOf(created),
+      createdBy: registrar.id,
+      consentGivenAt: null,
+    });
+    const path = `applications/${idOf(drafted)}`;
+
+    await submit(idOf(drafted), registrar.token).expect(403);
+    await call('patch', path, registrar.token).send({ lastCompletedStep: 2 }).expect(403);
+
+    await call('patch', path, nina.token).send({ lastCompletedStep: 2 }).expect(200);
+    await call('get', `${path}?include=applicant,course`, nina.token)
+      .expect(200)
+      .expect(({ body: shown }) =>
+        expect(shown).toMatchObject({
+          status: 'draft',
+          lastCompletedStep: 2,
+          documentsCount: 0,
+          verifiedDocumentsCount: 0,
+          applicant: { id: idOf(created) },
+          course: { id: courseId },
+        }),
+      );
+    // A search could reveal whether a name exists.
+    await call('get', 'applications?filter[search]=maria', nina.token).expect(422);
+    await call('get', 'applications?filter[search]=maria', registrar.token).expect(200);
+    await call('get', `${path}?include=colour`, nina.token).expect(422);
+    await submit(idOf(drafted), nina.token).expect(200);
+    await call('get', path, nina.token)
+      .expect(200)
+      .expect(({ body: shown }) => expect(shown).toHaveProperty('status', 'submitted'));
   });
 
   it('leaves no file behind when an upload is refused', async () => {
@@ -341,7 +432,7 @@ describe('Authorization (e2e)', () => {
     await upload(rita.token, other.applicationId).expect(404);
     await upload(rita.token, '00000000-0000-4000-8000-000000000000').expect(404);
     await upload(rita.token, 'not-an-id').expect(422);
-    await call('post', `applications/${rita.applicationId}/submit`, rita.token).expect(200);
+    await submit(rita.applicationId, rita.token).expect(200);
     await upload(rita.token, rita.applicationId).expect(403);
 
     // The interceptor removes files for refused input just after responding.
@@ -426,7 +517,7 @@ describe('Authorization (e2e)', () => {
     const maria = await applicantWithDraft('history@example.com');
     const document = await upload(maria.token, maria.applicationId).expect(201);
     await call('delete', `application/documents/${idOf(document)}`, maria.token).expect(200);
-    await call('post', `applications/${maria.applicationId}/submit`, maria.token).expect(200);
+    await submit(maria.applicationId, maria.token).expect(200);
     const registrar = await account('auditor@example.com');
     await app.get(UserRolesService).grant(registrar.id, 'registrar');
 
