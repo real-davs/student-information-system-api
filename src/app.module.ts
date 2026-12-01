@@ -22,6 +22,7 @@ import databaseConfig from './config/database.js';
 import mailConfig, { createMailTransport, type MailConfig } from './config/mail.js';
 import storageConfig from './config/storage.js';
 import { CoursesModule } from './courses/courses.module.js';
+import { CurriculaModule } from './curricula/curricula.module.js';
 import { DepartmentsModule } from './departments/departments.module.js';
 import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
@@ -120,6 +121,7 @@ import { UsersModule } from './users/users.module.js';
     CoursesModule,
     SubjectsModule,
     TermsModule,
+    CurriculaModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

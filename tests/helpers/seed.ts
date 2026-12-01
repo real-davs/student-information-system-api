@@ -3,6 +3,9 @@ import type { Database } from '../../src/database/database.js';
 import type { ApplicationStatusEnum } from '../../src/lib/enums/application-status.js';
 import { applicants } from '../../src/database/schemas/applicants/applicant.js';
 import { applications } from '../../src/database/schemas/applications/application.js';
+import { courses } from '../../src/database/schemas/catalog/course.js';
+import { departments } from '../../src/database/schemas/catalog/department.js';
+import { subjects } from '../../src/database/schemas/catalog/subject.js';
 import { users } from '../../src/database/schemas/users/user.js';
 
 /** Rows that records need before they can exist. Each returns the new id. */
@@ -49,6 +52,47 @@ export const seedApplication = async (
     status,
     consent: true,
     submittedAt: status === 'draft' ? null : new Date(),
+  });
+  return id;
+};
+
+/** A department with a unique code. */
+export const seedDepartment = async (database: Database) => {
+  const id = randomUUID();
+  await database.insert(departments).values({ id, code: `D-${id}`, name: `Department ${id}` });
+  return id;
+};
+
+/** A course in a new department, or in `departmentId`. */
+export const seedCourse = async (
+  database: Database,
+  { departmentId, deactivated = false }: { departmentId?: string; deactivated?: boolean } = {},
+) => {
+  const id = randomUUID();
+  await database.insert(courses).values({
+    id,
+    departmentId: departmentId ?? (await seedDepartment(database)),
+    code: `C-${id}`,
+    name: `Course ${id}`,
+    deactivatedAt: deactivated ? new Date() : null,
+  });
+  return id;
+};
+
+/** A shared 3-unit lecture subject; `code` defaults to a unique one. */
+export const seedSubject = async (
+  database: Database,
+  { code, deactivated = false }: { code?: string; deactivated?: boolean } = {},
+) => {
+  const id = randomUUID();
+  await database.insert(subjects).values({
+    id,
+    code: code ?? `S-${id}`,
+    title: `Subject ${code ?? id}`,
+    lectureUnits: 3,
+    laboratoryUnits: 0,
+    units: 3,
+    deactivatedAt: deactivated ? new Date() : null,
   });
   return id;
 };
