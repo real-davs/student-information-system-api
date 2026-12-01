@@ -41,6 +41,6 @@ Each feature has its own folder and module under `src/`, such as `src/courses/`:
 - `entities/<name>.entity.ts`: the Zod schema of the resource as the API returns it. `dto/`: request schemas.
 - A sub-feature with its own files gets a subfolder, such as `src/users/roles/` or `src/auth/password-reset/`.
 
-Drizzle tables are in `src/database/schemas/`, and shared helpers in `src/lib/`. Catalog records (departments, courses, subjects) share their delete, restore and activation writes through `src/lib/catalog-lifecycle.ts`.
+Drizzle tables are in `src/database/schemas/`, and shared helpers in `src/lib/`. Catalog records (departments, courses, subjects, requirements) share their delete, restore and activation writes through `src/lib/catalog-lifecycle.ts`.
 
 This project is ESM: relative imports end in `.js`, and `__dirname` doesn't exist (use `import.meta.dirname`).
