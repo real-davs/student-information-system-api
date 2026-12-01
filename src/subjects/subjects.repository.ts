@@ -21,33 +21,10 @@ import {
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { defined, hasChanges, isUniqueViolation, type Patch } from '../lib/utils.js';
 import { validationException } from '../lib/validation-errors.js';
+import { toSubject } from './subject.mapper.js';
 import { NO_UNITS_MESSAGE, toTenths, totalUnits } from './units.js';
 
 type Row = typeof subjects.$inferSelect;
-
-export const toSubject = ({
-  id,
-  departmentId,
-  code,
-  title,
-  lectureUnits,
-  laboratoryUnits,
-  units,
-  countsTowardLoad,
-  deactivatedAt,
-  deletedAt,
-}: Row): Subject => ({
-  id,
-  departmentId,
-  code,
-  title,
-  lectureUnits,
-  laboratoryUnits,
-  units,
-  countsTowardLoad,
-  deactivatedAt: deactivatedAt?.toISOString() ?? null,
-  deletedAt: deletedAt?.toISOString() ?? null,
-});
 
 export type CreateSubjectInput = Pick<
   Subject,

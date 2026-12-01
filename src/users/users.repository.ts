@@ -20,18 +20,7 @@ import {
   normalizeEmail,
   rejectDuplicateEmail,
 } from '../lib/utils.js';
-
-export const toUser = (
-  { id, name, email, emailVerifiedAt, deactivatedAt }: typeof users.$inferSelect,
-  roles: RoleEnum[],
-): User => ({
-  id,
-  name,
-  email,
-  emailVerifiedAt: emailVerifiedAt?.toISOString() ?? null,
-  deactivatedAt: deactivatedAt?.toISOString() ?? null,
-  roles: [...roles].toSorted(),
-});
+import { toUser } from './user.mapper.js';
 
 /** The user's roles, sorted, as the transaction sees them. */
 const rolesIn = async (tx: Transaction, userId: string): Promise<RoleEnum[]> => {

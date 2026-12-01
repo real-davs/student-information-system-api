@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, count, eq, getColumns } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.js';
-import type { Department, DepartmentHead } from './entities/department.entity.js';
+import type { Department } from './entities/department.entity.js';
 import { type AuditEntry, AuditService } from '../audit-log/audit.service.js';
 import { departments } from '../database/schemas/catalog/department.js';
 import { users } from '../database/schemas/users/user.js';
@@ -20,24 +20,9 @@ import {
 } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { defined, hasChanges, isUniqueViolation, type Patch } from '../lib/utils.js';
+import { toDepartment, headOf } from './department.mapper.js';
 
 type Row = typeof departments.$inferSelect;
-
-/** The response shape. `head` is added only when the caller asked for it. */
-export const toDepartment = (
-  { id, code, name, headUserId, officeLocation, logoPath, deactivatedAt, deletedAt }: Row,
-  head?: DepartmentHead | null,
-): Department => ({
-  id,
-  code,
-  name,
-  headUserId,
-  officeLocation,
-  hasLogo: logoPath !== null,
-  deactivatedAt: deactivatedAt?.toISOString() ?? null,
-  deletedAt: deletedAt?.toISOString() ?? null,
-  ...(head !== undefined && { head }),
-});
 
 export type CreateDepartmentInput = Pick<Department, 'code' | 'name'> & {
   officeLocation?: string | null | undefined;
@@ -320,7 +305,3 @@ export class DepartmentsRepository {
     });
   }
 }
-
-/** A left join gives a null id when there's no head. */
-const headOf = (head: { id: string | null; name: string | null } | null): DepartmentHead | null =>
-  head?.id && head.name !== null ? { id: head.id, name: head.name } : null;

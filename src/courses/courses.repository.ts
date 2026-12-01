@@ -20,24 +20,9 @@ import {
 } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { defined, hasChanges, isUniqueViolation, type Patch } from '../lib/utils.js';
+import { toCourse } from './course.mapper.js';
 
 type Row = typeof courses.$inferSelect;
-
-export const toCourse = ({
-  id,
-  departmentId,
-  code,
-  name,
-  deactivatedAt,
-  deletedAt,
-}: Row): Course => ({
-  id,
-  departmentId,
-  code,
-  name,
-  deactivatedAt: deactivatedAt?.toISOString() ?? null,
-  deletedAt: deletedAt?.toISOString() ?? null,
-});
 
 export type CreateCourseInput = Pick<Course, 'departmentId' | 'code' | 'name'>;
 

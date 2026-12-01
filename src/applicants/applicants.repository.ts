@@ -27,35 +27,8 @@ import {
   rejectDuplicateEmail,
   rejectReferenced,
 } from '../lib/utils.js';
-import { toUser } from '../users/users.repository.js';
-
-export const toApplicant = ({
-  id,
-  userId,
-  firstName,
-  middleName,
-  lastName,
-  suffix,
-  gender,
-  birthDate,
-  civilStatus,
-  email,
-  contactNumber,
-}: typeof applicants.$inferSelect): Applicant => {
-  return {
-    id,
-    userId,
-    firstName,
-    middleName,
-    lastName,
-    suffix,
-    gender,
-    birthDate,
-    civilStatus,
-    email,
-    contactNumber,
-  };
-};
+import { toUser } from '../users/user.mapper.js';
+import { toApplicant } from './applicant.mapper.js';
 
 type CreateApplicantInput = Omit<Applicant, 'id'>;
 
