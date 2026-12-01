@@ -28,7 +28,8 @@ describe.each([
 
     expect(policy.view(owner, submitted)).toBe(true);
     expect(policy.update(owner, draft)).toBe(true);
-    expect(policy.delete(owner, draft)).toBe(true);
+    // Only admins delete applicant profiles.
+    expect(policy.delete(owner, draft)).toBe(!(policy instanceof ApplicantPolicy));
     expect(policy.update(owner, submitted)).toBe(false);
     expect(policy.delete(owner, submitted)).toBe(false);
   });

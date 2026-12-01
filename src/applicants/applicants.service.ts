@@ -8,9 +8,12 @@ import type { UpdateApplicantDto } from './dto/update-applicant.dto.js';
 import type { Applicant } from './entities/applicant.entity.js';
 import { can } from '../lib/permissions.js';
 import { listScope } from '../lib/record-access.js';
+import { found } from '../lib/utils.js';
 import { ApplicantPolicy } from './applicant.policy.js';
 import { type ApplicantListItem, applicantsList } from './applicants.list.js';
 import { ApplicantsRepository } from './applicants.repository.js';
+
+const NOT_FOUND = 'Applicant not found';
 
 @Injectable()
 export class ApplicantsService {
@@ -46,26 +49,26 @@ export class ApplicantsService {
     const { access } = await this.findVisible(id);
     await this.authorization.authorize(ApplicantPolicy, 'update', user, access);
 
-    const applicant = await this.applicantsRepository.update(
-      { id, ...updateApplicantDto },
-      { requireOpen: !can(user, 'applicants.update') },
+    return found(
+      await this.applicantsRepository.update(
+        { id, ...updateApplicantDto },
+        { requireOpen: !can(user, 'applicants.update') },
+      ),
+      NOT_FOUND,
     );
-
-    if (applicant === null) throw new NotFoundException();
-
-    return applicant;
   }
 
+  /** Soft delete. Only the route's policy guards these: owners can't do them. */
   async remove(id: string): Promise<void> {
-    const user = this.user();
-    const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicantPolicy, 'delete', user, access);
+    if (!(await this.applicantsRepository.delete(id))) throw new NotFoundException(NOT_FOUND);
+  }
 
-    const deleted = await this.applicantsRepository.delete(id, {
-      requireOpen: !can(user, 'applicants.delete'),
-    });
+  async restore(id: string): Promise<Applicant> {
+    return found(await this.applicantsRepository.restore(id), NOT_FOUND);
+  }
 
-    if (!deleted) throw new NotFoundException();
+  async forceDelete(id: string): Promise<void> {
+    if (!(await this.applicantsRepository.forceDelete(id))) throw new NotFoundException(NOT_FOUND);
   }
 
   private user() {
@@ -74,15 +77,15 @@ export class ApplicantsService {
 
   /** Someone else's record is a 404, so it doesn't reveal that it exists. */
   private async findVisible(id: string) {
-    const found = await this.applicantsRepository.findById(id);
+    const guarded = await this.applicantsRepository.findById(id);
 
     if (
-      !found ||
-      !(await this.authorization.can(ApplicantPolicy, 'view', this.user(), found.access))
+      !guarded ||
+      !(await this.authorization.can(ApplicantPolicy, 'view', this.user(), guarded.access))
     ) {
-      throw new NotFoundException();
+      throw new NotFoundException(NOT_FOUND);
     }
 
-    return found;
+    return guarded;
   }
 }

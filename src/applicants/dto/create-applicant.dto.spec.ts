@@ -49,4 +49,35 @@ describe('applicant DTOs', () => {
     expect(createApplicantSchema.parse({ ...valid, ...padded })).toMatchObject(trimmed);
     expect(updateApplicantSchema.parse(padded)).toEqual(trimmed);
   });
+
+  it.each([
+    ['firstName', 255],
+    ['middleName', 255],
+    ['lastName', 255],
+    ['suffix', 10],
+    ['contactNumber', 30],
+  ])('limits %s to %i characters', (field, max) => {
+    const withLength = (length: number) => ({ [field]: 'a'.repeat(length) });
+
+    expect(createApplicantSchema.safeParse({ ...valid, ...withLength(max) }).success).toBe(true);
+    expect(createApplicantSchema.safeParse({ ...valid, ...withLength(max + 1) }).success).toBe(false);
+    expect(updateApplicantSchema.safeParse(withLength(max + 1)).success).toBe(false);
+  });
+
+  it('limits the email to 255 characters', () => {
+    // Each label stays within DNS's 63, so only the total length is at fault.
+    const email = `maria@${`${'a'.repeat(60)}.`.repeat(4)}example.com`;
+
+    expect(createApplicantSchema.safeParse({ ...valid, email }).success).toBe(false);
+  });
+
+  it('accepts only a birth date before today', () => {
+    vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00Z') });
+    const accepts = (birthDate: string) => updateApplicantSchema.safeParse({ birthDate }).success;
+
+    expect(accepts('2026-06-14')).toBe(true);
+    expect(accepts('2026-06-15')).toBe(false);
+    expect(accepts('2027-01-01')).toBe(false);
+    vi.useRealTimers();
+  });
 });

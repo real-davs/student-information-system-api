@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, count, eq, getColumns } from 'drizzle-orm';
-import type { Database } from '../database/database.js';
+import type { Database, Transaction } from '../database/database.js';
 import type { Guarded } from '../lib/record-access.js';
 import type { ApplicationListItem } from './applications.list.js';
 import type { Application } from './entities/application.entity.js';
@@ -13,7 +13,7 @@ import { applicationStatus, type ApplicationStatusEnum } from '../lib/enums/appl
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { lockRow } from '../lib/lifecycle.js';
+import { lockRow, notDeleted } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import {
@@ -41,6 +41,18 @@ const rejectDuplicateYear = (error: unknown): never => {
     throw new ConflictException('There is already an application for that school year.');
   }
   throw error;
+};
+
+const profileMissing = () =>
+  new RuleViolation(ruleCode.ApplicantProfileMissing, 'Create your applicant profile first.');
+
+/**
+ * Locks the applicant's row, as deleting it does, so nothing new can be filed
+ * under a soft-deleted profile.
+ */
+const requireLiveApplicant = async (tx: Transaction, applicantId: string) => {
+  const profile = await lockRow(tx, applicants, applicantId);
+  if (!profile || profile.deletedAt !== null) throw profileMissing();
 };
 
 @Injectable()
@@ -96,7 +108,7 @@ export class ApplicationsRepository {
     const [row] = await this.database
       .select({ id: applicants.id })
       .from(applicants)
-      .where(eq(applicants.userId, userId))
+      .where(and(eq(applicants.userId, userId), notDeleted(applicants)))
       .limit(1);
 
     return row?.id ?? null;
@@ -111,6 +123,8 @@ export class ApplicationsRepository {
   }: CreateApplicationInput): Promise<Application> {
     try {
       return await this.database.transaction(async (tx) => {
+        await requireLiveApplicant(tx, applicantId);
+
         const rows = await tx
           .insert(applications)
           .values({
@@ -205,7 +219,7 @@ export class ApplicationsRepository {
         .where(where);
       if (!owner) return null;
 
-      await lockRow(tx, applicants, owner.applicantId);
+      await requireLiveApplicant(tx, owner.applicantId);
       const found = await lockRow(tx, applications, id);
       if (!found) return null;
 

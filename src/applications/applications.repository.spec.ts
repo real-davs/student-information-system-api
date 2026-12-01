@@ -3,6 +3,7 @@ import { auditEntries, auditing } from '../../tests/helpers/audit.js';
 import { caller, everything, rows } from '../../tests/helpers/list.js';
 import { seedApplicant, seedApplication, seedUser } from '../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../tests/helpers/test-database.js';
+import { applicants } from '../database/schemas/applicants/applicant.js';
 import { applicationDocuments } from '../database/schemas/applications/application-document.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { applicationsList } from './applications.list.js';
@@ -56,6 +57,24 @@ describe('ApplicationsRepository', () => {
     await expect(repository.findById(created.id)).resolves.toEqual({
       record: created,
       access: { ownerId, open: true },
+    });
+  });
+
+  it('files nothing under a soft-deleted profile', async () => {
+    const draft = await repository.create(input());
+    await testDatabase.database.update(applicants).set({ deletedAt: new Date() });
+
+    await expect(repository.findApplicantId(ownerId)).resolves.toBeNull();
+    for (const write of [
+      () => repository.create({ ...input(), intakeSchoolYear: 2028 }),
+      () => repository.submit(draft.id),
+    ]) {
+      await expect(write()).rejects.toMatchObject({
+        response: { rule: 'applicant-profile-missing' },
+      });
+    }
+    await expect(repository.findById(draft.id)).resolves.toMatchObject({
+      record: { status: 'draft' },
     });
   });
 

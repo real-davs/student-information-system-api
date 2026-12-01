@@ -15,6 +15,8 @@ export const applicant = z
     civilStatus: z.enum(civilStatus),
     email: z.email(),
     contactNumber: z.string(),
+    createdAt: z.iso.datetime(),
+    deletedAt: z.iso.datetime().nullable(),
   })
   .meta({ id: 'Applicant' });
 

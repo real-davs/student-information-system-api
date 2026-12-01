@@ -172,7 +172,8 @@ describe('Authorization (e2e)', () => {
           // A document update has required fields, which are checked first.
           expect([400, 404, 422]).toContain(response.status);
         });
-      await call('delete', path, juan.token).expect(404);
+      // Only admins delete profiles, so the route refuses before looking one up.
+      await call('delete', path, juan.token).expect(path.startsWith('applicants/') ? 403 : 404);
     }
     await call('post', `applications/${maria.applicationId}/submit`, juan.token).expect(404);
 
@@ -269,7 +270,8 @@ describe('Authorization (e2e)', () => {
 
     // Children have to go first.
     await call('delete', application, lea.token).expect(409);
-    await call('delete', applicant, lea.token).expect(409);
+    // Not even her own open profile.
+    await call('delete', applicant, lea.token).expect(403);
 
     // A registrar reads drafts, but changes, creates and submits nothing.
     for (const path of [applicant, application, document]) {
@@ -313,6 +315,17 @@ describe('Authorization (e2e)', () => {
     await call('delete', document, lea.token).expect(200);
     await call('delete', application, lea.token).expect(200);
     await call('delete', applicant, lea.token).expect(200);
+    await call('get', applicant, lea.token).expect(404);
+    await call('post', 'applications', lea.token)
+      .send(draft)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'applicant-profile-missing'));
+    await call('post', `${applicant}/restore`, lea.token).expect(200);
+    await call('delete', `${applicant}/force`, lea.token)
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'record-not-deleted'));
+    await call('delete', applicant, lea.token).expect(200);
+    await call('delete', `${applicant}/force`, lea.token).expect(200);
   });
 
   it('leaves no file behind when an upload is refused', async () => {

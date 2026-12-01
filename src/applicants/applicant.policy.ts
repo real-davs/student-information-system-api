@@ -7,7 +7,7 @@ import { canChange, canSome, canView, type RecordAccess } from '../lib/record-ac
 export class ApplicantPolicy {
   // Route abilities: do the caller's permissions allow the action at all?
   read(user: User | null) {
-    return canSome(user, 'applicants', 'view');
+    return canSome(user, 'applicants.view');
   }
 
   create(user: User | null) {
@@ -15,7 +15,20 @@ export class ApplicantPolicy {
   }
 
   change(user: User | null) {
-    return canSome(user, 'applicants', 'update') || canSome(user, 'applicants', 'delete');
+    return canSome(user, 'applicants.update');
+  }
+
+  // Only admins delete, restore and force delete, so no record is checked.
+  delete(user: User | null) {
+    return can(user, 'applicants.delete');
+  }
+
+  restore(user: User | null) {
+    return can(user, 'applicants.restore');
+  }
+
+  forceDelete(user: User | null) {
+    return can(user, 'applicants.forceDelete');
   }
 
   // Record abilities, checked by the service.
@@ -24,10 +37,6 @@ export class ApplicantPolicy {
   }
 
   update(user: User | null, access: RecordAccess) {
-    return canChange(user, 'applicants', 'update', access);
-  }
-
-  delete(user: User | null, access: RecordAccess) {
-    return canChange(user, 'applicants', 'delete', access);
+    return canChange(user, 'applicants.update', access);
   }
 }

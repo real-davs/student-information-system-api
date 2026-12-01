@@ -22,6 +22,8 @@ describe('ApplicantsService', () => {
     civilStatus: 'single',
     email: 'maria@example.com',
     contactNumber: '09123456789',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    deletedAt: null,
   };
 
   const repository = {
@@ -30,6 +32,8 @@ describe('ApplicantsService', () => {
     findById: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    restore: vi.fn(),
+    forceDelete: vi.fn(),
   };
 
   let current: User;
@@ -66,7 +70,7 @@ describe('ApplicantsService', () => {
   });
 
   it('makes the caller the owner of a new profile', async () => {
-    const { id: _id, userId: _userId, ...input } = applicant;
+    const { id: _id, userId: _userId, createdAt: _createdAt, deletedAt: _deletedAt, ...input } = applicant;
     repository.create.mockResolvedValue(applicant);
 
     await expect(service.create(input)).resolves.toBe(applicant);
@@ -96,9 +100,7 @@ describe('ApplicantsService', () => {
 
     await expect(service.findOne('a')).rejects.toThrow(NotFoundException);
     await expect(service.update('a', {})).rejects.toThrow(NotFoundException);
-    await expect(service.remove('a')).rejects.toThrow(NotFoundException);
     expect(repository.update).not.toHaveBeenCalled();
-    expect(repository.delete).not.toHaveBeenCalled();
   });
 
   it("forbids writes a registrar or a locked owner can't make", async () => {
@@ -110,25 +112,39 @@ describe('ApplicantsService', () => {
       await expect(service.update('a', {})).rejects.toMatchObject({
         reason: 'forbidden',
       });
-      await expect(service.remove('a')).rejects.toMatchObject({
-        reason: 'forbidden',
-      });
     }
   });
 
   it('requires an unlocked profile of everyone but admins', async () => {
     stored();
     repository.update.mockResolvedValue(applicant);
-    repository.delete.mockResolvedValue(true);
 
     await service.update(applicant.id, { firstName: 'Ana' });
     signedInAs('boss', 'admin');
-    await service.remove(applicant.id);
+    await service.update(applicant.id, { firstName: 'Eva' });
 
-    expect(repository.update).toHaveBeenCalledWith({ id: applicant.id, firstName: 'Ana' }, { requireOpen: true });
-    expect(repository.delete).toHaveBeenCalledWith(applicant.id, {
-      requireOpen: false,
-    });
+    expect(repository.update.mock.calls.map(([, options]): unknown => options)).toEqual([
+      { requireOpen: true },
+      { requireOpen: false },
+    ]);
+  });
+
+  it('deletes, restores and force deletes, with a 404 for a missing applicant', async () => {
+    repository.delete.mockResolvedValueOnce(true);
+    repository.restore.mockResolvedValueOnce(applicant);
+    repository.forceDelete.mockResolvedValueOnce(true);
+
+    await expect(service.remove(applicant.id)).resolves.toBeUndefined();
+    await expect(service.restore(applicant.id)).resolves.toBe(applicant);
+    await expect(service.forceDelete(applicant.id)).resolves.toBeUndefined();
+
+    repository.delete.mockResolvedValueOnce(false);
+    repository.restore.mockResolvedValueOnce(null);
+    repository.forceDelete.mockResolvedValueOnce(false);
+
+    await expect(service.remove('missing')).rejects.toThrow(NotFoundException);
+    await expect(service.restore('missing')).rejects.toThrow(NotFoundException);
+    await expect(service.forceDelete('missing')).rejects.toThrow(NotFoundException);
   });
 
   it('throws NotFoundException for a missing applicant', async () => {

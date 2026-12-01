@@ -13,6 +13,8 @@ export const toApplicant = ({
   civilStatus,
   email,
   contactNumber,
+  createdAt,
+  deletedAt,
 }: typeof applicants.$inferSelect): Applicant => {
   return {
     id,
@@ -26,5 +28,7 @@ export const toApplicant = ({
     civilStatus,
     email,
     contactNumber,
+    createdAt: createdAt.toISOString(),
+    deletedAt: deletedAt?.toISOString() ?? null,
   };
 };

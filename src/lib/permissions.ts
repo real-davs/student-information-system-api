@@ -27,7 +27,7 @@ const matrix = {
     admin: ['forceDelete'],
   },
   applicants: {
-    applicant: ['viewOwn', 'createOwn', 'updateOwn', 'deleteOwn'],
+    applicant: ['viewOwn', 'createOwn', 'updateOwn'],
     registrar: ['view'],
     admin: ['view', 'update', 'delete', 'restore', 'forceDelete'],
   },

@@ -22,6 +22,7 @@ const EMPTY = new Set([
   'POST /api/v1/auth/email/verification-notification',
   'POST /api/v1/auth/password/forgot',
   'DELETE /api/v1/applicants/{id}',
+  'DELETE /api/v1/applicants/{id}/force',
   'DELETE /api/v1/applications/{id}',
   'DELETE /api/v1/application/documents/{id}',
   'DELETE /api/v1/departments/{id}',
