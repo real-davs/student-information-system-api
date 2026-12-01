@@ -138,7 +138,55 @@ describe('SubjectsRepository', () => {
     expect(
       (await auditEntries(testDatabase.database))
         .filter((entry) => entry.subjectType === 'subject')
-        .map(({ event }) => event),
-    ).toEqual(['created', 'deactivated', 'activated', 'deleted', 'restored', 'deleted', 'force-deleted']);
+        .map(({ event, description }) => [event, description]),
+    ).toEqual([
+      ['created', 'Created subject'],
+      ['deactivated', 'Deactivated subject'],
+      ['activated', 'Activated subject'],
+      ['deleted', 'Deleted subject'],
+      ['restored', 'Restored subject'],
+      ['deleted', 'Deleted subject'],
+      ['force-deleted', 'Deleted subject for good'],
+    ]);
+  });
+
+  it('logs nothing for a write that changes nothing', async () => {
+    const { id } = await repository.create(prog());
+    await repository.activate(id);
+    await repository.restore(id);
+    const deactivated = await repository.deactivate(id);
+    await expect(repository.deactivate(id)).resolves.toEqual(deactivated);
+
+    const events = (await auditEntries(testDatabase.database))
+      .filter((entry) => entry.subjectType === 'subject')
+      .map(({ event }) => event);
+    expect(events).toEqual(['created', 'deactivated']);
+
+    await repository.delete(id);
+    await expect(repository.delete(id)).resolves.toBe(false);
+    await expect(repository.activate(id)).resolves.toBeNull();
+  });
+
+  it('reports a missing subject', async () => {
+    await expect(repository.delete(missingId)).resolves.toBe(false);
+    await expect(repository.restore(missingId)).resolves.toBeNull();
+    await expect(repository.forceDelete(missingId)).resolves.toBe(false);
+    await expect(repository.deactivate(missingId)).resolves.toBeNull();
+    await expect(repository.activate(missingId)).resolves.toBeNull();
+  });
+
+  it('refuses to force delete a subject something references', async () => {
+    const { id } = await repository.create(prog());
+    await repository.delete(id);
+    await testDatabase.database.$client.exec(
+      'create table subject_children (subject_id text references subjects(id) on delete restrict)',
+    );
+    await testDatabase.database.$client.exec(`insert into subject_children values ('${id}')`);
+
+    try {
+      await expect(repository.forceDelete(id)).rejects.toThrow('The subject is still in use and cannot be deleted.');
+    } finally {
+      await testDatabase.database.$client.exec('drop table subject_children');
+    }
   });
 });

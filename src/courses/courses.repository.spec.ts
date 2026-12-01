@@ -179,4 +179,29 @@ describe('CoursesRepository', () => {
       attributes: { departmentId: dom },
     });
   });
+
+  it('logs nothing for a write that changes nothing', async () => {
+    const { id } = await repository.create(bscs());
+    await repository.activate(id);
+    await repository.restore(id);
+    await repository.deactivate(id);
+    await repository.deactivate(id);
+
+    const events = (await auditEntries(testDatabase.database))
+      .filter((entry) => entry.subjectType === 'course')
+      .map(({ event }) => event);
+    expect(events).toEqual(['created', 'deactivated']);
+
+    await repository.delete(id);
+    await expect(repository.delete(id)).resolves.toBe(false);
+    await expect(repository.deactivate(id)).resolves.toBeNull();
+    await expect(repository.activate(id)).resolves.toBeNull();
+  });
+
+  it('reports a missing course', async () => {
+    await expect(repository.delete(missingId)).resolves.toBe(false);
+    await expect(repository.restore(missingId)).resolves.toBeNull();
+    await expect(repository.forceDelete(missingId)).resolves.toBe(false);
+    await expect(repository.deactivate(missingId)).resolves.toBeNull();
+  });
 });

@@ -1,9 +1,15 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import z from 'zod';
 
 /** For a value that must exist, such as the row an insert returns. */
 export const defined = <T>(value: T | null | undefined): T => {
   if (value === undefined || value === null) throw new Error('Expected a value.');
+  return value;
+};
+
+/** For a record the request names: a 404 with `message` when it's missing. */
+export const found = <T>(value: T | null | undefined, message: string): T => {
+  if (value === undefined || value === null) throw new NotFoundException(message);
   return value;
 };
 
@@ -64,9 +70,9 @@ const FOREIGN_KEY = ['23503', '23001'];
  * `users_email_key` (see the migration SQL).
  */
 export const isUniqueViolation = (error: unknown, constraint?: string): boolean => {
-  const found = postgresError(error, UNIQUE);
+  const violation = postgresError(error, UNIQUE);
 
-  return found !== null && (!constraint || found.constraint === constraint);
+  return violation !== null && (!constraint || violation.constraint === constraint);
 };
 
 // For tables where the email is the only other unique column a caller supplies.

@@ -6,18 +6,17 @@ import type { Subject } from './entities/subject.entity.js';
 import { type AuditEntry, AuditService } from '../audit-log/audit.service.js';
 import { subjects } from '../database/schemas/catalog/subject.js';
 import { requireUsableDepartment } from '../departments/department-reference.js';
+import {
+  type CatalogRecords,
+  changeStatus,
+  deleteRecord,
+  findLive,
+  forceDeleteRecord,
+  restoreRecord,
+} from '../lib/catalog-lifecycle.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
-import {
-  activate,
-  deactivate,
-  duplicateMessage,
-  forceDelete,
-  lockRow,
-  notDeleted,
-  restore,
-  softDelete,
-} from '../lib/lifecycle.js';
+import { duplicateMessage, notDeleted } from '../lib/lifecycle.js';
 import { type ListWindow, offsetOf, type Page, toPage } from '../lib/list-query.js';
 import { defined, hasChanges, isUniqueViolation, type Patch } from '../lib/utils.js';
 import { validationException } from '../lib/validation-errors.js';
@@ -59,19 +58,6 @@ const unitsOf = (lectureUnits: number, laboratoryUnits: number) => {
 
 const byId = (id: string) => eq(subjects.id, id);
 
-/** A live row, locked until the transaction ends. */
-const findLive = async (tx: Transaction, id: string) => {
-  const [row] = await tx
-    .select()
-    .from(subjects)
-    .where(and(byId(id), notDeleted(subjects)))
-    .for('update');
-  return row;
-};
-
-/** The row, deleted or not, locked until the transaction ends. */
-const findAny = (tx: Transaction, id: string) => lockRow(tx, subjects, id);
-
 @Injectable()
 export class SubjectsRepository {
   constructor(
@@ -92,6 +78,12 @@ export class SubjectsRepository {
       ...(entry.attributes && { attributes: toSubject(entry.attributes) }),
     });
   }
+
+  private readonly lifecycle: CatalogRecords<typeof subjects> = {
+    table: subjects,
+    noun: 'subject',
+    record: (tx, id, entry) => this.record(tx, id, entry),
+  };
 
   /** A department, when given, must exist and be active (`record-deactivated`). */
   async create({
@@ -174,7 +166,7 @@ export class SubjectsRepository {
   }: UpdateSubjectInput): Promise<Subject | null> {
     try {
       return await this.database.transaction(async (tx) => {
-        const current = await findLive(tx, id);
+        const current = await findLive(tx, subjects, id);
         if (!current) return null;
 
         if (departmentId && departmentId !== current.departmentId) {
@@ -209,39 +201,14 @@ export class SubjectsRepository {
   }
 
   /** Soft delete. Returns whether it existed and wasn't already deleted. */
-  async delete(id: string): Promise<boolean> {
-    return this.database.transaction(async (tx) => {
-      const current = await findLive(tx, id);
-      if (!current || !(await softDelete(tx, subjects, id))) return false;
-
-      await this.record(tx, id, {
-        event: auditEvent.Deleted,
-        description: 'Deleted subject',
-        old: current,
-        attributes: defined(await findAny(tx, id)),
-      });
-      return true;
-    });
+  delete(id: string): Promise<boolean> {
+    return this.database.transaction((tx) => deleteRecord(tx, this.lifecycle, id));
   }
 
   /** Restoring a live subject changes nothing, and logs nothing. */
   async restore(id: string): Promise<Subject | null> {
-    return this.database.transaction(async (tx) => {
-      const current = await findAny(tx, id);
-      if (!current) return null;
-      if (current.deletedAt === null) return toSubject(current);
-
-      await restore(tx, subjects, id);
-      const row = defined(await findAny(tx, id));
-      await this.record(tx, id, {
-        event: auditEvent.Restored,
-        description: 'Restored subject',
-        old: current,
-        attributes: row,
-      });
-
-      return toSubject(row);
-    });
+    const row = await this.database.transaction((tx) => restoreRecord(tx, this.lifecycle, id));
+    return row ? toSubject(row) : null;
   }
 
   /**
@@ -249,22 +216,8 @@ export class SubjectsRepository {
    * refused while anything references it. Returns whether it existed.
    */
   async forceDelete(id: string): Promise<boolean> {
-    return this.database.transaction(async (tx) => {
-      const current = await findAny(tx, id);
-      if (
-        !current ||
-        !(await forceDelete(tx, subjects, id, 'The subject is still in use and cannot be deleted.'))
-      ) {
-        return false;
-      }
-
-      await this.record(tx, id, {
-        event: auditEvent.ForceDeleted,
-        description: 'Deleted subject for good',
-        old: current,
-      });
-      return true;
-    });
+    const row = await this.database.transaction((tx) => forceDeleteRecord(tx, this.lifecycle, id));
+    return row !== undefined;
   }
 
   deactivate(id: string): Promise<Subject | null> {
@@ -275,25 +228,10 @@ export class SubjectsRepository {
     return this.changeStatus(id, false);
   }
 
-  /** Logs only a real change; deactivating twice keeps the first time. */
   private async changeStatus(id: string, deactivated: boolean): Promise<Subject | null> {
-    return this.database.transaction(async (tx) => {
-      const current = await findLive(tx, id);
-      if (!current) return null;
-      if ((current.deactivatedAt !== null) === deactivated) return toSubject(current);
-
-      if (deactivated) await deactivate(tx, subjects, id);
-      else await activate(tx, subjects, id);
-      const row = defined(await findAny(tx, id));
-
-      await this.record(tx, id, {
-        event: deactivated ? auditEvent.Deactivated : auditEvent.Activated,
-        description: deactivated ? 'Deactivated subject' : 'Activated subject',
-        old: current,
-        attributes: row,
-      });
-
-      return toSubject(row);
-    });
+    const row = await this.database.transaction((tx) =>
+      changeStatus(tx, this.lifecycle, id, deactivated),
+    );
+    return row ? toSubject(row) : null;
   }
 }
