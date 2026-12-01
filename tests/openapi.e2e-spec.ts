@@ -30,6 +30,7 @@ const EMPTY = new Set([
   'DELETE /api/v1/courses/{id}/force',
   'DELETE /api/v1/subjects/{id}',
   'DELETE /api/v1/subjects/{id}/force',
+  'DELETE /api/v1/terms/{id}',
 ]);
 
 // Success responses that send a file instead of JSON.
