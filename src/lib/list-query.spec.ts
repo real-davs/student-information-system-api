@@ -171,6 +171,17 @@ describe('defineList', () => {
     expect([...list.showIncludes(list.showSchema.parse({}), applicant)]).toEqual([]);
   });
 
+  // The schema refuses these first. The lookup mustn't depend on that.
+  it.each(['toString', 'constructor', '__defineGetter__'])(
+    'refuses the inherited name %s as an include, even unvalidated',
+    (name) => {
+      const query = { ...list.schema.parse({}), include: [name] };
+
+      expect(() => list.window(query, admin)).toThrow(UnprocessableEntityException);
+      expect(() => list.showIncludes({ include: [name] }, admin)).toThrow(UnprocessableEntityException);
+    },
+  );
+
   it('hides deleted rows unless a caller who may restore asks for them', async () => {
     const live = list.window(await parse({}), applicant);
     expect(toSql(live).sql).toContain('"deletedAt" is null');

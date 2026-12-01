@@ -114,15 +114,24 @@ const allowList = (allowed: string[]) =>
  */
 export function defineList<Include extends string = never>(spec: ListSpec<Include>) {
   const filters = spec.filter ?? {};
-  const includes: Record<string, (user: User) => boolean> = spec.include ?? {};
-  const isInclude = (name: string): name is Include => Object.hasOwn(includes, name);
-  const includeParam = allowList(Object.keys(includes)).describe(
-    `Comma-separated: ${Object.keys(includes).join(', ') || 'none'}.`,
+  // A Map, so a name finds only a declared include, never an inherited method.
+  const includes = new Map<string, (user: User) => boolean>(
+    Object.entries<(user: User) => boolean>(spec.include ?? {}),
   );
+  const includeNames = [...includes.keys()];
+  const isInclude = (name: string): name is Include => includes.has(name);
+  const includeParam = allowList(includeNames).describe(
+    `Comma-separated: ${includeNames.join(', ') || 'none'}.`,
+  );
+
+  const mayInclude = (name: string, user: User) => {
+    const allowed = includes.get(name);
+    return typeof allowed === 'function' && allowed(user);
+  };
 
   const refusedIncludes = (names: string[], user: User) =>
     names
-      .filter((name) => !includes[name]?.(user))
+      .filter((name) => !mayInclude(name, user))
       .map((name) => ({ message: `"${name}" isn't allowed here`, path: ['include'] }));
 
   const schema = z
