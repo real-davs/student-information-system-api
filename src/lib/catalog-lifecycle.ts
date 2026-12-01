@@ -16,7 +16,7 @@ import { defined } from './utils.js';
 
 /**
  * The delete, restore, force delete and status writes that catalog records
- * (departments, courses, subjects) share. Each runs in the caller's transaction,
+ * (departments, courses, subjects, requirements) share. Each runs in the caller's transaction,
  * locks the row first, logs an audit entry only for a real change, and returns
  * the row, for the repository to map into its response.
  */
