@@ -1,0 +1,8 @@
+<p>Hello, {{ name }},</p>
+<p>The registrar's office is still waiting for these requirements:</p>
+<ul>
+  {{#each items}}
+  <li>{{ this.name }}{{#if this.rejected}} (your earlier copy was not accepted){{/if}}</li>
+  {{/each}}
+</ul>
+<p>Please bring or send them to the registrar's office. You need them to be cleared to enroll.</p>

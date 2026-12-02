@@ -1,0 +1,800 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "642bb84f-b6f5-48c6-a592-ce8cf560f10d",
+  "prevIds": [
+    "fe547ef1-d725-444b-a217-c1d1336713a0"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "requirement_review_decision"
+      ],
+      "writes": [
+        "s|enum|public.requirement_review_decision",
+        "n|enum|public.requirement_review_decision",
+        "e|enum|public.requirement_review_decision",
+        "n|type|public.requirement_review_decision"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_subject_type"
+      ],
+      "writes": [
+        "s|enum|public.audit_subject_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_sequence",
+      "statementTarget": [
+        "sequence",
+        "public",
+        "locks_fencing_token_seq"
+      ],
+      "writes": [
+        "s|seq|public.locks_fencing_token_seq",
+        "n|seq|public.locks_fencing_token_seq",
+        "e|seq|public.locks_fencing_token_seq",
+        "n|rel|public.locks_fencing_token_seq"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "locks"
+      ],
+      "writes": [
+        "s|tbl|public.locks",
+        "n|tbl|public.locks",
+        "e|tbl|public.locks",
+        "n|rel|public.locks",
+        "n|type|public.locks",
+        "n|rel|public.locks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "requirement_reviews"
+      ],
+      "writes": [
+        "s|tbl|public.requirement_reviews",
+        "n|tbl|public.requirement_reviews",
+        "e|tbl|public.requirement_reviews",
+        "n|rel|public.requirement_reviews",
+        "n|type|public.requirement_reviews",
+        "n|rel|public.requirement_reviews_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.requirement_review_decision"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "requirement_uploads"
+      ],
+      "writes": [
+        "s|tbl|public.requirement_uploads",
+        "n|tbl|public.requirement_uploads",
+        "e|tbl|public.requirement_uploads",
+        "n|rel|public.requirement_uploads",
+        "n|type|public.requirement_uploads",
+        "n|rel|public.requirement_uploads_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "requirement_reviews",
+        "requirement_reviews_student_requirement_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.requirement_reviews_student_requirement_id_created_at_index",
+        "n|idx|public.requirement_reviews_student_requirement_id_created_at_index",
+        "e|idx|public.requirement_reviews_student_requirement_id_created_at_index",
+        "n|rel|public.requirement_reviews_student_requirement_id_created_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.requirement_reviews",
+        "n|sch|public",
+        "n|col|public.requirement_reviews.student_requirement_id",
+        "n|col|public.requirement_reviews.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "requirement_uploads",
+        "requirement_uploads_student_requirement_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.requirement_uploads_student_requirement_id_created_at_index",
+        "n|idx|public.requirement_uploads_student_requirement_id_created_at_index",
+        "e|idx|public.requirement_uploads_student_requirement_id_created_at_index",
+        "n|rel|public.requirement_uploads_student_requirement_id_created_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.requirement_uploads",
+        "n|sch|public",
+        "n|col|public.requirement_uploads.student_requirement_id",
+        "n|col|public.requirement_uploads.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "requirement_reviews"
+      ],
+      "writes": [
+        "s|fk|public.requirement_reviews.requirement_reviews_Gyp8GPdJiTN0_fkey",
+        "n|fk|public.requirement_reviews.requirement_reviews_Gyp8GPdJiTN0_fkey",
+        "e|fk|public.requirement_reviews.requirement_reviews_Gyp8GPdJiTN0_fkey",
+        "n|con|public.requirement_reviews.requirement_reviews_Gyp8GPdJiTN0_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.requirement_reviews",
+        "n|sch|public",
+        "n|tbl|public.student_requirements",
+        "n|sch|public",
+        "n|col|public.requirement_reviews.student_requirement_id",
+        "n|col|public.student_requirements.id",
+        "e|uniqueness|public.student_requirements.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "requirement_reviews"
+      ],
+      "writes": [
+        "s|fk|public.requirement_reviews.requirement_reviews_reviewed_by_users_id_fkey",
+        "n|fk|public.requirement_reviews.requirement_reviews_reviewed_by_users_id_fkey",
+        "e|fk|public.requirement_reviews.requirement_reviews_reviewed_by_users_id_fkey",
+        "n|con|public.requirement_reviews.requirement_reviews_reviewed_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.requirement_reviews",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.requirement_reviews.reviewed_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "requirement_uploads"
+      ],
+      "writes": [
+        "s|fk|public.requirement_uploads.requirement_uploads_WEQ5BS4zwL0V_fkey",
+        "n|fk|public.requirement_uploads.requirement_uploads_WEQ5BS4zwL0V_fkey",
+        "e|fk|public.requirement_uploads.requirement_uploads_WEQ5BS4zwL0V_fkey",
+        "n|con|public.requirement_uploads.requirement_uploads_WEQ5BS4zwL0V_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.requirement_uploads",
+        "n|sch|public",
+        "n|tbl|public.student_requirements",
+        "n|sch|public",
+        "n|col|public.requirement_uploads.student_requirement_id",
+        "n|col|public.student_requirements.id",
+        "e|uniqueness|public.student_requirements.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "requirement_uploads"
+      ],
+      "writes": [
+        "s|fk|public.requirement_uploads.requirement_uploads_uploaded_by_users_id_fkey",
+        "n|fk|public.requirement_uploads.requirement_uploads_uploaded_by_users_id_fkey",
+        "e|fk|public.requirement_uploads.requirement_uploads_uploaded_by_users_id_fkey",
+        "n|con|public.requirement_uploads.requirement_uploads_uploaded_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.requirement_uploads",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.requirement_uploads.uploaded_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "locks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "requirement_reviews",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "requirement_uploads",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "requirement_review_decision",
+        "values": [
+          "approved",
+          "rejected",
+          "waived"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "locks",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "locks",
+        "name": "owner",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "locks",
+        "name": "fencing_token",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "locks",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "student_requirement_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "decision",
+        "type": "requirement_review_decision",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "remarks",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "reviewed_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "clock_timestamp()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "student_requirement_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "original_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "mime_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "size_bytes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "uploaded_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "clock_timestamp()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "requirement_reviews_student_requirement_id_created_at_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "student_requirement_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "requirement_uploads_student_requirement_id_created_at_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "student_requirement_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "requirement_reviews_Gyp8GPdJiTN0_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "student_requirement_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "student_requirements",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "requirement_reviews_reviewed_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reviewed_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "requirement_uploads_WEQ5BS4zwL0V_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "student_requirement_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "student_requirements",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "requirement_uploads_uploaded_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "uploaded_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "locks",
+        "name": "locks_pkey",
+        "columns": [
+          "key"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_reviews",
+        "name": "requirement_reviews_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "requirement_uploads",
+        "name": "requirement_uploads_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "locks_fencing_token_seq",
+        "incrementBy": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "startWith": "1",
+        "cacheSize": 1,
+        "cycle": false,
+        "entityType": "sequences"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"audit_subject_type\"]",
+      "set": {
+        "values": [
+          "user",
+          "applicant",
+          "application",
+          "application-document",
+          "evaluation-note",
+          "department",
+          "course",
+          "subject",
+          "term",
+          "curriculum",
+          "curriculum-subject",
+          "curriculum-requisite",
+          "teacher",
+          "requirement",
+          "student",
+          "student-requirement",
+          "requirement-upload",
+          "requirement-review"
+        ]
+      }
+    }
+  ]
+}

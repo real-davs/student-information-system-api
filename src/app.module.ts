@@ -4,7 +4,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { DrizzleModule } from '@nestjs/drizzle';
+import { LocksModule } from '@nestjs/locks';
 import { FileTemplateEngine, MailModule } from '@nestjs/mail';
+import { ScheduleModule } from '@nestjs/schedule';
 import { StorageModule } from '@nestjs/storage';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -22,15 +24,19 @@ import apiConfig from './config/api.js';
 import appConfig from './config/app.js';
 import authConfig from './config/auth.js';
 import databaseConfig from './config/database.js';
+import enrollmentConfig from './config/enrollment.js';
 import mailConfig, { createMailTransport, type MailConfig } from './config/mail.js';
 import storageConfig from './config/storage.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { CurriculaModule } from './curricula/curricula.module.js';
+import { DrizzleLockStore } from './database/drizzle-lock.store.js';
 import { DepartmentsModule } from './departments/departments.module.js';
 import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
 import { HealthModule } from './health/health.module.js';
 import { RequirementsModule } from './requirements/requirements.module.js';
+import { RequirementRemindersModule } from './students/requirement-reminders/requirement-reminders.module.js';
+import { StudentRequirementsModule } from './students/student-requirements/student-requirements.module.js';
 import { StudentsModule } from './students/students.module.js';
 import { SubjectsModule } from './subjects/subjects.module.js';
 import { TeachersModule } from './teachers/teachers.module.js';
@@ -41,7 +47,15 @@ import { UsersModule } from './users/users.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, apiConfig, databaseConfig, storageConfig, authConfig, mailConfig],
+      load: [
+        appConfig,
+        apiConfig,
+        databaseConfig,
+        storageConfig,
+        authConfig,
+        mailConfig,
+        enrollmentConfig,
+      ],
       cache: true,
     }),
     StorageModule.forRootAsync({
@@ -115,6 +129,9 @@ import { UsersModule } from './users/users.module.js';
         },
       }),
     }),
+    ScheduleModule.forRoot(),
+    // Scheduled jobs run on one instance, through DrizzleLockStore.
+    LocksModule.forRoot(),
     AuditLogModule,
     HealthModule,
     FilesModule,
@@ -134,7 +151,9 @@ import { UsersModule } from './users/users.module.js';
     TeachersModule,
     RequirementsModule,
     StudentsModule,
+    StudentRequirementsModule,
+    RequirementRemindersModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, DrizzleLockStore],
 })
 export class AppModule {}
