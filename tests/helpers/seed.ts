@@ -2,9 +2,11 @@ import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../src/database/database.js';
 import type { ApplicationStatusEnum } from '../../src/lib/enums/application-status.js';
+import type { CurriculumStatusEnum } from '../../src/lib/enums/curriculum-status.js';
 import { applicants } from '../../src/database/schemas/applicants/applicant.js';
 import { applications } from '../../src/database/schemas/applications/application.js';
 import { courses } from '../../src/database/schemas/catalog/course.js';
+import { curricula } from '../../src/database/schemas/catalog/curriculum.js';
 import { departments } from '../../src/database/schemas/catalog/department.js';
 import { subjects } from '../../src/database/schemas/catalog/subject.js';
 import { teachers } from '../../src/database/schemas/catalog/teacher.js';
@@ -128,4 +130,24 @@ export const seedTeacher = async (
     employeeNumber: `E-${id}`,
   });
   return { id, userId };
+};
+
+/** A curriculum for `courseId` and intake year, published unless `status` says otherwise. */
+export const seedCurriculum = async (
+  database: Database,
+  courseId: string,
+  {
+    intakeSchoolYear = 2027,
+    status = 'published',
+  }: { intakeSchoolYear?: number; status?: CurriculumStatusEnum } = {},
+) => {
+  const id = randomUUID();
+  await database.insert(curricula).values({
+    id,
+    courseId,
+    intakeSchoolYear,
+    status,
+    publishedAt: status === 'published' ? new Date() : null,
+  });
+  return id;
 };

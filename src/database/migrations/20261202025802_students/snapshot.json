@@ -1,0 +1,1045 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ff5b41fd-be1b-445b-961b-6e4b0fa6622e",
+  "prevIds": [
+    "82d2937e-1aa7-4cab-b4ca-d55852e1c1f2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "student_status"
+      ],
+      "writes": [
+        "s|enum|public.student_status",
+        "n|enum|public.student_status",
+        "e|enum|public.student_status",
+        "n|type|public.student_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_subject_type"
+      ],
+      "writes": [
+        "s|enum|public.audit_subject_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_curricula"
+      ],
+      "writes": [
+        "s|tbl|public.student_curricula",
+        "n|tbl|public.student_curricula",
+        "e|tbl|public.student_curricula",
+        "n|rel|public.student_curricula",
+        "n|type|public.student_curricula",
+        "n|rel|public.student_curricula_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_number_counters"
+      ],
+      "writes": [
+        "s|tbl|public.student_number_counters",
+        "n|tbl|public.student_number_counters",
+        "e|tbl|public.student_number_counters",
+        "n|rel|public.student_number_counters",
+        "n|type|public.student_number_counters",
+        "n|rel|public.student_number_counters_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "students"
+      ],
+      "writes": [
+        "s|tbl|public.students",
+        "n|tbl|public.students",
+        "e|tbl|public.students",
+        "n|rel|public.students",
+        "n|type|public.students",
+        "n|rel|public.students_pkey",
+        "n|rel|public.students_user_id_key",
+        "n|rel|public.students_applicant_id_key",
+        "n|rel|public.students_student_number_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.year_level",
+        "n|enum|public.student_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "student_curricula",
+        "student_curricula_current_key"
+      ],
+      "writes": [
+        "s|idx|public.student_curricula_current_key",
+        "n|idx|public.student_curricula_current_key",
+        "e|idx|public.student_curricula_current_key",
+        "n|rel|public.student_curricula_current_key"
+      ],
+      "reads": [
+        "n|tbl|public.student_curricula",
+        "n|sch|public",
+        "n|col|public.student_curricula.student_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "student_curricula",
+        "student_curricula_student_id_index"
+      ],
+      "writes": [
+        "s|idx|public.student_curricula_student_id_index",
+        "n|idx|public.student_curricula_student_id_index",
+        "e|idx|public.student_curricula_student_id_index",
+        "n|rel|public.student_curricula_student_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.student_curricula",
+        "n|sch|public",
+        "n|col|public.student_curricula.student_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "student_curricula",
+        "student_curricula_curriculum_id_index"
+      ],
+      "writes": [
+        "s|idx|public.student_curricula_curriculum_id_index",
+        "n|idx|public.student_curricula_curriculum_id_index",
+        "e|idx|public.student_curricula_curriculum_id_index",
+        "n|rel|public.student_curricula_curriculum_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.student_curricula",
+        "n|sch|public",
+        "n|col|public.student_curricula.curriculum_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "students",
+        "students_course_id_index"
+      ],
+      "writes": [
+        "s|idx|public.students_course_id_index",
+        "n|idx|public.students_course_id_index",
+        "e|idx|public.students_course_id_index",
+        "n|rel|public.students_course_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|col|public.students.course_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_curricula"
+      ],
+      "writes": [
+        "s|fk|public.student_curricula.student_curricula_student_id_students_id_fkey",
+        "n|fk|public.student_curricula.student_curricula_student_id_students_id_fkey",
+        "e|fk|public.student_curricula.student_curricula_student_id_students_id_fkey",
+        "n|con|public.student_curricula.student_curricula_student_id_students_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.student_curricula",
+        "n|sch|public",
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|col|public.student_curricula.student_id",
+        "n|col|public.students.id",
+        "e|uniqueness|public.students.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_curricula"
+      ],
+      "writes": [
+        "s|fk|public.student_curricula.student_curricula_curriculum_id_curricula_id_fkey",
+        "n|fk|public.student_curricula.student_curricula_curriculum_id_curricula_id_fkey",
+        "e|fk|public.student_curricula.student_curricula_curriculum_id_curricula_id_fkey",
+        "n|con|public.student_curricula.student_curricula_curriculum_id_curricula_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.student_curricula",
+        "n|sch|public",
+        "n|tbl|public.curricula",
+        "n|sch|public",
+        "n|col|public.student_curricula.curriculum_id",
+        "n|col|public.curricula.id",
+        "e|uniqueness|public.curricula.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_curricula"
+      ],
+      "writes": [
+        "s|fk|public.student_curricula.student_curricula_assigned_by_users_id_fkey",
+        "n|fk|public.student_curricula.student_curricula_assigned_by_users_id_fkey",
+        "e|fk|public.student_curricula.student_curricula_assigned_by_users_id_fkey",
+        "n|con|public.student_curricula.student_curricula_assigned_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.student_curricula",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.student_curricula.assigned_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "students"
+      ],
+      "writes": [
+        "s|fk|public.students.students_user_id_users_id_fkey",
+        "n|fk|public.students.students_user_id_users_id_fkey",
+        "e|fk|public.students.students_user_id_users_id_fkey",
+        "n|con|public.students.students_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.students.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "students"
+      ],
+      "writes": [
+        "s|fk|public.students.students_applicant_id_applicants_id_fkey",
+        "n|fk|public.students.students_applicant_id_applicants_id_fkey",
+        "e|fk|public.students.students_applicant_id_applicants_id_fkey",
+        "n|con|public.students.students_applicant_id_applicants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|tbl|public.applicants",
+        "n|sch|public",
+        "n|col|public.students.applicant_id",
+        "n|col|public.applicants.id",
+        "e|uniqueness|public.applicants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "students"
+      ],
+      "writes": [
+        "s|fk|public.students.students_course_id_courses_id_fkey",
+        "n|fk|public.students.students_course_id_courses_id_fkey",
+        "e|fk|public.students.students_course_id_courses_id_fkey",
+        "n|con|public.students.students_course_id_courses_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|tbl|public.courses",
+        "n|sch|public",
+        "n|col|public.students.course_id",
+        "n|col|public.courses.id",
+        "e|uniqueness|public.courses.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "student_curricula",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "student_number_counters",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "students",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "student_status",
+        "values": [
+          "active",
+          "inactive",
+          "graduated"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "curriculum_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "is_current",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "assigned_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_number_counters",
+        "name": "school_year",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_number_counters",
+        "name": "last_number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "applicant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "student_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "course_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "admission_school_year",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "year_level",
+        "type": "year_level",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'first'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "status",
+        "type": "student_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "consent_given_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "consent_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_current_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "student_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"is_current\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_student_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "student_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_curriculum_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "curriculum_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_course_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "course_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_student_id_students_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "student_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "students",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_curriculum_id_curricula_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "curriculum_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "curricula",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_assigned_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "assigned_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_applicant_id_applicants_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "applicant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "applicants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_course_id_courses_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "course_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "courses",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_curricula",
+        "name": "student_curricula_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_number_counters",
+        "name": "student_number_counters_pkey",
+        "columns": [
+          "school_year"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_user_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_applicant_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "applicant_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_student_number_key",
+        "nameExplicit": false,
+        "columns": [
+          "student_number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_number_counters",
+        "name": "student_number_counters_school_year_check",
+        "value": "\"school_year\" between 2000 and 2100",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_number_counters",
+        "name": "student_number_counters_last_number_check",
+        "value": "\"last_number\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "students",
+        "name": "students_admission_school_year_check",
+        "value": "\"admission_school_year\" between 2000 and 2100",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"audit_subject_type\"]",
+      "set": {
+        "values": [
+          "user",
+          "applicant",
+          "application",
+          "application-document",
+          "department",
+          "course",
+          "subject",
+          "term",
+          "curriculum",
+          "curriculum-subject",
+          "curriculum-requisite",
+          "teacher",
+          "requirement",
+          "student"
+        ]
+      }
+    }
+  ]
+}

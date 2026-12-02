@@ -12,5 +12,10 @@ export default registerAs('app', () => {
     url: process.env['APP_URL'] ?? 'http://localhost:3000',
     /** The auth app shared by every portal: email links open its pages. */
     authUrl: authUrl || 'http://localhost:3001',
+    /**
+     * The privacy notice students consent to. A student's consent counts only for
+     * this version, so changing it asks every student again.
+     */
+    privacyNoticeVersion: process.env['PRIVACY_NOTICE_VERSION'] || '2026-1',
   };
 });

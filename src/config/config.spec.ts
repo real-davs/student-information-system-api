@@ -21,6 +21,7 @@ const KEYS = [
   'DATABASE_URL',
   'AUTH_PASSWORD_LINK_MINUTES',
   'AUTH_URL',
+  'PRIVACY_NOTICE_VERSION',
   'TRUST_PROXY',
   'MAIL_TRANSPORT',
   'MAIL_FROM',
@@ -45,6 +46,7 @@ describe('config', () => {
     expect(appConfig()).toMatchObject({
       url: 'http://localhost:3000',
       authUrl: 'http://localhost:3001',
+      privacyNoticeVersion: '2026-1',
     });
     expect(mailConfig()).toMatchObject({ transport: 'file', directory: 'var/mail' });
     expect(storageConfig()).toMatchObject({
@@ -133,8 +135,12 @@ describe('config', () => {
     vi.stubEnv('STORAGE_DRIVER', 's3');
     vi.stubEnv('STORAGE_ROOT', '/data/files');
     vi.stubEnv('STORAGE_SIGNING_KEY', 'k'.repeat(32));
+    vi.stubEnv('PRIVACY_NOTICE_VERSION', '2027-1');
 
-    expect(appConfig()).toMatchObject({ url: 'https://sis.example.com' });
+    expect(appConfig()).toMatchObject({
+      url: 'https://sis.example.com',
+      privacyNoticeVersion: '2027-1',
+    });
     expect(storageConfig()).toMatchObject({
       driver: 's3',
       root: '/data/files',
