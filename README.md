@@ -146,6 +146,7 @@ Settings come from environment variables. [`.env.example`](.env.example) documen
 | `TEST_DATABASE_URL`                                  | none (set in `.env.example`) | Disposable database for `pnpm test:pg`. Its name must end in `_test`. |
 | `APP_URL`                                            | `http://localhost:3000`      | The API's own address, used in signed file links                      |
 | `AUTH_URL`                                           | `http://localhost:3001`      | The authentication frontend that email links open                     |
+| `ADMISSION_PORTAL_URL`                               | `http://localhost:3002`      | The admission portal that application status emails open              |
 | `API_PREFIX`, `API_VERSION`                          | `api`, `1`                   | Route prefix and URI version                                          |
 | `TRUST_PROXY`                                        | empty                        | Proxies allowed to forward the client IP address                      |
 | `AUTH_PASSWORD_LINK_MINUTES`                         | `1440`                       | Lifetime of password reset and welcome links                          |
@@ -159,7 +160,7 @@ Settings come from environment variables. [`.env.example`](.env.example) documen
 
 When `NODE_ENV=production`:
 
-- `DATABASE_URL` and `AUTH_URL` are required.
+- `DATABASE_URL`, `AUTH_URL` and `ADMISSION_PORTAL_URL` are required.
 - `MAIL_TRANSPORT` must be `smtp` or `resend`.
 - The Swagger UI is turned off.
 - Set `APP_URL` to the API's public address.

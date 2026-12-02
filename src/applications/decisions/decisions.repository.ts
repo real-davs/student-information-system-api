@@ -31,8 +31,10 @@ export type CreateDecisionInput = Pick<
   'applicationId' | 'decision' | 'reason' | 'decidedBy'
 >;
 
-/** `studentId` is the new student's, on an admission. */
-export type Decided = { decision: Decision; studentId: string | null };
+type NewStudent = { id: string; studentNumber: string };
+
+/** `student` is the new one, on an admission. */
+export type Decided = { decision: Decision; student: NewStudent | null };
 
 /** Append-only: there is no update or delete, here or anywhere else. */
 @Injectable()
@@ -92,12 +94,12 @@ export class DecisionsRepository {
         properties: { applicationId, decisionId: row.id, decision, reason },
       });
 
-      const studentId =
+      const student =
         decision === applicationDecision.Admitted
           ? await this.admit(tx, application, applicant, decidedBy)
           : null;
 
-      return { decision: toDecision(row), studentId };
+      return { decision: toDecision(row), student };
     });
   }
 
@@ -131,13 +133,13 @@ export class DecisionsRepository {
     return row ?? null;
   }
 
-  /** Returns the new student's id. A refusal rolls the whole decision back. */
+  /** Returns the new student. A refusal rolls the whole decision back. */
   private async admit(
     tx: Transaction,
     application: typeof applications.$inferSelect,
     applicant: typeof applicants.$inferSelect,
     decidedBy: string,
-  ): Promise<string> {
+  ): Promise<NewStudent> {
     const { id: applicantId, userId } = applicant;
     if (applicant.deletedAt !== null) {
       throw new RuleViolation(
@@ -196,6 +198,6 @@ export class DecisionsRepository {
         curriculumId: curriculum.id,
       },
     });
-    return student.id;
+    return { id: student.id, studentNumber: student.studentNumber };
   }
 }

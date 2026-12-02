@@ -12,6 +12,7 @@ import { listScope } from '../lib/record-access.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { found } from '../lib/utils.js';
 import { validationException } from '../lib/validation-errors.js';
+import { ApplicationStatusMailer } from './application-status/application-status.mailer.js';
 import { ApplicationPolicy } from './application.policy.js';
 import {
   type ApplicationDetail,
@@ -26,6 +27,7 @@ const NOT_FOUND = 'Application not found';
 export class ApplicationsService {
   constructor(
     private readonly applicationsRepository: ApplicationsRepository,
+    private readonly applicationStatusMailer: ApplicationStatusMailer,
     private readonly authorization: AuthorizationService,
     private readonly context: AuthenticationContext<User>,
   ) {}
@@ -95,14 +97,20 @@ export class ApplicationsService {
     const { access } = await this.findVisible(id);
     await this.authorization.authorize(ApplicationPolicy, 'submit', this.user(), access);
 
-    return found(await this.applicationsRepository.submit(id), NOT_FOUND);
+    const application = found(await this.applicationsRepository.submit(id), NOT_FOUND);
+    this.applicationStatusMailer.submitted(id);
+
+    return application;
   }
 
   async startReview(id: string): Promise<Application> {
     const { access } = await this.findVisible(id);
     await this.authorization.authorize(ApplicationPolicy, 'startReview', this.user(), access);
 
-    return found(await this.applicationsRepository.startReview(id), NOT_FOUND);
+    const application = found(await this.applicationsRepository.startReview(id), NOT_FOUND);
+    this.applicationStatusMailer.reviewStarted(id);
+
+    return application;
   }
 
   /** Soft delete. Only the route's policy guards these: owners can't do them. */

@@ -7,6 +7,7 @@ import { createTestDatabase } from '../../tests/helpers/test-database.js';
 import { applicants } from '../database/schemas/applicants/applicant.js';
 import { applicationDocuments } from '../database/schemas/applications/application-document.js';
 import { courses } from '../database/schemas/catalog/course.js';
+import { users } from '../database/schemas/users/user.js';
 import { RuleViolation } from '../lib/rule-violation.js';
 import { applicationsList } from './applications.list.js';
 import { ApplicationsRepository } from './applications.repository.js';
@@ -285,6 +286,22 @@ describe('ApplicationsRepository', () => {
   it('finds the applicant profile of a user', async () => {
     await expect(repository.findApplicantId(ownerId)).resolves.toBe(applicantId);
     await expect(repository.findApplicantId(missingId)).resolves.toBeNull();
+  });
+
+  it("finds what a status email needs, with the account's email", async () => {
+    const { database } = testDatabase;
+    const { id } = await create();
+    await changeCourse(courseId, { name: 'Nursing', deletedAt: new Date() });
+    await database.update(users).set({ email: 'account@example.com' }).where(eq(users.id, ownerId));
+    // The decision stands, even under a deleted profile.
+    await database.update(applicants).set({ email: 'profile@example.com', deletedAt: new Date() });
+
+    await expect(repository.findMailDetails(id)).resolves.toEqual({
+      email: 'account@example.com',
+      course: 'Nursing',
+      intakeSchoolYear: 2027,
+    });
+    await expect(repository.findMailDetails(missingId)).resolves.toBeNull();
   });
 
   it('returns null or false when the application does not exist', async () => {

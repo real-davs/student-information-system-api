@@ -10,6 +10,10 @@ import request from 'supertest';
 import z from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import {
+  ApplicationSubmittedMail,
+  ApplicationUnderReviewMail,
+} from '../src/applications/application-status/application-status.mailer.js';
 import { UserRolesService } from '../src/users/roles/user-roles.service.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
@@ -32,6 +36,7 @@ const historySchema = z.looseObject({
 describe('Authorization (e2e)', () => {
   const password = 'correct horse battery';
   /** The authorization module reports routes without a check as errors. */
+  const mailbox = new InMemoryMailTransport();
   const problems: string[] = [];
   let app: NestExpressApplication;
   let courseId: string;
@@ -46,7 +51,7 @@ describe('Authorization (e2e)', () => {
       .overrideProvider(getDrizzleToken())
       .useValue(database)
       .overrideProvider(MailTransport)
-      .useValue(new InMemoryMailTransport())
+      .useValue(mailbox)
       .overrideProvider(PasswordHasher)
       .useValue(new PasswordHasher({ logN: 10 }))
       .compile();
@@ -312,6 +317,9 @@ describe('Authorization (e2e)', () => {
     await submit(lea.applicationId, lea.token)
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-draft'));
+    await vi.waitFor(() =>
+      mailbox.assertSent({ to: 'lea@example.com', mail: ApplicationSubmittedMail }),
+    );
     await call('patch', applicant, lea.token).send({ firstName: 'Lea' }).expect(403);
 
     for (const path of [applicant, application, document]) {
@@ -356,6 +364,9 @@ describe('Authorization (e2e)', () => {
     await call('post', `${application}/start-review`, registrar.token)
       .expect(200)
       .expect(({ body }) => expect(body).toHaveProperty('status', 'under-review'));
+    await vi.waitFor(() =>
+      mailbox.assertSent({ to: 'lea@example.com', mail: ApplicationUnderReviewMail }),
+    );
 
     // Staff roles don't let her review herself.
     for (const staff of ['registrar', 'admin'] as const) {

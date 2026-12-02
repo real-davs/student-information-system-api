@@ -13,6 +13,7 @@ import { applicants } from '../database/schemas/applicants/applicant.js';
 import { applicationDocuments } from '../database/schemas/applications/application-document.js';
 import { applications } from '../database/schemas/applications/application.js';
 import { courses } from '../database/schemas/catalog/course.js';
+import { users } from '../database/schemas/users/user.js';
 import { applicationDocumentStatus } from '../lib/enums/application-document-status.js';
 import { applicationStatus } from '../lib/enums/application-status.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
@@ -53,6 +54,9 @@ type ListScope = CourseVisibility & {
 };
 
 type ShowOptions = CourseVisibility & { include: ReadonlySet<ApplicationInclude> };
+
+/** What the status emails need. `email` is the account's, not the profile's. */
+type MailDetails = { email: string; course: string; intakeSchoolYear: number };
 
 type Row = typeof applications.$inferSelect;
 
@@ -253,6 +257,24 @@ export class ApplicationsRepository {
           },
         }
       : null;
+  }
+
+  /** Includes soft-deleted records: the status change being emailed already happened. */
+  async findMailDetails(id: string): Promise<MailDetails | null> {
+    const [row] = await this.database
+      .select({
+        email: users.email,
+        course: courses.name,
+        intakeSchoolYear: applications.intakeSchoolYear,
+      })
+      .from(applications)
+      .innerJoin(applicants, eq(applications.applicantId, applicants.id))
+      .innerJoin(users, eq(applicants.userId, users.id))
+      .innerJoin(courses, eq(applications.courseId, courses.id))
+      .where(eq(applications.id, id))
+      .limit(1);
+
+    return row ?? null;
   }
 
   /** Moving the draft to another course checks that course as on create. */
