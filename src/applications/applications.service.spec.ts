@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import type { User } from '../users/entities/user.entity.js';
 import type { Application } from './entities/application.entity.js';
 import { listQuery } from '../../tests/helpers/list.js';
+import { ApplicationStatusMailer } from './application-status/application-status.mailer.js';
 import { ApplicationPolicy } from './application.policy.js';
 import { ApplicationsRepository } from './applications.repository.js';
 import { ApplicationsService } from './applications.service.js';
@@ -41,6 +42,7 @@ describe('ApplicationsService', () => {
     restore: vi.fn(),
     forceDelete: vi.fn(),
   };
+  const mailer = { submitted: vi.fn(), reviewStarted: vi.fn() };
   const noInclude = { include: [] };
 
   let current: User;
@@ -66,6 +68,7 @@ describe('ApplicationsService', () => {
         ApplicationsService,
         ApplicationPolicy,
         { provide: ApplicationsRepository, useValue: repository },
+        { provide: ApplicationStatusMailer, useValue: mailer },
         {
           provide: AuthenticationContext,
           useValue: { requireUser: () => current },
@@ -141,6 +144,8 @@ describe('ApplicationsService', () => {
     expect(repository.update).not.toHaveBeenCalled();
     expect(repository.submit).not.toHaveBeenCalled();
     expect(repository.startReview).not.toHaveBeenCalled();
+    expect(mailer.submitted).not.toHaveBeenCalled();
+    expect(mailer.reviewStarted).not.toHaveBeenCalled();
   });
 
   it("makes only the owner's writes depend on the draft", async () => {
@@ -180,6 +185,7 @@ describe('ApplicationsService', () => {
       reason: 'forbidden',
       ability: 'submit',
     });
+    expect(mailer.submitted.mock.calls).toEqual([['a']]);
   });
 
   it.each(['registrar', 'admin'] as const)('lets a %s review others, but not themselves', async (staff) => {
@@ -189,10 +195,30 @@ describe('ApplicationsService', () => {
     signedInAs('owner', 'applicant', staff);
     await expect(service.startReview('a')).rejects.toMatchObject({ reason: 'forbidden' });
     expect(repository.startReview).not.toHaveBeenCalled();
+    expect(mailer.reviewStarted).not.toHaveBeenCalled();
 
     signedInAs('someone-else', staff);
     await service.startReview('a');
     expect(repository.startReview).toHaveBeenCalledWith('a');
+    expect(mailer.reviewStarted.mock.calls).toEqual([['a']]);
+  });
+
+  it('emails nobody when the write is refused', async () => {
+    stored();
+    signedInAs('owner', 'applicant');
+    repository.submit.mockRejectedValueOnce(new ConflictException());
+    await expect(service.submit('a')).rejects.toThrow(ConflictException);
+    repository.submit.mockResolvedValueOnce(null);
+    await expect(service.submit('a')).rejects.toThrow(NotFoundException);
+
+    signedInAs('someone-else', 'registrar');
+    repository.startReview.mockRejectedValueOnce(new ConflictException());
+    await expect(service.startReview('a')).rejects.toThrow(ConflictException);
+    repository.startReview.mockResolvedValueOnce(null);
+    await expect(service.startReview('a')).rejects.toThrow(NotFoundException);
+
+    expect(mailer.submitted).not.toHaveBeenCalled();
+    expect(mailer.reviewStarted).not.toHaveBeenCalled();
   });
 
   it('answers 404 when there is no such application', async () => {

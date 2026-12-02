@@ -7,6 +7,7 @@ import type { CreateDecisionDto } from './dto/create-decision.dto.js';
 import type { Decision, DecisionResult } from './entities/decision.entity.js';
 import { defined, found } from '../../lib/utils.js';
 import { StudentsRepository } from '../../students/students.repository.js';
+import { ApplicationStatusMailer } from '../application-status/application-status.mailer.js';
 import { DecisionPolicy } from './decision.policy.js';
 import { decisionsList } from './decisions.list.js';
 import { DecisionsRepository } from './decisions.repository.js';
@@ -18,6 +19,7 @@ export class DecisionsService {
   constructor(
     private readonly decisionsRepository: DecisionsRepository,
     private readonly studentsRepository: StudentsRepository,
+    private readonly applicationStatusMailer: ApplicationStatusMailer,
     private readonly authorization: AuthorizationService,
     private readonly context: AuthenticationContext<User>,
   ) {}
@@ -39,9 +41,14 @@ export class DecisionsService {
       }),
       NOT_FOUND,
     );
-    if (decided.studentId === null) return decided.decision;
+    this.applicationStatusMailer.decided(
+      applicationId,
+      decision,
+      decided.student?.studentNumber ?? null,
+    );
+    if (decided.student === null) return decided.decision;
 
-    const student = defined(await this.studentsRepository.findById(decided.studentId));
+    const student = defined(await this.studentsRepository.findById(decided.student.id));
     return { ...decided.decision, student };
   }
 

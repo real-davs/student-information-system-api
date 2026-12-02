@@ -21,6 +21,7 @@ const KEYS = [
   'DATABASE_URL',
   'AUTH_PASSWORD_LINK_MINUTES',
   'AUTH_URL',
+  'ADMISSION_PORTAL_URL',
   'PRIVACY_NOTICE_VERSION',
   'TRUST_PROXY',
   'MAIL_TRANSPORT',
@@ -46,6 +47,7 @@ describe('config', () => {
     expect(appConfig()).toMatchObject({
       url: 'http://localhost:3000',
       authUrl: 'http://localhost:3001',
+      admissionPortalUrl: 'http://localhost:3002',
       privacyNoticeVersion: '2026-1',
     });
     expect(mailConfig()).toMatchObject({ transport: 'file', directory: 'var/mail' });
@@ -90,12 +92,18 @@ describe('config', () => {
     }
   });
 
-  it('requires the auth app url in production', () => {
+  it('requires the auth app and admission portal urls in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(() => appConfig()).toThrow('AUTH_URL');
 
     vi.stubEnv('AUTH_URL', 'https://auth.example.com');
-    expect(appConfig()).toMatchObject({ authUrl: 'https://auth.example.com' });
+    expect(() => appConfig()).toThrow('ADMISSION_PORTAL_URL');
+
+    vi.stubEnv('ADMISSION_PORTAL_URL', 'https://admission.example.com');
+    expect(appConfig()).toMatchObject({
+      authUrl: 'https://auth.example.com',
+      admissionPortalUrl: 'https://admission.example.com',
+    });
   });
 
   it('chooses the mail transport from MAIL_TRANSPORT', () => {

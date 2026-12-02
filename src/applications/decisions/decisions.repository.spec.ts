@@ -159,7 +159,9 @@ describe('DecisionsRepository', () => {
         .where(eq(applicants.id, applicantId));
       const [before] = await database.select().from(users).where(eq(users.id, userId));
 
-      const studentId = (await decide('admitted'))?.studentId;
+      const student = (await decide('admitted'))?.student;
+      expect(student).toEqual({ id: expect.any(String) as unknown, studentNumber: '2027-00001' });
+      const studentId = student?.id;
 
       await expect(database.select().from(students)).resolves.toMatchObject([
         {
@@ -255,7 +257,7 @@ describe('DecisionsRepository', () => {
 
       await expect(decide('admitted')).rejects.toMatchObject(refused('applicant-profile-missing'));
       await expect(decide('rejected', applicationId, 'Withdrawn.')).resolves.toMatchObject({
-        studentId: null,
+        student: null,
       });
     });
   });

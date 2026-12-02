@@ -7,6 +7,11 @@ import request from 'supertest';
 import type { RoleEnum } from '../src/lib/enums/role.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import {
+  ApplicationAdmittedMail,
+  ApplicationRejectedMail,
+  ApplicationWaitlistedMail,
+} from '../src/applications/application-status/application-status.mailer.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { tokenBody } from './helpers/body.js';
 import { seedApplicant, seedApplication, seedCourse, seedCurriculum } from './helpers/seed.js';
@@ -14,6 +19,7 @@ import { createTestDatabase } from './helpers/test-database.js';
 
 describe('Decisions (e2e)', () => {
   const password = 'correct horse battery';
+  const mailbox = new InMemoryMailTransport();
   let app: NestExpressApplication;
   let database: Awaited<ReturnType<typeof createTestDatabase>>['database'];
   let registrar: { id: string; token: string };
@@ -49,7 +55,7 @@ describe('Decisions (e2e)', () => {
       .overrideProvider(getDrizzleToken())
       .useValue(database)
       .overrideProvider(MailTransport)
-      .useValue(new InMemoryMailTransport())
+      .useValue(mailbox)
       .overrideProvider(PasswordHasher)
       .useValue(new PasswordHasher({ logN: 10 }))
       .compile();
@@ -105,6 +111,10 @@ describe('Decisions (e2e)', () => {
       .send({ decision: 'waitlisted' })
       .expect(201);
     expect(waitlisted.body).not.toHaveProperty('student');
+    // To the account's address: the seeded profile has another one.
+    const waiting = await vi.waitFor(() => mailbox.assertSent({ mail: ApplicationWaitlistedMail }));
+    expect(waiting.to.map(({ address }) => address)).toEqual(['maria@example.com']);
+    expect(waiting.link().href).toBe(`http://localhost:3002/applications/${applicationId}`);
 
     const admitted = await call('post', path, registrar.token)
       .send({ decision: 'admitted' })
@@ -116,6 +126,12 @@ describe('Decisions (e2e)', () => {
       decidedBy: registrar.id,
       student: { studentNumber: '2027-00001', name: 'Maria Dela Cruz', courseId },
     });
+
+    const welcome = await vi.waitFor(() =>
+      mailbox.assertSent({ to: 'maria@example.com', mail: ApplicationAdmittedMail }),
+    );
+    expect(welcome.html).toContain('2027-00001');
+    expect(welcome.html).toContain('2027–2028');
 
     await call('get', path, registrar.token)
       .expect(200)
@@ -143,5 +159,31 @@ describe('Decisions (e2e)', () => {
       .attach('file', Buffer.from('%PDF-1.4\n%test\n'), 'id.pdf')
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-decided'));
+  });
+
+  it('emails a rejection without its reason, and nothing for a decision that rolls back', async () => {
+    const juan = await account('juan@example.com', ['applicant']);
+    // Its course has no published curriculum.
+    const id = await seedApplication(database, await seedApplicant(database, juan.id), {
+      status: 'submitted',
+    });
+    const decisions = `applications/${id}/decisions`;
+    await call('post', decisions, registrar.token)
+      .send({ decision: 'admitted' })
+      .expect(409)
+      .expect(({ body }) => expect(body).toHaveProperty('rule', 'no-published-curriculum'));
+
+    const reason = 'Forged transcript';
+    await call('post', decisions, registrar.token)
+      .send({ decision: 'rejected', reason })
+      .expect(201);
+    const rejection = await vi.waitFor(() =>
+      mailbox.assertSent({ to: 'juan@example.com', mail: ApplicationRejectedMail }),
+    );
+    expect(rejection.raw).not.toContain(reason);
+    expect(rejection.html).not.toContain(reason);
+    expect(rejection.text ?? '').not.toContain(reason);
+    // Sent after the refused admission, so that one would have shown up by now.
+    mailbox.assertNotSent({ to: 'juan@example.com', mail: ApplicationAdmittedMail });
   });
 });
