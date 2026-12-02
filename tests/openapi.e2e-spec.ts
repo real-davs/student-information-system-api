@@ -60,6 +60,7 @@ const LISTS = [
   'GET /api/v1/teachers',
   'GET /api/v1/requirements',
   'GET /api/v1/students',
+  'GET /api/v1/students/{studentId}/requirements',
 ];
 
 type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;

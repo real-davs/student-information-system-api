@@ -195,6 +195,8 @@ describe('DecisionsRepository', () => {
         ['student', 'created'],
         ['user', 'updated'],
         ['user', 'roles-assigned'],
+        ['student-requirement', 'created'],
+        ['student-requirement', 'created'],
         ['application', 'admitted'],
       ]);
       expect(logged.at(-1)).toMatchObject({

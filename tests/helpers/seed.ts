@@ -8,8 +8,11 @@ import { applications } from '../../src/database/schemas/applications/applicatio
 import { courses } from '../../src/database/schemas/catalog/course.js';
 import { curricula } from '../../src/database/schemas/catalog/curriculum.js';
 import { departments } from '../../src/database/schemas/catalog/department.js';
+import { requirements } from '../../src/database/schemas/catalog/requirement.js';
 import { subjects } from '../../src/database/schemas/catalog/subject.js';
 import { teachers } from '../../src/database/schemas/catalog/teacher.js';
+import { studentRequirements } from '../../src/database/schemas/students/student-requirement.js';
+import { students } from '../../src/database/schemas/students/student.js';
 import { users } from '../../src/database/schemas/users/user.js';
 import { defined } from '../../src/lib/utils.js';
 
@@ -149,5 +152,42 @@ export const seedCurriculum = async (
     status,
     publishedAt: status === 'published' ? new Date() : null,
   });
+  return id;
+};
+
+/** An active student in a new course, with a new account and applicant profile. */
+export const seedStudent = async (database: Database) => {
+  const id = randomUUID();
+  const userId = await seedUser(database);
+  await database.insert(students).values({
+    id,
+    userId,
+    applicantId: await seedApplicant(database, userId),
+    studentNumber: `N-${id}`,
+    courseId: await seedCourse(database),
+    admissionSchoolYear: 2027,
+  });
+  return { id, userId };
+};
+
+/** An active, required catalog item, named after its code. */
+export const seedRequirement = async (
+  database: Database,
+  code: string,
+  overrides: Partial<typeof requirements.$inferInsert> = {},
+) => {
+  const id = randomUUID();
+  await database.insert(requirements).values({ id, code, name: `Name of ${code}`, ...overrides });
+  return id;
+};
+
+export const seedStudentRequirement = async (
+  database: Database,
+  studentId: string,
+  requirementId: string,
+  status: (typeof studentRequirements.$inferInsert)['status'] = 'pending',
+) => {
+  const id = randomUUID();
+  await database.insert(studentRequirements).values({ id, studentId, requirementId, status });
   return id;
 };

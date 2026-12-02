@@ -6,11 +6,13 @@ import { ApplicationsRepository } from '../../src/applications/applications.repo
 import { DecisionsRepository } from '../../src/applications/decisions/decisions.repository.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
 import { applicationDocuments } from '../../src/database/schemas/applications/application-document.js';
+import { studentRequirements } from '../../src/database/schemas/students/student-requirement.js';
 import { students } from '../../src/database/schemas/students/student.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
 import { nextStudentNumber } from '../../src/students/student-number.js';
+import { StudentRequirementsRepository } from '../../src/students/student-requirements/student-requirements.repository.js';
 import { TermsRepository } from '../../src/terms/terms.repository.js';
 import { UsersRepository } from '../../src/users/users.repository.js';
 import { auditEntries, auditing } from '../helpers/audit.js';
@@ -19,6 +21,9 @@ import {
   seedApplication,
   seedCourse,
   seedCurriculum,
+  seedRequirement,
+  seedStudent,
+  seedStudentRequirement,
   seedUser,
 } from '../helpers/seed.js';
 import { createPgDatabase, holdTransaction, isWaiting } from './pg-database.js';
@@ -374,5 +379,69 @@ describe('Row locks (PostgreSQL)', () => {
         .filter((entry) => entry.subjectType === 'term')
         .map(({ subjectId, event }) => [subjectId, event]),
     ).toContainEqual([first.id, 'current-unset']);
+  });
+
+  it("makes an upload and a review wait for the requirement's row, and the later one wins", async () => {
+    const repository = new StudentRequirementsRepository(pg.database, audit);
+    const { id: studentId } = await seedStudent(pg.database);
+    const staffId = await seedUser(pg.database);
+    const studentRequirementId = await seedStudentRequirement(
+      pg.database,
+      studentId,
+      await seedRequirement(pg.database, 'FORM_137'),
+    );
+    const key = { studentId, studentRequirementId };
+    const hold = (status: string) =>
+      holdTransaction(
+        pg.connect,
+        `select 1 from student_requirements where id = '${studentRequirementId}' for update;
+         update student_requirements set status = '${status}' where id = '${studentRequirementId}';`,
+      );
+    const status = async () =>
+      (await pg.database.select().from(studentRequirements)).map((row) => row.status);
+
+    const reviewing = await hold('approved');
+    const upload = repository.createUpload({
+      ...key,
+      originalName: 'form.pdf',
+      path: 'a.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 1,
+      uploadedBy: staffId,
+    });
+    expect(await isWaiting(upload)).toBe(true);
+    await reviewing.commit();
+    await upload;
+    await expect(status()).resolves.toEqual(['submitted']);
+
+    const uploading = await hold('submitted');
+    const review = repository.createReview({
+      ...key,
+      decision: 'rejected',
+      remarks: null,
+      reviewedBy: staffId,
+    });
+    expect(await isWaiting(review)).toBe(true);
+    await uploading.commit();
+    await review;
+    await expect(status()).resolves.toEqual(['rejected']);
+  });
+
+  it('adds a requirement once when two syncs run at once', async () => {
+    const repository = new StudentRequirementsRepository(pg.database, audit);
+    const { id: studentId } = await seedStudent(pg.database);
+    const requirementId = await seedRequirement(pg.database, 'FORM_137');
+
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from students where id = '${studentId}' for update;
+       insert into student_requirements (id, student_id, requirement_id, updated_at)
+       values ('other', '${studentId}', '${requirementId}', now());`,
+    );
+    const sync = repository.sync(studentId);
+    expect(await isWaiting(sync)).toBe(true);
+
+    await other.commit();
+    await expect(sync).resolves.toEqual([]);
   });
 });

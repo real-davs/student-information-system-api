@@ -185,7 +185,7 @@ export class DecisionsRepository {
     // From now on the account holds the name of record.
     await updateUser(tx, this.audit, { id: userId, name: fullName(applicant) });
     await grantUserRole(tx, this.audit, userId, role.Student);
-    await insertPendingRequirements(tx, student.id);
+    await insertPendingRequirements(tx, this.audit, student.id);
 
     await this.audit.record(tx, {
       subject: { type: auditSubjectType.Application, id: application.id },

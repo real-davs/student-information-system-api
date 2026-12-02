@@ -5,6 +5,7 @@ import apiConfig from './api.js';
 import appConfig from './app.js';
 import authConfig, { describeMinutes } from './auth.js';
 import databaseConfig from './database.js';
+import enrollmentConfig from './enrollment.js';
 import mailConfig, { createMailTransport } from './mail.js';
 import storageConfig from './storage.js';
 
@@ -24,6 +25,7 @@ const KEYS = [
   'AUTH_URL',
   'ADMISSION_PORTAL_URL',
   'PRIVACY_NOTICE_VERSION',
+  'REQUIREMENT_REMINDER_CRON',
   'TRUST_PROXY',
   'MAIL_TRANSPORT',
   'MAIL_FROM',
@@ -194,5 +196,15 @@ describe('config', () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     expect(() => databaseConfig()).toThrow('DATABASE_URL is required in production.');
+  });
+
+  it('reads the requirement reminder schedule, and refuses an invalid one', () => {
+    expect(enrollmentConfig()).toEqual({ requirementReminderCron: '0 8 * * 1' });
+
+    vi.stubEnv('REQUIREMENT_REMINDER_CRON', '30 7 * * 5');
+    expect(enrollmentConfig()).toEqual({ requirementReminderCron: '30 7 * * 5' });
+
+    vi.stubEnv('REQUIREMENT_REMINDER_CRON', 'every monday');
+    expect(() => enrollmentConfig()).toThrow('REQUIREMENT_REMINDER_CRON');
   });
 });

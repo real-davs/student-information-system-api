@@ -27,6 +27,8 @@ describe('Protected routes (e2e)', () => {
     ['POST', '/api/v1/applications'],
     ['GET', '/api/v1/applications/00000000-0000-4000-8000-000000000000/documents'],
     ['POST', '/api/v1/applications/00000000-0000-4000-8000-000000000000/documents'],
+    ['GET', '/api/v1/students/00000000-0000-4000-8000-000000000000/requirements'],
+    ['POST', '/api/v1/students/00000000-0000-4000-8000-000000000000/requirements/sync'],
   ])('%s %s rejects requests without a session', async (method, path) => {
     const agent = request(app.getHttpServer());
 
