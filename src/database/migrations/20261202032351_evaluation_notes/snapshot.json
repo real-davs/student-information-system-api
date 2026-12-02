@@ -1,0 +1,308 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d6cd5158-150b-42ca-8392-81fcd2dfcd55",
+  "prevIds": [
+    "ff5b41fd-be1b-445b-961b-6e4b0fa6622e"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_subject_type"
+      ],
+      "writes": [
+        "s|enum|public.audit_subject_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "evaluation_notes"
+      ],
+      "writes": [
+        "s|tbl|public.evaluation_notes",
+        "n|tbl|public.evaluation_notes",
+        "e|tbl|public.evaluation_notes",
+        "n|rel|public.evaluation_notes",
+        "n|type|public.evaluation_notes",
+        "n|rel|public.evaluation_notes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "evaluation_notes",
+        "evaluation_notes_application_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.evaluation_notes_application_id_created_at_index",
+        "n|idx|public.evaluation_notes_application_id_created_at_index",
+        "e|idx|public.evaluation_notes_application_id_created_at_index",
+        "n|rel|public.evaluation_notes_application_id_created_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.evaluation_notes",
+        "n|sch|public",
+        "n|col|public.evaluation_notes.application_id",
+        "n|col|public.evaluation_notes.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "evaluation_notes"
+      ],
+      "writes": [
+        "s|fk|public.evaluation_notes.evaluation_notes_application_id_applications_id_fkey",
+        "n|fk|public.evaluation_notes.evaluation_notes_application_id_applications_id_fkey",
+        "e|fk|public.evaluation_notes.evaluation_notes_application_id_applications_id_fkey",
+        "n|con|public.evaluation_notes.evaluation_notes_application_id_applications_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.evaluation_notes",
+        "n|sch|public",
+        "n|tbl|public.applications",
+        "n|sch|public",
+        "n|col|public.evaluation_notes.application_id",
+        "n|col|public.applications.id",
+        "e|uniqueness|public.applications.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "evaluation_notes"
+      ],
+      "writes": [
+        "s|fk|public.evaluation_notes.evaluation_notes_author_id_users_id_fkey",
+        "n|fk|public.evaluation_notes.evaluation_notes_author_id_users_id_fkey",
+        "e|fk|public.evaluation_notes.evaluation_notes_author_id_users_id_fkey",
+        "n|con|public.evaluation_notes.evaluation_notes_author_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.evaluation_notes",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.evaluation_notes.author_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "evaluation_notes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "application_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "author_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "evaluation_notes_application_id_created_at_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "application_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "evaluation_notes_application_id_applications_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "application_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "applications",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "evaluation_notes_author_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "author_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluation_notes",
+        "name": "evaluation_notes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"audit_subject_type\"]",
+      "set": {
+        "values": [
+          "user",
+          "applicant",
+          "application",
+          "application-document",
+          "evaluation-note",
+          "department",
+          "course",
+          "subject",
+          "term",
+          "curriculum",
+          "curriculum-subject",
+          "curriculum-requisite",
+          "teacher",
+          "requirement",
+          "student"
+        ]
+      }
+    }
+  ]
+}

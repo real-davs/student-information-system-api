@@ -6,6 +6,7 @@ export const auditSubjectType = {
   Applicant: 'applicant',
   Application: 'application',
   ApplicationDocument: 'application-document',
+  EvaluationNote: 'evaluation-note',
   Department: 'department',
   Course: 'course',
   Subject: 'subject',
