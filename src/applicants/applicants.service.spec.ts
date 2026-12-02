@@ -1,6 +1,7 @@
 import { AuthenticationContext } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { User } from '../users/entities/user.entity.js';
 import type { Applicant } from './entities/applicant.entity.js';
@@ -59,6 +60,10 @@ describe('ApplicantsService', () => {
         ApplicantPolicy,
         { provide: ApplicantsRepository, useValue: repository },
         {
+          provide: ConfigService,
+          useValue: new ConfigService({ app: { timezone: 'Asia/Manila' } }),
+        },
+        {
           provide: AuthenticationContext,
           useValue: { requireUser: () => current },
         },
@@ -77,6 +82,48 @@ describe('ApplicantsService', () => {
     expect(repository.create).toHaveBeenCalledWith({
       ...input,
       userId: 'owner',
+    });
+  });
+
+  describe('birth date', () => {
+    const { id: _id, userId: _userId, createdAt: _createdAt, deletedAt: _deletedAt, ...input } = applicant;
+    const refusal = {
+      status: 422,
+      response: {
+        message: 'Validation failed',
+        errors: [{ path: 'birthDate', message: 'The birth date must be before today' }],
+      },
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      // Just before and at midnight in Manila, which is 16:00 UTC.
+      ['2026-06-14T15:59:59.999Z', '2026-06-13', '2026-06-14'],
+      ['2026-06-14T16:00:00.000Z', '2026-06-14', '2026-06-15'],
+    ])('at %s takes %s and refuses %s', async (now, yesterday, today) => {
+      vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+      stored();
+      repository.create.mockResolvedValue(applicant);
+      repository.update.mockResolvedValue(applicant);
+
+      await expect(service.create({ ...input, birthDate: yesterday })).resolves.toBe(applicant);
+      await expect(service.update('a', { birthDate: yesterday })).resolves.toBe(applicant);
+      for (const birthDate of [today, '2027-01-01']) {
+        await expect(service.create({ ...input, birthDate })).rejects.toMatchObject(refusal);
+        await expect(service.update('a', { birthDate })).rejects.toMatchObject(refusal);
+      }
+      expect(repository.create).toHaveBeenCalledTimes(1);
+      expect(repository.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't reveal someone else's profile", async () => {
+      stored();
+      signedInAs('other', 'applicant');
+
+      await expect(service.update('a', { birthDate: '2999-01-01' })).rejects.toThrow(NotFoundException);
     });
   });
 

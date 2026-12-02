@@ -12,6 +12,7 @@ const KEYS = [
   'API_PREFIX',
   'API_VERSION',
   'APP_URL',
+  'APP_TIMEZONE',
   'STORAGE_DRIVER',
   'STORAGE_ROOT',
   'STORAGE_SIGNING_KEY',
@@ -46,6 +47,7 @@ describe('config', () => {
     expect(apiConfig()).toEqual({ prefix: 'api', version: '1', trustProxy: false });
     expect(appConfig()).toMatchObject({
       url: 'http://localhost:3000',
+      timezone: 'UTC',
       authUrl: 'http://localhost:3001',
       admissionPortalUrl: 'http://localhost:3002',
       privacyNoticeVersion: '2026-1',
@@ -79,6 +81,16 @@ describe('config', () => {
     vi.stubEnv('API_VERSION', '2');
 
     expect(apiConfig()).toEqual({ prefix: 'v-api', version: '2', trustProxy: false });
+  });
+
+  it('reads the time zone, and refuses anything but a time zone name', () => {
+    vi.stubEnv('APP_TIMEZONE', 'Asia/Manila');
+    expect(appConfig()).toMatchObject({ timezone: 'Asia/Manila' });
+
+    for (const invalid of ['Asia/Manilla', '+08:00', '-05:00', 'soon']) {
+      vi.stubEnv('APP_TIMEZONE', invalid);
+      expect(() => appConfig()).toThrow('APP_TIMEZONE');
+    }
   });
 
   it('trusts only the proxies TRUST_PROXY names', () => {

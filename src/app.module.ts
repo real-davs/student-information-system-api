@@ -9,6 +9,7 @@ import { StorageModule } from '@nestjs/storage';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { join } from 'node:path';
+import { AdmissionsSummaryModule } from './admissions-summary/admissions-summary.module.js';
 import { ApplicantsModule } from './applicants/applicants.module.js';
 import { ApplicationDocumentsModule } from './applications/application-documents/application-documents.module.js';
 import { ApplicationsModule } from './applications/applications.module.js';
@@ -124,6 +125,7 @@ import { UsersModule } from './users/users.module.js';
     ApplicationDocumentsModule,
     EvaluationNotesModule,
     DecisionsModule,
+    AdmissionsSummaryModule,
     DepartmentsModule,
     CoursesModule,
     SubjectsModule,
