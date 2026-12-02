@@ -73,6 +73,8 @@ class InMemoryUsers {
     const row = this.rows.get(input.id);
     if (!row) return null;
     row.name = input.name ?? row.name;
+    // Like the real repository: a new address is unverified.
+    if (input.email !== undefined && input.email !== row.email) row.emailVerifiedAt = null;
     row.email = input.email ?? row.email;
     return toUser(row);
   }
@@ -251,6 +253,15 @@ describe('Auth (e2e)', () => {
       lastName: 'Hopper',
     }).expect(200);
     expect(renamed.body).toMatchObject({ name: 'Grace Brewster Hopper' });
+
+    // A new address is unverified: it ends the sessions and is sent a fresh link.
+    const moved = 'grace.hopper@example.com';
+    const changed = await rename(idOf(registration), { email: moved }).expect(200);
+    expect(changed.body).toMatchObject({ email: moved, emailVerifiedAt: null });
+    await users().expect(401);
+    const reverification = await tokenFrom('/verify-email', moved);
+    const verified = await post('auth/email/verify', { token: reverification }).expect(200);
+    expect(verified.body).toEqual({ email: moved, emailVerified: true });
   });
 
   it('welcomes a staff-created account, then deactivates and reactivates it', async () => {

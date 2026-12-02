@@ -1,5 +1,9 @@
-import { PasswordResetService, SessionService } from '@nestjs/authentication';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  EmailVerificationService,
+  PasswordResetService,
+  SessionService,
+} from '@nestjs/authentication';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page } from '../lib/list-query.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
@@ -13,10 +17,13 @@ import { type StatusChange, UsersRepository } from './users.repository.js';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly usersRepository: UsersRepository,
     private readonly sessions: SessionService,
     private readonly passwordReset: PasswordResetService,
+    private readonly emailVerification: EmailVerificationService,
     private readonly accountStatusMailer: AccountStatusMailer,
   ) {}
 
@@ -53,6 +60,15 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * A changed email is unverified, so it ends the account's sessions and sends a
+   * verification link to the new address, both after the commit. The sessions go for
+   * everyone, the caller editing their own address included: whoever held the old
+   * address, or a stolen session, must not keep access under the new one. An admin who
+   * changes their own address signs in again and verifies it. The link works without a
+   * session, so the only admin can't be locked out. The mail goes out in the background:
+   * a delivery failure is logged, and the resend route still works.
+   */
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
     const { email, ...nameParts } = updateUserDto;
     // updateUserSchema requires the last name whenever the first is sent.
@@ -61,11 +77,26 @@ export class UsersService {
       firstName === undefined || lastName === undefined
         ? undefined
         : fullName({ ...nameParts, firstName, lastName });
-    const user = await this.usersRepository.update({ id, email, name });
+    const before = await this.usersRepository.findById(id);
+    if (before === null) throw new NotFoundException();
 
+    const user = await this.usersRepository.update({ id, email, name });
     if (user === null) throw new NotFoundException();
 
+    if (user.email !== before.email) await this.afterEmailChange(user);
+
     return user;
+  }
+
+  /**
+   * What a changed email sets off, for whoever changed it (teachers too): the sessions
+   * end and the new address gets a verification link. Call it after the commit.
+   */
+  async afterEmailChange(user: User): Promise<void> {
+    await this.sessions.revokeAll(user.id);
+    this.emailVerification.send(user).catch((error: unknown) => {
+      this.logger.error(`Couldn't send the verification email to user ${user.id}.`, error);
+    });
   }
 
   /**

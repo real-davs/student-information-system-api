@@ -60,8 +60,22 @@ export class TeachersService {
     );
   }
 
+  /**
+   * A changed email is the account's: it ends the teacher's sessions and sends a
+   * verification link to the new address, as `UsersService.update` does.
+   */
   async update(id: string, updateTeacherDto: UpdateTeacherDto): Promise<Teacher> {
-    return found(await this.teachersRepository.update({ id, ...updateTeacherDto }), NOT_FOUND);
+    const before = await this.findOne(id);
+    const teacher = found(
+      await this.teachersRepository.update({ id, ...updateTeacherDto }),
+      NOT_FOUND,
+    );
+
+    if (teacher.email !== before.email) {
+      await this.usersService.afterEmailChange(await this.usersService.findOne(teacher.userId));
+    }
+
+    return teacher;
   }
 
   /** Soft delete. Deactivates the account, ending its sessions. */

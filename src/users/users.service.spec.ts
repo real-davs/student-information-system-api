@@ -1,4 +1,4 @@
-import { PasswordResetService, SessionService } from '@nestjs/authentication';
+import { EmailVerificationService, PasswordResetService, SessionService } from '@nestjs/authentication';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { User } from './entities/user.entity.js';
@@ -16,6 +16,7 @@ describe('UsersService', () => {
   };
   const sessions = { revokeAll: vi.fn() };
   const passwordReset = { request: vi.fn() };
+  const emailVerification = { send: vi.fn() };
   const accountStatusMailer = { deactivated: vi.fn(), reactivated: vi.fn() };
   const admin = { id: 'admin' } as User;
 
@@ -29,6 +30,7 @@ describe('UsersService', () => {
         { provide: UsersRepository, useValue: repository },
         { provide: SessionService, useValue: sessions },
         { provide: PasswordResetService, useValue: passwordReset },
+        { provide: EmailVerificationService, useValue: emailVerification },
         { provide: AccountStatusMailer, useValue: accountStatusMailer },
       ],
     }).compile();
@@ -107,6 +109,7 @@ describe('UsersService', () => {
   });
 
   it('rebuilds the name when an update sends the parts', async () => {
+    repository.findById.mockResolvedValue({ id: 'u1' });
     repository.update.mockResolvedValue({ id: 'u1' });
 
     await service.update('u1', { firstName: 'Jose', lastName: 'Rizal' });
@@ -119,7 +122,9 @@ describe('UsersService', () => {
   });
 
   it('leaves the name alone on an email-only update', async () => {
-    repository.update.mockResolvedValue({ id: 'u1' });
+    repository.findById.mockResolvedValue({ id: 'u1', email: 'old@example.com' });
+    repository.update.mockResolvedValue({ id: 'u1', email: 'new@example.com' });
+    emailVerification.send.mockResolvedValue(undefined);
 
     await service.update('u1', { email: 'new@example.com' });
 
@@ -130,9 +135,38 @@ describe('UsersService', () => {
     });
   });
 
+  it('sends a verification link and ends the sessions when the email changed', async () => {
+    const changed = { id: 'u1', email: 'new@example.com' };
+    repository.findById.mockResolvedValue({ id: 'u1', email: 'old@example.com' });
+    repository.update.mockResolvedValue(changed);
+    emailVerification.send.mockResolvedValue(undefined);
+
+    await service.update('u1', { email: 'new@example.com' });
+
+    expect(sessions.revokeAll).toHaveBeenCalledWith('u1');
+    expect(emailVerification.send).toHaveBeenCalledWith(changed);
+  });
+
+  it('sends nothing and keeps the sessions when the email is unchanged', async () => {
+    repository.findById.mockResolvedValue({ id: 'u1', email: 'same@example.com' });
+    repository.update.mockResolvedValue({ id: 'u1', email: 'same@example.com' });
+
+    await service.update('u1', { email: 'same@example.com', firstName: 'A', lastName: 'B' });
+
+    expect(sessions.revokeAll).not.toHaveBeenCalled();
+    expect(emailVerification.send).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the update when the verification email cannot be sent', async () => {
+    repository.findById.mockResolvedValue({ id: 'u1', email: 'old@example.com' });
+    repository.update.mockResolvedValue({ id: 'u1', email: 'new@example.com' });
+    emailVerification.send.mockRejectedValue(new Error('smtp down'));
+
+    await expect(service.update('u1', { email: 'new@example.com' })).resolves.toBeDefined();
+  });
+
   it('throws NotFoundException for a missing user', async () => {
     repository.findById.mockResolvedValue(null);
-    repository.update.mockResolvedValue(null);
 
     await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
     await expect(service.update('missing', { firstName: 'x', lastName: 'y' })).rejects.toThrow(NotFoundException);

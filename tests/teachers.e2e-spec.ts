@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { RoleEnum } from '../src/lib/enums/role.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { VerifyEmailMail } from '../src/auth/email-verification/email-verification.mailer.js';
 import { WelcomeMail } from '../src/auth/password-reset/password-reset.mailer.js';
 import { defined } from '../src/lib/utils.js';
 import { AccountDeactivatedMail } from '../src/users/account-status/account-status.mailer.js';
@@ -111,6 +112,17 @@ describe('Teachers (e2e)', () => {
     await signIn(email).expect(403);
     await call('post', `teachers/${id}/activate`, registrar).expect(200);
     await signIn(email).expect(200);
+
+    // A new address is unverified: it ends the teacher's sessions and gets a fresh link.
+    const session = tokenBody(await signIn(email).expect(200)).token;
+    const moved = 'juan.delacruz@example.com';
+    mailbox.clear();
+    const changed = await call('patch', `teachers/${id}`, registrar)
+      .send({ email: moved })
+      .expect(200);
+    expect(changed.body).toMatchObject({ email: moved });
+    await call('get', 'teachers/me', session).expect(401);
+    await vi.waitFor(() => mailbox.assertSent({ to: moved, mail: VerifyEmailMail }));
   });
 
   it('refuses a missing or deactivated department, and department-head', async () => {
