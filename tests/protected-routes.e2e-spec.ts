@@ -20,6 +20,7 @@ describe('Protected routes (e2e)', () => {
   });
 
   it.each([
+    ['GET', '/api/v1/admissions/summary'],
     ['GET', '/api/v1/applicants'],
     ['POST', '/api/v1/applicants'],
     ['GET', '/api/v1/applications'],

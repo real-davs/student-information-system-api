@@ -145,6 +145,7 @@ Settings come from environment variables. [`.env.example`](.env.example) documen
 | `DATABASE_URL`                                       | the Compose database         | PostgreSQL connection string                                          |
 | `TEST_DATABASE_URL`                                  | none (set in `.env.example`) | Disposable database for `pnpm test:pg`. Its name must end in `_test`. |
 | `APP_URL`                                            | `http://localhost:3000`      | The API's own address, used in signed file links                      |
+| `APP_TIMEZONE`                                       | `UTC`                        | The school's time zone, for calendar rules such as "today"            |
 | `AUTH_URL`                                           | `http://localhost:3001`      | The authentication frontend that email links open                     |
 | `ADMISSION_PORTAL_URL`                               | `http://localhost:3002`      | The admission portal that application status emails open              |
 | `API_PREFIX`, `API_VERSION`                          | `api`, `1`                   | Route prefix and URI version                                          |
@@ -164,6 +165,7 @@ When `NODE_ENV=production`:
 - `MAIL_TRANSPORT` must be `smtp` or `resend`.
 - The Swagger UI is turned off.
 - Set `APP_URL` to the API's public address.
+- Set `APP_TIMEZONE` to the school's time zone, such as `Asia/Manila`.
 
 ## Usage
 
@@ -247,6 +249,7 @@ All paths are relative to the base URL. The Swagger UI documents request and res
 | `/applicants`                                                 | Applicant profiles                       |
 | `/applications`                                               | Applications, submission and review      |
 | `/application/documents`                                      | Application documents and downloads      |
+| `/admissions/summary`                                         | Admissions dashboard numbers             |
 | `/departments`                                                | Departments and logos                    |
 | `/courses`                                                    | Courses                                  |
 | `/subjects`                                                   | Subjects                                 |

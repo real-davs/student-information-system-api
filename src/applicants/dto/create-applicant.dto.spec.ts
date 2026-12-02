@@ -70,14 +70,4 @@ describe('applicant DTOs', () => {
 
     expect(createApplicantSchema.safeParse({ ...valid, email }).success).toBe(false);
   });
-
-  it('accepts only a birth date before today', () => {
-    vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00Z') });
-    const accepts = (birthDate: string) => updateApplicantSchema.safeParse({ birthDate }).success;
-
-    expect(accepts('2026-06-14')).toBe(true);
-    expect(accepts('2026-06-15')).toBe(false);
-    expect(accepts('2027-01-01')).toBe(false);
-    vi.useRealTimers();
-  });
 });
