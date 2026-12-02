@@ -8,6 +8,7 @@ import { applicationDocuments } from '../../src/database/schemas/applications/ap
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
+import { nextStudentNumber } from '../../src/students/student-number.js';
 import { TermsRepository } from '../../src/terms/terms.repository.js';
 import { UsersRepository } from '../../src/users/users.repository.js';
 import { auditEntries, auditing } from '../helpers/audit.js';
@@ -73,6 +74,34 @@ describe('Row locks (PostgreSQL)', () => {
     await expect(
       pg.database.select().from(userRoles).where(eq(userRoles.role, 'admin')),
     ).resolves.toEqual([{ userId: ada.id, role: 'admin' }]);
+  });
+
+  it('makes concurrent admissions wait for the student number counter', async () => {
+    await pg.database.transaction((tx) => nextStudentNumber(tx, 2027));
+
+    // Another admission holds the counter row, as nextStudentNumber() does.
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from student_number_counters where school_year = 2027 for update;
+       update student_number_counters set last_number = last_number + 1 where school_year = 2027;`,
+    );
+    const next = pg.database.transaction((tx) => nextStudentNumber(tx, 2027));
+    expect(await isWaiting(next)).toBe(true);
+
+    await other.commit();
+    await expect(next).resolves.toBe('2027-00003');
+  });
+
+  it("makes a new school year's first admissions wait for each other", async () => {
+    const other = await holdTransaction(
+      pg.connect,
+      `insert into student_number_counters (school_year, last_number) values (2030, 1);`,
+    );
+    const next = pg.database.transaction((tx) => nextStudentNumber(tx, 2030));
+    expect(await isWaiting(next)).toBe(true);
+
+    await other.commit();
+    await expect(next).resolves.toBe('2030-00002');
   });
 
   describe('a submitted application', () => {
