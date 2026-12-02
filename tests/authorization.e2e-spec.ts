@@ -590,4 +590,61 @@ describe('Authorization (e2e)', () => {
       await call(method, 'audit-log', registrar.token).expect(404);
     }
   });
+
+  it('keeps evaluation notes to the registrar, append-only', async () => {
+    const maria = await applicantWithDraft('notes@example.com');
+    await submit(maria.applicationId, maria.token).expect(200);
+    const registrar = await account('notes.registrar@example.com');
+    await app.get(UserRolesService).grant(registrar.id, 'registrar');
+    const notes = `applications/${maria.applicationId}/notes`;
+
+    // Not even on her own application.
+    await call('get', notes, maria.token).expect(403);
+    await call('post', notes, maria.token).send({ body: 'Mine.' }).expect(403);
+
+    const first = await call('post', notes, registrar.token)
+      .send({ body: 'Called the school.' })
+      .expect(201);
+    expect(first.body).toMatchObject({
+      applicationId: maria.applicationId,
+      authorId: registrar.id,
+      authorName: 'Test',
+      body: 'Called the school.',
+    });
+    const second = await call('post', notes, registrar.token)
+      .send({ body: 'Interviewed.' })
+      .expect(201);
+    await call('post', notes, registrar.token).send({ body: '   ' }).expect(422);
+    await call('post', notes, registrar.token)
+      .send({ body: 'x'.repeat(5001) })
+      .expect(422);
+    await call(
+      'get',
+      'applications/00000000-0000-4000-8000-000000000000/notes',
+      registrar.token,
+    ).expect(404);
+
+    const listed = await call('get', notes, registrar.token).expect(200);
+    expect(listed.body).toMatchObject({
+      data: [{ id: idOf(second) }, { id: idOf(first) }],
+      meta: { total: 2 },
+    });
+
+    // No update or delete routes.
+    for (const method of ['patch', 'delete'] as const) {
+      await call(method, `${notes}/${idOf(first)}`, registrar.token)
+        .send({ body: 'Edited.' })
+        .expect(404);
+    }
+
+    const history = await call(
+      'get',
+      `audit-log?filter[applicationId]=${maria.applicationId}&filter[subjectType]=evaluation-note&include=causer`,
+      registrar.token,
+    ).expect(200);
+    expect(historySchema.parse(history.body).data).toEqual([
+      expect.objectContaining({ event: 'created', causer: { id: registrar.id, name: 'Test' } }),
+      expect.objectContaining({ event: 'created', causer: { id: registrar.id, name: 'Test' } }),
+    ]);
+  });
 });

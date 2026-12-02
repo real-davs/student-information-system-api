@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { ApplicantsModule } from './applicants/applicants.module.js';
 import { ApplicationDocumentsModule } from './applications/application-documents/application-documents.module.js';
 import { ApplicationsModule } from './applications/applications.module.js';
+import { EvaluationNotesModule } from './applications/evaluation-notes/evaluation-notes.module.js';
 import { AuditLogModule } from './audit-log/audit-log.module.js';
 import { accountEmail } from './auth/account-email.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -120,6 +121,7 @@ import { UsersModule } from './users/users.module.js';
     ApplicantsModule,
     ApplicationsModule,
     ApplicationDocumentsModule,
+    EvaluationNotesModule,
     DepartmentsModule,
     CoursesModule,
     SubjectsModule,
