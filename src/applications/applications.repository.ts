@@ -14,7 +14,7 @@ import { applicationDocuments } from '../database/schemas/applications/applicati
 import { applications } from '../database/schemas/applications/application.js';
 import { courses } from '../database/schemas/catalog/course.js';
 import { applicationDocumentStatus } from '../lib/enums/application-document-status.js';
-import { applicationStatus, type ApplicationStatusEnum } from '../lib/enums/application-status.js';
+import { applicationStatus } from '../lib/enums/application-status.js';
 import { auditEvent } from '../lib/enums/audit-event.js';
 import { auditSubjectType } from '../lib/enums/audit-subject-type.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
@@ -371,36 +371,6 @@ export class ApplicationsRepository {
     });
   }
 
-  /** For decisions: a draft hasn't been submitted, so it can't be decided. */
-  async changeStatus(id: string, status: ApplicationStatusEnum): Promise<Application | null> {
-    return this.database.transaction(async (tx) => {
-      const found = await lockLive(tx, id);
-      if (!found) return null;
-
-      if (found.status === applicationStatus.Draft) {
-        throw new RuleViolation(
-          ruleCode.ApplicationNotSubmitted,
-          "The application hasn't been submitted.",
-        );
-      }
-
-      const rows = await tx
-        .update(applications)
-        .set({ status })
-        .where(eq(applications.id, id))
-        .returning();
-      const row = defined(rows[0]);
-      await this.record(tx, id, {
-        event: auditEvent.Updated,
-        description: 'Changed application status',
-        old: found,
-        attributes: row,
-      });
-
-      return toApplication(row);
-    });
-  }
-
   /** Soft delete. `false` when missing or already deleted. */
   async delete(id: string): Promise<boolean> {
     return this.database.transaction(async (tx) => {
@@ -438,7 +408,7 @@ export class ApplicationsRepository {
 
   /**
    * Removes a soft-deleted application for good (`record-not-deleted`
-   * otherwise), refused while it has documents. Returns whether it existed.
+   * otherwise), refused while it has documents, notes or decisions. Returns whether it existed.
    */
   async forceDelete(id: string): Promise<boolean> {
     return this.database.transaction(async (tx) => {
@@ -449,7 +419,7 @@ export class ApplicationsRepository {
           tx,
           applications,
           id,
-          'The application still has documents and cannot be deleted.',
+          'The application still has documents, notes or decisions and cannot be deleted.',
         ))
       ) {
         return false;

@@ -9,10 +9,6 @@ import { ApplicationPolicy } from './application.policy.js';
 import { applicationDetail, applicationsList } from './applications.list.js';
 import { ApplicationsService } from './applications.service.js';
 import {
-  type ChangeApplicationStatusDto,
-  changeApplicationStatusSchema,
-} from './dto/change-application-status.dto.js';
-import {
   type CreateApplicationDto,
   createApplicationSchema,
 } from './dto/create-application.dto.js';
@@ -101,19 +97,6 @@ export class ApplicationsController {
   @Can(ApplicationPolicy, 'review')
   startReview(@Param('id') id: string) {
     return this.applicationsService.startReview(id);
-  }
-
-  @ApiOkResponse({ standardSchema: application })
-  @ApiValidationError()
-  @ApiRuleViolations(ruleCode.ApplicationNotSubmitted)
-  @Patch(':id/status')
-  @Can(ApplicationPolicy, 'review')
-  changeStatus(
-    @Param('id') id: string,
-    @Body({ schema: changeApplicationStatusSchema })
-    changeApplicationStatusDto: ChangeApplicationStatusDto,
-  ) {
-    return this.applicationsService.changeStatus(id, changeApplicationStatusDto);
   }
 
   @ApiOkResponse()

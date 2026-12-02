@@ -3,8 +3,10 @@ import { eq } from 'drizzle-orm';
 import { ApplicantsRepository } from '../../src/applicants/applicants.repository.js';
 import { ApplicationDocumentsRepository } from '../../src/applications/application-documents/application-documents.repository.js';
 import { ApplicationsRepository } from '../../src/applications/applications.repository.js';
+import { DecisionsRepository } from '../../src/applications/decisions/decisions.repository.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
 import { applicationDocuments } from '../../src/database/schemas/applications/application-document.js';
+import { students } from '../../src/database/schemas/students/student.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
@@ -12,7 +14,13 @@ import { nextStudentNumber } from '../../src/students/student-number.js';
 import { TermsRepository } from '../../src/terms/terms.repository.js';
 import { UsersRepository } from '../../src/users/users.repository.js';
 import { auditEntries, auditing } from '../helpers/audit.js';
-import { seedApplicant, seedApplication, seedCourse, seedUser } from '../helpers/seed.js';
+import {
+  seedApplicant,
+  seedApplication,
+  seedCourse,
+  seedCurriculum,
+  seedUser,
+} from '../helpers/seed.js';
 import { createPgDatabase, holdTransaction, isWaiting } from './pg-database.js';
 
 /**
@@ -102,6 +110,44 @@ describe('Row locks (PostgreSQL)', () => {
 
     await other.commit();
     await expect(next).resolves.toBe('2030-00002');
+  });
+
+  it("creates one student when two of an applicant's applications are admitted at once", async () => {
+    const decisions = new DecisionsRepository(pg.database, audit);
+    const decidedBy = await seedUser(pg.database);
+    const applicantId = await seedApplicant(pg.database);
+    const courseId = await seedCourse(pg.database);
+    const ids: string[] = [];
+    for (const intakeSchoolYear of [2027, 2028]) {
+      await seedCurriculum(pg.database, courseId, { intakeSchoolYear });
+      ids.push(
+        await seedApplication(pg.database, applicantId, {
+          courseId,
+          intakeSchoolYear,
+          status: 'submitted',
+        }),
+      );
+    }
+
+    // Both wait behind this, so they really overlap.
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from applicants where id = '${applicantId}' for update;`,
+    );
+    const admitting = Promise.allSettled(
+      ids.map((applicationId) =>
+        decisions.create({ applicationId, decision: 'admitted', reason: null, decidedBy }),
+      ),
+    );
+    expect(await isWaiting(admitting)).toBe(true);
+
+    await other.commit();
+    const results = await admitting;
+    expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((result) => result.status === 'rejected')?.reason).toMatchObject({
+      rule: 'already-admitted',
+    });
+    await expect(pg.database.select().from(students)).resolves.toHaveLength(1);
   });
 
   describe('a submitted application', () => {

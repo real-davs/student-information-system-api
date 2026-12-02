@@ -92,10 +92,10 @@ describe('ApplicationPolicy workflow', () => {
 
   it('lets staff review any application but their own', () => {
     for (const staff of ['registrar', 'admin'] as const) {
-      expect(policy.changeStatus(as('s', staff), submitted)).toBe(true);
-      expect(policy.changeStatus(as('owner', staff, 'applicant'), submitted)).toBe(false);
+      expect(policy.startReview(as('s', staff), submitted)).toBe(true);
+      expect(policy.startReview(as('owner', staff, 'applicant'), submitted)).toBe(false);
     }
-    expect(policy.changeStatus(as('owner', 'applicant'), submitted)).toBe(false);
+    expect(policy.startReview(as('owner', 'applicant'), submitted)).toBe(false);
   });
 });
 

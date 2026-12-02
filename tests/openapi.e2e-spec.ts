@@ -51,6 +51,7 @@ const LISTS = [
   'GET /api/v1/applicants',
   'GET /api/v1/applications',
   'GET /api/v1/applications/{applicationId}/documents',
+  'GET /api/v1/applications/{applicationId}/decisions',
   'GET /api/v1/audit-log',
   'GET /api/v1/departments',
   'GET /api/v1/courses',

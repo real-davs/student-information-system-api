@@ -59,8 +59,8 @@ export class ApplicationPolicy {
     return owns(user, access) && can(user, 'applications.submitOwn');
   }
 
-  /** Starting a review or deciding. Nobody reviews their own application. */
-  changeStatus(user: User | null, access: RecordAccess) {
+  /** Nobody reviews their own application. */
+  startReview(user: User | null, access: RecordAccess) {
     return can(user, 'applications.startReview') && !owns(user, access);
   }
 }
