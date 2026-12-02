@@ -275,7 +275,7 @@ describe('Authorization (e2e)', () => {
     await roles.grant(registrar.id, 'registrar');
     const application = `applications/${lea.applicationId}`;
     const applicant = `applicants/${lea.applicantId}`;
-    const status = `${application}/status`;
+    const decisions = `${application}/decisions`;
     const attached = await upload(lea.token, lea.applicationId).expect(201);
     const documents = `${application}/documents`;
     const document = `${documents}/${idOf(attached)}`;
@@ -293,11 +293,11 @@ describe('Authorization (e2e)', () => {
     await call('post', `${application}/start-review`, registrar.token)
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-submitted'));
-    await call('patch', status, registrar.token)
-      .send({ status: 'admitted' })
+    await call('post', decisions, registrar.token)
+      .send({ decision: 'admitted' })
       .expect(409)
       .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-not-submitted'));
-    await call('patch', status, lea.token).send({ status: 'admitted' }).expect(403);
+    await call('post', decisions, lea.token).send({ decision: 'admitted' }).expect(403);
 
     // Submitting without consent is refused.
     for (const body of [{}, { consent: false }]) {
@@ -351,7 +351,7 @@ describe('Authorization (e2e)', () => {
       .expect(({ body }) => expect(body).toHaveProperty(['meta', 'total'], 3));
 
     for (const refused of ['draft', 'under-review']) {
-      await call('patch', status, registrar.token).send({ status: refused }).expect(422);
+      await call('post', decisions, registrar.token).send({ decision: refused }).expect(422);
     }
     await call('post', `${application}/start-review`, registrar.token)
       .expect(200)
@@ -362,11 +362,7 @@ describe('Authorization (e2e)', () => {
       await roles.grant(lea.id, staff);
     }
     await call('post', `${application}/start-review`, lea.token).expect(403);
-    await call('patch', status, lea.token).send({ status: 'admitted' }).expect(403);
-    await call('patch', status, registrar.token).send({ status: 'admitted' }).expect(200);
-    await upload(registrar.token, lea.applicationId)
-      .expect(409)
-      .expect(({ body }) => expect(body).toHaveProperty('rule', 'application-decided'));
+    await call('post', decisions, lea.token).send({ decision: 'admitted' }).expect(403);
 
     // As an admin she may now edit and delete what was locked.
     await call('delete', document, lea.token).expect(200);

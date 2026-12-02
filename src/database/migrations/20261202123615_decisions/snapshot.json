@@ -1,0 +1,633 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fe547ef1-d725-444b-a217-c1d1336713a0",
+  "prevIds": [
+    "d6cd5158-150b-42ca-8392-81fcd2dfcd55"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "application_decision"
+      ],
+      "writes": [
+        "s|enum|public.application_decision",
+        "n|enum|public.application_decision",
+        "e|enum|public.application_decision",
+        "n|type|public.application_decision"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "student_requirement_status"
+      ],
+      "writes": [
+        "s|enum|public.student_requirement_status",
+        "n|enum|public.student_requirement_status",
+        "e|enum|public.student_requirement_status",
+        "n|type|public.student_requirement_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "application_decisions"
+      ],
+      "writes": [
+        "s|tbl|public.application_decisions",
+        "n|tbl|public.application_decisions",
+        "e|tbl|public.application_decisions",
+        "n|rel|public.application_decisions",
+        "n|type|public.application_decisions",
+        "n|rel|public.application_decisions_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.application_decision"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_requirements"
+      ],
+      "writes": [
+        "s|tbl|public.student_requirements",
+        "n|tbl|public.student_requirements",
+        "e|tbl|public.student_requirements",
+        "n|rel|public.student_requirements",
+        "n|type|public.student_requirements",
+        "n|rel|public.student_requirements_pkey",
+        "n|rel|public.student_requirements_student_id_requirement_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.student_requirement_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "application_decisions",
+        "application_decisions_application_id_decided_at_index"
+      ],
+      "writes": [
+        "s|idx|public.application_decisions_application_id_decided_at_index",
+        "n|idx|public.application_decisions_application_id_decided_at_index",
+        "e|idx|public.application_decisions_application_id_decided_at_index",
+        "n|rel|public.application_decisions_application_id_decided_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.application_decisions",
+        "n|sch|public",
+        "n|col|public.application_decisions.application_id",
+        "n|col|public.application_decisions.decided_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "student_requirements",
+        "student_requirements_requirement_id_index"
+      ],
+      "writes": [
+        "s|idx|public.student_requirements_requirement_id_index",
+        "n|idx|public.student_requirements_requirement_id_index",
+        "e|idx|public.student_requirements_requirement_id_index",
+        "n|rel|public.student_requirements_requirement_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.student_requirements",
+        "n|sch|public",
+        "n|col|public.student_requirements.requirement_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "application_decisions"
+      ],
+      "writes": [
+        "s|fk|public.application_decisions.application_decisions_application_id_applications_id_fkey",
+        "n|fk|public.application_decisions.application_decisions_application_id_applications_id_fkey",
+        "e|fk|public.application_decisions.application_decisions_application_id_applications_id_fkey",
+        "n|con|public.application_decisions.application_decisions_application_id_applications_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.application_decisions",
+        "n|sch|public",
+        "n|tbl|public.applications",
+        "n|sch|public",
+        "n|col|public.application_decisions.application_id",
+        "n|col|public.applications.id",
+        "e|uniqueness|public.applications.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "application_decisions"
+      ],
+      "writes": [
+        "s|fk|public.application_decisions.application_decisions_decided_by_users_id_fkey",
+        "n|fk|public.application_decisions.application_decisions_decided_by_users_id_fkey",
+        "e|fk|public.application_decisions.application_decisions_decided_by_users_id_fkey",
+        "n|con|public.application_decisions.application_decisions_decided_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.application_decisions",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.application_decisions.decided_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_requirements"
+      ],
+      "writes": [
+        "s|fk|public.student_requirements.student_requirements_student_id_students_id_fkey",
+        "n|fk|public.student_requirements.student_requirements_student_id_students_id_fkey",
+        "e|fk|public.student_requirements.student_requirements_student_id_students_id_fkey",
+        "n|con|public.student_requirements.student_requirements_student_id_students_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.student_requirements",
+        "n|sch|public",
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|col|public.student_requirements.student_id",
+        "n|col|public.students.id",
+        "e|uniqueness|public.students.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "student_requirements"
+      ],
+      "writes": [
+        "s|fk|public.student_requirements.student_requirements_requirement_id_requirements_id_fkey",
+        "n|fk|public.student_requirements.student_requirements_requirement_id_requirements_id_fkey",
+        "e|fk|public.student_requirements.student_requirements_requirement_id_requirements_id_fkey",
+        "n|con|public.student_requirements.student_requirements_requirement_id_requirements_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.student_requirements",
+        "n|sch|public",
+        "n|tbl|public.requirements",
+        "n|sch|public",
+        "n|col|public.student_requirements.requirement_id",
+        "n|col|public.requirements.id",
+        "e|uniqueness|public.requirements.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "application_decisions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "student_requirements",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "application_decision",
+        "values": [
+          "admitted",
+          "waitlisted",
+          "rejected"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "student_requirement_status",
+        "values": [
+          "pending",
+          "submitted",
+          "approved",
+          "rejected",
+          "waived"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "application_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "decision",
+        "type": "application_decision",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "decided_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "decided_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "student_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "requirement_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "status",
+        "type": "student_requirement_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "application_decisions_application_id_decided_at_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "application_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "decided_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "student_requirements_requirement_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "requirement_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "application_decisions_application_id_applications_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "application_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "applications",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "application_decisions_decided_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "decided_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "student_requirements_student_id_students_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "student_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "students",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "student_requirements_requirement_id_requirements_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "requirement_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "requirements",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "application_decisions",
+        "name": "application_decisions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "student_requirements_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "student_requirements",
+        "name": "student_requirements_student_id_requirement_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "student_id",
+          "requirement_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

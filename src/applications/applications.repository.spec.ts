@@ -292,7 +292,6 @@ describe('ApplicationsRepository', () => {
     await expect(repository.update({ id: missingId, lastCompletedStep: 2 }, any)).resolves.toBeNull();
     await expect(repository.submit(missingId)).resolves.toBeNull();
     await expect(repository.startReview(missingId)).resolves.toBeNull();
-    await expect(repository.changeStatus(missingId, 'admitted')).resolves.toBeNull();
     await expect(repository.delete(missingId)).resolves.toBe(false);
     await expect(repository.restore(missingId)).resolves.toBeNull();
     await expect(repository.forceDelete(missingId)).resolves.toBe(false);
@@ -336,17 +335,6 @@ describe('ApplicationsRepository', () => {
     await expect(repository.startReview(id)).rejects.toMatchObject(refused);
   });
 
-  it('decides only what has been submitted', async () => {
-    const { id } = await create();
-
-    await expect(repository.changeStatus(id, 'admitted')).rejects.toThrow(ConflictException);
-    await repository.submit(id);
-
-    await expect(repository.changeStatus(id, 'rejected')).resolves.toMatchObject({
-      status: 'rejected',
-    });
-  });
-
   // The service saw a draft, then it was submitted before the write.
   it('refuses a draft-only write once the application is submitted', async () => {
     const { id } = await create();
@@ -377,7 +365,6 @@ describe('ApplicationsRepository', () => {
     await expect(repository.update({ id, lastCompletedStep: 2 }, open)).rejects.toThrow(NotFoundException);
     await expect(repository.submit(id)).resolves.toBeNull();
     await expect(repository.startReview(id)).resolves.toBeNull();
-    await expect(repository.changeStatus(id, 'admitted')).resolves.toBeNull();
 
     await expect(repository.restore(id)).resolves.toMatchObject({ deletedAt: null });
     await expect(repository.findById(id)).resolves.toMatchObject({ record: { id } });
@@ -407,7 +394,6 @@ describe('ApplicationsRepository', () => {
       await repository.update({ id: created.id, lastCompletedStep: 2 }, open);
       await repository.submit(created.id);
       await repository.startReview(created.id);
-      await repository.changeStatus(created.id, 'admitted');
       await repository.delete(created.id);
       await repository.restore(created.id);
       await repository.restore(created.id);
@@ -420,7 +406,6 @@ describe('ApplicationsRepository', () => {
         'updated',
         'submitted',
         'review-started',
-        'updated',
         'deleted',
         'restored',
         'deleted',

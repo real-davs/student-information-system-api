@@ -3,7 +3,6 @@ import { AuthorizationService } from '@nestjs/authorization';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ListQuery, Page, ShowQuery } from '../lib/list-query.js';
 import type { User } from '../users/entities/user.entity.js';
-import type { ChangeApplicationStatusDto } from './dto/change-application-status.dto.js';
 import type { CreateApplicationDto } from './dto/create-application.dto.js';
 import type { UpdateApplicationDto } from './dto/update-application.dto.js';
 import type { Application } from './entities/application.entity.js';
@@ -100,15 +99,10 @@ export class ApplicationsService {
   }
 
   async startReview(id: string): Promise<Application> {
-    await this.authorizeReview(id);
+    const { access } = await this.findVisible(id);
+    await this.authorization.authorize(ApplicationPolicy, 'startReview', this.user(), access);
 
     return found(await this.applicationsRepository.startReview(id), NOT_FOUND);
-  }
-
-  async changeStatus(id: string, { status }: ChangeApplicationStatusDto): Promise<Application> {
-    await this.authorizeReview(id);
-
-    return found(await this.applicationsRepository.changeStatus(id, status), NOT_FOUND);
   }
 
   /** Soft delete. Only the route's policy guards these: owners can't do them. */
@@ -132,11 +126,6 @@ export class ApplicationsService {
 
   private courseVisibility(user: User) {
     return { activeCoursesOnly: !can(user, 'courses.view') };
-  }
-
-  private async authorizeReview(id: string) {
-    const { access } = await this.findVisible(id);
-    await this.authorization.authorize(ApplicationPolicy, 'changeStatus', this.user(), access);
   }
 
   /** Someone else's record is a 404, so it doesn't reveal that it exists. */

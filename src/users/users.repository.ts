@@ -162,6 +162,44 @@ export const changeUserStatus = async (
   return { user: toUser(row, roles), changed: true };
 };
 
+const recordRoles = async (
+  tx: Transaction,
+  audit: AuditService,
+  userId: string,
+  before: RoleEnum[],
+): Promise<void> => {
+  await audit.record(tx, {
+    subject: { type: auditSubjectType.User, id: userId },
+    event: auditEvent.RolesAssigned,
+    description: 'Changed roles',
+    old: { roles: before },
+    attributes: { roles: await rolesIn(tx, userId) },
+  });
+};
+
+/**
+ * Grants the role in the caller's transaction. Granting a role the user already
+ * has changes nothing, and logs nothing.
+ */
+export const grantUserRole = async (
+  tx: Transaction,
+  audit: AuditService,
+  userId: string,
+  granted: RoleEnum,
+): Promise<void> => {
+  // Role changes to one user wait for each other, so each entry's before and
+  // after are right.
+  await lockRow(tx, users, userId);
+  const before = await rolesIn(tx, userId);
+  const inserted = await tx
+    .insert(userRoles)
+    .values({ userId, role: granted })
+    .onConflictDoNothing()
+    .returning();
+
+  if (inserted.length > 0) await recordRoles(tx, audit, userId, before);
+};
+
 @Injectable()
 export class UsersRepository {
   constructor(
@@ -240,19 +278,7 @@ export class UsersRepository {
 
   /** Granting a role the user already has changes nothing, and logs nothing. */
   async grantRole(userId: string, granted: RoleEnum): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      // Role changes to one user wait for each other, so each entry's before and
-      // after are right.
-      await lockRow(tx, users, userId);
-      const before = await rolesIn(tx, userId);
-      const inserted = await tx
-        .insert(userRoles)
-        .values({ userId, role: granted })
-        .onConflictDoNothing()
-        .returning();
-
-      if (inserted.length > 0) await this.recordRoles(tx, userId, before);
-    });
+    await this.database.transaction((tx) => grantUserRole(tx, this.audit, userId, granted));
   }
 
   async revokeRole(userId: string, revoked: RoleEnum): Promise<void> {
@@ -267,7 +293,7 @@ export class UsersRepository {
         .where(and(eq(userRoles.userId, userId), eq(userRoles.role, revoked)))
         .returning();
 
-      if (deleted.length > 0) await this.recordRoles(tx, userId, before);
+      if (deleted.length > 0) await recordRoles(tx, this.audit, userId, before);
     });
   }
 
@@ -309,16 +335,6 @@ export class UsersRepository {
 
   private changeStatus(id: string, deactivated: boolean): Promise<StatusChange | null> {
     return this.database.transaction((tx) => changeUserStatus(tx, this.audit, id, deactivated));
-  }
-
-  private async recordRoles(tx: Transaction, userId: string, before: RoleEnum[]) {
-    await this.audit.record(tx, {
-      subject: { type: auditSubjectType.User, id: userId },
-      event: auditEvent.RolesAssigned,
-      description: 'Changed roles',
-      old: { roles: before },
-      attributes: { roles: await rolesIn(tx, userId) },
-    });
   }
 
   private async withRoles(row: typeof users.$inferSelect): Promise<User> {

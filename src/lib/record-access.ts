@@ -18,7 +18,8 @@ export type Guarded<T> = { record: T; access: RecordAccess };
 /** The resources whose records have an owner. */
 export type OwnedResource = 'applicants' | 'applications' | 'applicationDocuments';
 
-export const owns = (user: User | null, access: RecordAccess) => user?.id === access.ownerId;
+export const owns = (user: User | null, access: Pick<RecordAccess, 'ownerId'>) =>
+  user?.id === access.ownerId;
 
 /**
  * The actions that also come as an `Own` permission. Only admins delete

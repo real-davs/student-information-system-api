@@ -37,7 +37,6 @@ describe('ApplicationsService', () => {
     update: vi.fn(),
     submit: vi.fn(),
     startReview: vi.fn(),
-    changeStatus: vi.fn(),
     delete: vi.fn(),
     restore: vi.fn(),
     forceDelete: vi.fn(),
@@ -136,7 +135,6 @@ describe('ApplicationsService', () => {
       () => service.update('a', {}),
       () => service.submit('a'),
       () => service.startReview('a'),
-      () => service.changeStatus('a', { status: 'admitted' }),
     ]) {
       await expect(attempt()).rejects.toThrow(NotFoundException);
     }
@@ -187,20 +185,14 @@ describe('ApplicationsService', () => {
   it.each(['registrar', 'admin'] as const)('lets a %s review others, but not themselves', async (staff) => {
     stored(false);
     repository.startReview.mockResolvedValue(application);
-    repository.changeStatus.mockResolvedValue(application);
 
     signedInAs('owner', 'applicant', staff);
-    for (const attempt of [() => service.startReview('a'), () => service.changeStatus('a', { status: 'admitted' })]) {
-      await expect(attempt()).rejects.toMatchObject({ reason: 'forbidden' });
-    }
+    await expect(service.startReview('a')).rejects.toMatchObject({ reason: 'forbidden' });
     expect(repository.startReview).not.toHaveBeenCalled();
-    expect(repository.changeStatus).not.toHaveBeenCalled();
 
     signedInAs('someone-else', staff);
     await service.startReview('a');
-    await service.changeStatus('a', { status: 'admitted' });
     expect(repository.startReview).toHaveBeenCalledWith('a');
-    expect(repository.changeStatus).toHaveBeenCalledWith('a', 'admitted');
   });
 
   it('answers 404 when there is no such application', async () => {
