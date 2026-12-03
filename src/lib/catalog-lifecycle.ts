@@ -16,8 +16,8 @@ import { defined } from './utils.js';
 
 /**
  * The delete, restore, force delete and status writes that catalog records
- * (departments, courses, subjects, requirements) share. Each runs in the caller's transaction,
- * locks the row first, logs an audit entry only for a real change, and returns
+ * (departments, courses, subjects, requirements) share; sections share all but
+ * the status ones. Each runs in the caller's transaction, locks the row first, logs an audit entry only for a real change, and returns
  * the row, for the repository to map into its response.
  */
 
@@ -25,7 +25,7 @@ export type CatalogTable = SoftDeletable & Deactivatable;
 
 type Entry<Row> = { event: AuditEventEnum; description: string; old?: Row; attributes?: Row };
 
-export type CatalogRecords<T extends CatalogTable> = {
+export type CatalogRecords<T extends SoftDeletable> = {
   table: T;
   /** Lowercase, for audit descriptions and messages: "course". */
   noun: string;
@@ -48,7 +48,7 @@ export const findLive = async <T extends SoftDeletable>(
 };
 
 /** Soft delete. Whether it existed and wasn't already deleted. */
-export const deleteRecord = async <T extends CatalogTable>(
+export const deleteRecord = async <T extends SoftDeletable>(
   tx: Transaction,
   { table, noun, record }: CatalogRecords<T>,
   id: string,
@@ -66,7 +66,7 @@ export const deleteRecord = async <T extends CatalogTable>(
 };
 
 /** The restored row. A live one comes back unchanged, and nothing is logged. */
-export const restoreRecord = async <T extends CatalogTable>(
+export const restoreRecord = async <T extends SoftDeletable>(
   tx: Transaction,
   { table, noun, record }: CatalogRecords<T>,
   id: string,
@@ -90,7 +90,7 @@ export const restoreRecord = async <T extends CatalogTable>(
  * Removes a soft-deleted row for good (`record-not-deleted` otherwise), refused
  * while anything references it. Returns the row as it was before.
  */
-export const forceDeleteRecord = async <T extends CatalogTable>(
+export const forceDeleteRecord = async <T extends SoftDeletable>(
   tx: Transaction,
   { table, noun, record }: CatalogRecords<T>,
   id: string,

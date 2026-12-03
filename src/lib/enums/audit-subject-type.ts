@@ -16,6 +16,7 @@ export const auditSubjectType = {
   CurriculumRequisite: 'curriculum-requisite',
   Teacher: 'teacher',
   Requirement: 'requirement',
+  Section: 'section',
   Student: 'student',
   StudentRequirement: 'student-requirement',
   RequirementUpload: 'requirement-upload',
