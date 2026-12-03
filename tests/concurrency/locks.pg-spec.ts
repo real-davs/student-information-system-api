@@ -30,6 +30,7 @@ import {
   seedCourse,
   seedCurriculum,
   seedCurriculumSubject,
+  seedDocuments,
   seedEnrollment,
   seedRequirement,
   seedSection,
@@ -147,6 +148,7 @@ describe('Row locks (PostgreSQL)', () => {
         }),
       );
     }
+    for (const id of ids) await seedDocuments(pg.database, id);
 
     // Both wait behind this, so they really overlap.
     const other = await holdTransaction(
@@ -194,12 +196,43 @@ describe('Row locks (PostgreSQL)', () => {
       const documents = new ApplicationDocumentsRepository(pg.database, audit);
 
       const other = await submitInAnotherRequest(applicantId, applicationId);
-      const upload = documents.create(document(), { replacementOnly: true });
+      // Not a required type, which may still be added after a submit.
+      const upload = documents.create({ ...document(), type: 'other' }, { replacementOnly: true });
       expect(await isWaiting(upload)).toBe(true);
 
       await other.commit();
       await expect(upload).rejects.toThrow(
         expect.objectContaining({ rule: 'replacement-not-allowed' }),
+      );
+    });
+
+    it('makes an admission wait for an upload, then refuses it', async () => {
+      const decisions = new DecisionsRepository(pg.database, audit);
+      await seedDocuments(pg.database, applicationId);
+      await pg.database.$client.query(
+        `update applications set status = 'submitted' where id = '${applicationId}'`,
+      );
+
+      // Another request is uploading a newer document, as create() does.
+      const other = await holdTransaction(
+        pg.connect,
+        `select 1 from applications where id = '${applicationId}' for update;
+         insert into application_documents
+           (id, application_id, type, original_name, path, mime_type, size_bytes, status, uploaded_by, uploaded_at)
+         values (gen_random_uuid(), '${applicationId}', 'photo', 'photo.png', 'e5f6.png',
+           'image/png', 2048, 'pending', '${ownerId}', now());`,
+      );
+      const admission = decisions.create({
+        applicationId,
+        decision: 'admitted',
+        reason: null,
+        decidedBy: ownerId,
+      });
+      expect(await isWaiting(admission)).toBe(true);
+
+      await other.commit();
+      await expect(admission).rejects.toThrow(
+        expect.objectContaining({ rule: 'documents-not-verified' }),
       );
     });
 

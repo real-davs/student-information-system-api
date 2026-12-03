@@ -3,10 +3,18 @@ import type { ApplicationDecisionEnum } from '../../lib/enums/application-decisi
 import type { ApplicationStatusEnum } from '../../lib/enums/application-status.js';
 import { auditEntries, auditing } from '../../../tests/helpers/audit.js';
 import { caller, rows } from '../../../tests/helpers/list.js';
-import { seedApplicant, seedApplication, seedCourse, seedCurriculum, seedUser } from '../../../tests/helpers/seed.js';
+import {
+  seedApplicant,
+  seedApplication,
+  seedCourse,
+  seedCurriculum,
+  seedDocuments,
+  seedUser,
+} from '../../../tests/helpers/seed.js';
 import { createTestDatabase } from '../../../tests/helpers/test-database.js';
 import { applicants } from '../../database/schemas/applicants/applicant.js';
 import { applicationDecisions } from '../../database/schemas/applications/application-decision.js';
+import { applicationDocuments } from '../../database/schemas/applications/application-document.js';
 import { applications } from '../../database/schemas/applications/application.js';
 import { requirements } from '../../database/schemas/catalog/requirement.js';
 import { studentCurricula } from '../../database/schemas/students/student-curriculum.js';
@@ -57,6 +65,7 @@ describe('DecisionsRepository', () => {
       courseId,
       status: 'under-review',
     });
+    await seedDocuments(database, applicationId);
   });
 
   afterAll(async () => {
@@ -234,6 +243,80 @@ describe('DecisionsRepository', () => {
         await expect(database.select().from(table)).resolves.toEqual([]);
       }
       await expect(auditEntries(database)).resolves.toEqual([]);
+    });
+
+    describe('documents', () => {
+      beforeEach(async () => {
+        await seedCurriculum(database, courseId);
+        await database.delete(applicationDocuments);
+      });
+
+      it.each(['identification', 'transcript', 'photo'] as const)(
+        'refuses a missing, pending or rejected %s, leaving nothing behind',
+        async (type) => {
+          for (const status of [null, 'pending', 'rejected'] as const) {
+            await database.delete(applicationDocuments);
+            await seedDocuments(database, applicationId, { [type]: status });
+
+            await expect(decide('admitted')).rejects.toMatchObject({
+              response: {
+                rule: 'documents-not-verified',
+                documents: [{ type, status: status ?? 'missing' }],
+              },
+            });
+          }
+
+          await expect(statusOf()).resolves.toBe('under-review');
+          await expect(rolesOf()).resolves.toEqual(['applicant']);
+          for (const table of [applicationDecisions, students, studentNumberCounters]) {
+            await expect(database.select().from(table)).resolves.toEqual([]);
+          }
+          await expect(auditEntries(database)).resolves.toEqual([]);
+        },
+      );
+
+      it('refuses an unverified optional document, and lists every problem', async () => {
+        await seedDocuments(database, applicationId, { photo: null, other: 'pending' });
+
+        await expect(decide('admitted')).rejects.toMatchObject({
+          response: {
+            documents: [
+              { type: 'photo', status: 'missing' },
+              { type: 'other', status: 'pending' },
+            ],
+          },
+        });
+      });
+
+      it('judges the latest live document of each type', async () => {
+        await seedDocuments(database, applicationId, { photo: 'rejected' });
+        const latest = async (status: 'pending' | 'verified', day: number) =>
+          database.insert(applicationDocuments).values({
+            applicationId,
+            type: 'photo',
+            status,
+            originalName: 'photo.png',
+            path: `${day}.png`,
+            mimeType: 'image/png',
+            sizeBytes: 1,
+            uploadedBy: userId,
+            uploadedAt: new Date(),
+            createdAt: new Date(Date.UTC(2026, 10, day)),
+          });
+        await latest('verified', 2);
+        await latest('pending', 3);
+        await expect(decide('admitted')).rejects.toMatchObject(refused('documents-not-verified'));
+
+        await database
+          .update(applicationDocuments)
+          .set({ deletedAt })
+          .where(eq(applicationDocuments.status, 'pending'));
+        await expect(decide('admitted')).resolves.toMatchObject({ decision: { decision: 'admitted' } });
+      });
+
+      it.each(['waitlisted', 'rejected'] as const)('does not matter when %s', async (decision) => {
+        await expect(decide(decision)).resolves.toMatchObject({ decision: { decision } });
+      });
     });
 
     it('gives the number back when a later step fails', async () => {

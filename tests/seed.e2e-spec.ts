@@ -21,6 +21,7 @@ import { curricula } from '../src/database/schemas/catalog/curriculum.js';
 import { subjects } from '../src/database/schemas/catalog/subject.js';
 import { teachers } from '../src/database/schemas/catalog/teacher.js';
 import { terms } from '../src/database/schemas/catalog/term.js';
+import { enrollments } from '../src/database/schemas/enrollments/enrollment.js';
 import { sections } from '../src/database/schemas/sections/section.js';
 import { students } from '../src/database/schemas/students/student.js';
 import { users } from '../src/database/schemas/users/user.js';
@@ -117,6 +118,36 @@ describe('Demo seed (e2e)', () => {
     }
   });
 
+  it('seeds a student with classes, and finishes one left without them', async () => {
+    const { database } = testDatabase;
+    await seedDemoData(app);
+    await database.delete(enrollments);
+    const created = await seedDemoData(app);
+    expect(created).toMatchObject({ students: [] });
+    expect(created['enrollments']).toHaveLength(6);
+
+    const token = await signIn(demoEmail(role.Student));
+    const read = (path: string) =>
+      request(app.getHttpServer())
+        .get(`/api/v1/students/me/${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+    for (const path of ['schedule', 'grades', 'attendance']) {
+      // oxlint-disable-next-line no-await-in-loop
+      expect((await read(path)).body).toHaveLength(6);
+    }
+    expect((await read('requirements')).body).toHaveProperty(['meta', 'total'], 4);
+    expect((await read('enrollment-status')).body).toHaveProperty('cleared', true);
+    const { subjects: progress } = (await read('curriculum')).body as {
+      subjects: { progress: string }[];
+    };
+    expect(progress.filter((subject) => subject.progress === 'in-progress')).toHaveLength(6);
+
+    // Dropping them all is the developer's choice: the seed leaves it.
+    await database.update(enrollments).set({ status: 'dropped', droppedAt: new Date() });
+    expect((await seedDemoData(app))['enrollments']).toEqual([]);
+  });
+
   it('finishes a curriculum left as a draft, and keeps a chosen current term and edits', async () => {
     const { database } = testDatabase;
     await seedDemoData(app);
@@ -168,7 +199,7 @@ describe('Demo seed (e2e)', () => {
       rejected: total('rejected'),
     }).toEqual({ draft: 2, submitted: 4, review: 3, admitted: 2, waitlisted: 1, rejected: 1 });
     await expect(database.$count(applicationDecisions)).resolves.toBe(4);
-    await expect(database.$count(students)).resolves.toBe(2);
+    await expect(database.$count(students)).resolves.toBe(3);
 
     const registrar = defined(
       await app.get(UsersRepository).findByEmail(demoEmail(role.Registrar)),
@@ -216,6 +247,6 @@ describe('Demo seed (e2e)', () => {
     await expect(seedDemoAdmissions(app)).resolves.toEqual([]);
     expect([(await auditEntries(database)).length, await database.$count(users)]).toEqual(before);
     await expect(database.$count(applicationDocuments)).resolves.toBe(documents);
-    await expect(database.$count(applicants)).resolves.toBe(13);
+    await expect(database.$count(applicants)).resolves.toBe(14);
   });
 });

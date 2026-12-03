@@ -7,5 +7,6 @@ import { EnrollmentStatusService } from './enrollment-status.service.js';
 @Module({
   controllers: [EnrollmentStatusController],
   providers: [EnrollmentStatusPolicy, EnrollmentStatusService, EnrollmentStatusRepository],
+  exports: [EnrollmentStatusRepository],
 })
 export class EnrollmentStatusModule {}

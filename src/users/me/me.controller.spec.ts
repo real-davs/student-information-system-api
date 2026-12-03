@@ -25,7 +25,17 @@ describe('MeController', () => {
 
     expect(controller.me(user)).toEqual({
       ...user,
-      permissions: ['classAnnouncements.view', 'enrollments.viewOwn', 'students.updateOwn', 'students.viewOwn'],
+      permissions: [
+        'attendance.viewOwn',
+        'classAnnouncements.view',
+        'curricula.viewOwn',
+        'enrollmentStatus.viewOwn',
+        'enrollments.viewOwn',
+        'grades.viewOwn',
+        'studentRequirements.viewOwn',
+        'students.updateOwn',
+        'students.viewOwn',
+      ],
     });
   });
 });

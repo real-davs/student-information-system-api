@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../src/database/database.js';
+import type { ApplicationDocumentStatusEnum } from '../../src/lib/enums/application-document-status.js';
 import type { ApplicationStatusEnum } from '../../src/lib/enums/application-status.js';
 import type { CurriculumStatusEnum } from '../../src/lib/enums/curriculum-status.js';
 import { applicants } from '../../src/database/schemas/applicants/applicant.js';
+import { applicationDocuments } from '../../src/database/schemas/applications/application-document.js';
 import { applications } from '../../src/database/schemas/applications/application.js';
 import { courses } from '../../src/database/schemas/catalog/course.js';
 import { curriculumSubjects } from '../../src/database/schemas/catalog/curriculum-subject.js';
@@ -20,6 +22,10 @@ import { studentCurricula } from '../../src/database/schemas/students/student-cu
 import { studentRequirements } from '../../src/database/schemas/students/student-requirement.js';
 import { students } from '../../src/database/schemas/students/student.js';
 import { users } from '../../src/database/schemas/users/user.js';
+import {
+  applicationDocumentType,
+  type ApplicationDocumentTypeEnum,
+} from '../../src/lib/enums/application-document-type.js';
 import { defined } from '../../src/lib/utils.js';
 
 /** Rows that records need before they can exist. Each returns the new id. */
@@ -77,6 +83,42 @@ export const seedApplication = async (
     consentGivenAt: submittedAt,
   });
   return id;
+};
+
+/** One document of each required type, verified unless said otherwise. */
+export const seedDocuments = async (
+  database: Database,
+  applicationId: string,
+  statuses: Partial<Record<ApplicationDocumentTypeEnum, ApplicationDocumentStatusEnum | null>> = {},
+) => {
+  const [application] = await database
+    .select({ createdBy: applications.createdBy })
+    .from(applications)
+    .where(eq(applications.id, applicationId));
+  const uploadedBy = defined(application).createdBy;
+  const wanted = {
+    identification: 'verified',
+    transcript: 'verified',
+    photo: 'verified',
+    other: null,
+    ...statuses,
+  } as const;
+  for (const type of Object.values(applicationDocumentType)) {
+    const status = wanted[type];
+    if (!status) continue;
+    await database.insert(applicationDocuments).values({
+      applicationId,
+      type,
+      status,
+      originalName: `${type}.pdf`,
+      path: `${randomUUID()}.pdf`,
+      mimeType: 'application/pdf',
+      sizeBytes: 2048,
+      uploadedBy,
+      uploadedAt: new Date('2026-11-01T08:00:00.000Z'),
+      createdAt: new Date('2026-11-01T08:00:00.000Z'),
+    });
+  }
 };
 
 /** A department with a unique code. */
