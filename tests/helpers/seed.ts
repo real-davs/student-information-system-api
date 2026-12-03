@@ -6,13 +6,17 @@ import type { CurriculumStatusEnum } from '../../src/lib/enums/curriculum-status
 import { applicants } from '../../src/database/schemas/applicants/applicant.js';
 import { applications } from '../../src/database/schemas/applications/application.js';
 import { courses } from '../../src/database/schemas/catalog/course.js';
+import { curriculumSubjects } from '../../src/database/schemas/catalog/curriculum-subject.js';
 import { curricula } from '../../src/database/schemas/catalog/curriculum.js';
 import { departments } from '../../src/database/schemas/catalog/department.js';
 import { requirements } from '../../src/database/schemas/catalog/requirement.js';
 import { subjects } from '../../src/database/schemas/catalog/subject.js';
 import { teachers } from '../../src/database/schemas/catalog/teacher.js';
 import { terms } from '../../src/database/schemas/catalog/term.js';
+import { enrollments } from '../../src/database/schemas/enrollments/enrollment.js';
+import { grades } from '../../src/database/schemas/enrollments/grade.js';
 import { sections } from '../../src/database/schemas/sections/section.js';
+import { studentCurricula } from '../../src/database/schemas/students/student-curriculum.js';
 import { studentRequirements } from '../../src/database/schemas/students/student-requirement.js';
 import { students } from '../../src/database/schemas/students/student.js';
 import { users } from '../../src/database/schemas/users/user.js';
@@ -218,4 +222,67 @@ export const seedStudentRequirement = async (
   const id = randomUUID();
   await database.insert(studentRequirements).values({ id, studentId, requirementId, status });
   return id;
+};
+
+/** Makes `curriculumId` the student's current one. */
+export const seedStudentCurriculum = (
+  database: Database,
+  studentId: string,
+  curriculumId: string,
+) => database.insert(studentCurricula).values({ studentId, curriculumId, isCurrent: true });
+
+/** Places the subject in the first year and term, unless `overrides` says otherwise. */
+export const seedCurriculumSubject = async (
+  database: Database,
+  curriculumId: string,
+  subjectId: string,
+  overrides: Partial<typeof curriculumSubjects.$inferInsert> = {},
+) => {
+  const id = randomUUID();
+  await database.insert(curriculumSubjects).values({
+    id,
+    curriculumId,
+    subjectId,
+    yearLevel: 'first',
+    term: 'first',
+    category: 'major',
+    ...overrides,
+  });
+  return id;
+};
+
+/** A seat in the section, in its term, with no checks. */
+export const seedEnrollment = async (
+  database: Database,
+  studentId: string,
+  sectionId: string,
+  status: 'enrolled' | 'dropped' = 'enrolled',
+) => {
+  const id = randomUUID();
+  const [section] = await database
+    .select({ termId: sections.termId })
+    .from(sections)
+    .where(eq(sections.id, sectionId));
+  await database.insert(enrollments).values({
+    id,
+    studentId,
+    sectionId,
+    termId: defined(section).termId,
+    status,
+    droppedAt: status === 'dropped' ? new Date() : null,
+    enrolledBy: await seedUser(database),
+    reason: 'Seeded.',
+  });
+  return id;
+};
+
+export const seedGrade = async (
+  database: Database,
+  enrollmentId: string,
+  remarks: 'passed' | 'failed' | 'incomplete',
+) => {
+  const grade = { passed: '1.50', failed: '5.00', incomplete: null }[remarks];
+  await database
+    .insert(grades)
+    .values({ enrollmentId, grade, remarks, encodedBy: await seedUser(database) });
 };

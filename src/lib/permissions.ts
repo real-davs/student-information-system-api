@@ -102,11 +102,11 @@ const matrix = {
       'forceDelete',
     ],
   },
-  // The student's and teacher's `view` is narrowed to their own by T24's policy.
+  // `viewTaught` reaches only the students enrolled in the caller's own sections.
   enrollments: {
     registrar: ['view', 'create', 'update', 'drop'],
-    teacher: ['view'],
-    student: ['view'],
+    teacher: ['viewTaught'],
+    student: ['viewOwn'],
   },
   loadOverrides: {
     registrar: ['view', 'create', 'update'],
