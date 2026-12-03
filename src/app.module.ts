@@ -25,6 +25,7 @@ import appConfig from './config/app.js';
 import authConfig from './config/auth.js';
 import databaseConfig from './config/database.js';
 import enrollmentConfig from './config/enrollment.js';
+import gradesConfig from './config/grades.js';
 import mailConfig, { createMailTransport, type MailConfig } from './config/mail.js';
 import storageConfig from './config/storage.js';
 import { CoursesModule } from './courses/courses.module.js';
@@ -37,6 +38,7 @@ import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
 import { HealthModule } from './health/health.module.js';
 import { RequirementsModule } from './requirements/requirements.module.js';
+import { SectionGradesModule } from './sections/grades/section-grades.module.js';
 import { SectionsModule } from './sections/sections.module.js';
 import { EnrollmentStatusModule } from './students/enrollment-status/enrollment-status.module.js';
 import { RequirementRemindersModule } from './students/requirement-reminders/requirement-reminders.module.js';
@@ -59,6 +61,7 @@ import { UsersModule } from './users/users.module.js';
         authConfig,
         mailConfig,
         enrollmentConfig,
+        gradesConfig,
       ],
       cache: true,
     }),
@@ -155,6 +158,7 @@ import { UsersModule } from './users/users.module.js';
     TeachersModule,
     RequirementsModule,
     SectionsModule,
+    SectionGradesModule,
     StudentsModule,
     StudentRequirementsModule,
     EnrollmentStatusModule,

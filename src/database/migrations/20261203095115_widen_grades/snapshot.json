@@ -1,0 +1,39 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "76f2953a-25cb-4848-af81-e1d5ea917970",
+  "prevIds": [
+    "740535d3-5761-4eb1-b1d1-5878e4175da9"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "grades",
+        "grade"
+      ],
+      "writes": [
+        "s|colprop|public.grades.grade.type",
+        "s|colprop|public.grades.grade.default"
+      ],
+      "reads": [
+        "n|tbl|public.grades",
+        "n|sch|public",
+        "n|col|public.grades.grade"
+      ],
+      "sqlHash": "6422ff08625b8248"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"grades\",\"grade\"]",
+      "set": {
+        "type": "numeric(5,2)"
+      }
+    }
+  ]
+}

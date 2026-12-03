@@ -1,0 +1,1 @@
+ALTER TABLE "grades" ALTER COLUMN "grade" SET DATA TYPE numeric(5,2) USING "grade"::numeric(5,2);

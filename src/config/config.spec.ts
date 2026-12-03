@@ -6,6 +6,7 @@ import appConfig from './app.js';
 import authConfig, { describeMinutes } from './auth.js';
 import databaseConfig from './database.js';
 import enrollmentConfig from './enrollment.js';
+import gradesConfig from './grades.js';
 import mailConfig, { createMailTransport } from './mail.js';
 import storageConfig from './storage.js';
 
@@ -196,6 +197,14 @@ describe('config', () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     expect(() => databaseConfig()).toThrow('DATABASE_URL is required in production.');
+  });
+
+  it('lists grades with two decimals, every passing one allowed', () => {
+    const { allowed, passing } = gradesConfig();
+
+    for (const grade of allowed) expect(grade).toMatch(/^\d{1,3}\.\d{2}$/);
+    expect(new Set(allowed).size).toBe(allowed.length);
+    expect(allowed).toEqual(expect.arrayContaining(passing));
   });
 
   it('reads the requirement reminder schedule, and refuses an invalid one', () => {

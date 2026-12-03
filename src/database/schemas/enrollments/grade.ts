@@ -19,7 +19,7 @@ export const grades = snakeCase.table(
       .unique()
       .references(() => enrollments.id, { onDelete: 'restrict' }),
     // A two-decimal string. Null for an incomplete.
-    grade: numeric({ precision: 4, scale: 2 }),
+    grade: numeric({ precision: 5, scale: 2 }),
     remarks: gradeRemarksEnum().notNull(),
     encodedBy: text()
       .notNull()
