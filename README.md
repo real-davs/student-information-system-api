@@ -12,7 +12,7 @@ Used by applicants and the registrar.
 
 - Applicant profiles
 - Applications and application review
-- Document upload and verification
+- Document upload and verification, required before admission
 - Evaluation notes
 - Admission decisions and student number assignment
 - Admissions summary
@@ -28,7 +28,7 @@ Used by the registrar.
 - Curricula, with approval, publishing and subject requisites
 - Teacher records
 - Student records, consent and curriculum changes
-- Requirements, with student uploads, reviews and reminders
+- Requirements, with file uploads on a student's behalf, reviews and reminders
 - Enrollment clearance
 - Class sections and teacher assignment
 - Enrollments, drops and load overrides

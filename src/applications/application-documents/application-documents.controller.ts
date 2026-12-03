@@ -96,6 +96,7 @@ export class ApplicationDocumentsController {
 
   @ApiOkResponse({ standardSchema: applicationDocument })
   @ApiValidationError()
+  @ApiRuleViolations(ruleCode.ApplicationDecided)
   @Post(':documentId/verify')
   @HttpCode(200)
   @Can(ApplicationDocumentPolicy, 'check')
@@ -109,7 +110,7 @@ export class ApplicationDocumentsController {
   }
 
   @ApiOkResponse()
-  @ApiRuleViolations(ruleCode.ApplicationNotDraft)
+  @ApiRuleViolations(ruleCode.ApplicationNotDraft, ruleCode.ApplicationDecided)
   @Delete(':documentId')
   @Can(ApplicationDocumentPolicy, 'remove')
   remove(@Param('applicationId') applicationId: string, @Param('documentId') id: string) {
@@ -117,6 +118,7 @@ export class ApplicationDocumentsController {
   }
 
   @ApiOkResponse({ standardSchema: applicationDocument })
+  @ApiRuleViolations(ruleCode.ApplicationDecided)
   @Post(':documentId/restore')
   @HttpCode(200)
   @Can(ApplicationDocumentPolicy, 'restore')

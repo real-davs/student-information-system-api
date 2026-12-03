@@ -23,6 +23,7 @@ import { defined, fullName } from '../../lib/utils.js';
 import { insertPendingRequirements } from '../../students/student-requirements.js';
 import { insertStudent } from '../../students/students.repository.js';
 import { grantUserRole, updateUser } from '../../users/users.repository.js';
+import { requireVerifiedDocuments } from '../application-documents/latest-documents.js';
 import { requireDecidable } from './decision-rules.js';
 import { toDecision } from './decision.mapper.js';
 
@@ -156,6 +157,7 @@ export class DecisionsRepository {
     if (existing) {
       throw new RuleViolation(ruleCode.AlreadyAdmitted, 'The applicant is already a student.');
     }
+    await requireVerifiedDocuments(tx, application.id);
 
     const [curriculum] = await tx
       .select({ id: curricula.id })

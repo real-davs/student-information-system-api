@@ -25,6 +25,7 @@ export class DecisionsController {
     ruleCode.AlreadyWaitlisted,
     ruleCode.ApplicationRejected,
     ruleCode.AlreadyAdmitted,
+    ruleCode.DocumentsNotVerified,
     ruleCode.NoPublishedCurriculum,
     ruleCode.ApplicantProfileMissing,
   )

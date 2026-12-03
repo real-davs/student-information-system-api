@@ -167,14 +167,21 @@ describe('ApplicationDocumentsRepository', () => {
       ]);
     });
 
-    it('refuses a type with no document, or whose latest is pending or verified', async () => {
-      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+    it.each(['identification', 'transcript', 'photo'] as const)(
+      'takes a missing %s, then refuses another while it is pending or verified',
+      async (type) => {
+        const pending = await upload({ type });
+        await expect(upload({ type })).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
 
-      const pending = await upload({}, staff);
-      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+        await check(pending.id, 'verified');
+        await expect(upload({ type })).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+      },
+    );
 
-      await check(pending.id, 'verified');
-      await expect(upload()).rejects.toMatchObject({ rule: 'replacement-not-allowed' });
+    it('refuses a missing optional document', async () => {
+      await expect(upload({ type: 'other' })).rejects.toMatchObject({
+        rule: 'replacement-not-allowed',
+      });
     });
 
     it('judges by the latest document only, and of that type only', async () => {
@@ -187,7 +194,7 @@ describe('ApplicationDocumentsRepository', () => {
       await check(replacement.id, 'rejected');
       await expect(upload()).resolves.toMatchObject({ status: 'pending' });
 
-      await expect(upload({ type: 'photo' })).rejects.toMatchObject({
+      await expect(upload({ type: 'other' })).rejects.toMatchObject({
         rule: 'replacement-not-allowed',
       });
     });
@@ -266,6 +273,30 @@ describe('ApplicationDocumentsRepository', () => {
 
       await expect(check(missingId, 'verified')).resolves.toBeNull();
       await expect(check(created.id, 'verified')).resolves.toBeNull();
+    });
+  });
+
+  it('keeps documents as they are once admitted, except for force delete', async () => {
+    const live = await upload();
+    const deleted = await upload({ type: 'photo' });
+    await repository.delete(applicationId, deleted.id, { requireOpen: false });
+    await setStatus('admitted');
+
+    const decided = { rule: 'application-decided' };
+    await expect(check(live.id, 'rejected')).rejects.toMatchObject(decided);
+    await expect(repository.delete(applicationId, live.id, { requireOpen: false })).rejects.toMatchObject(decided);
+    await expect(repository.restore(applicationId, deleted.id)).rejects.toMatchObject(decided);
+    await expect(check(missingId, 'verified')).resolves.toBeNull();
+    await expect(repository.forceDelete(applicationId, deleted.id)).resolves.toBe('a1b2.pdf');
+    await asUser(staffId, () => repository.forceDelete(applicationId, live.id));
+
+    await expect(testDatabase.database.select().from(applicationDocuments)).resolves.toEqual([]);
+    const logged = await auditEntries(testDatabase.database);
+    expect(logged.at(-1)).toMatchObject({
+      subjectId: live.id,
+      event: 'force-deleted',
+      causerId: staffId,
+      properties: { applicationId },
     });
   });
 

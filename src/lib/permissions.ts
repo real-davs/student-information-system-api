@@ -62,6 +62,7 @@ const matrix = {
   curricula: {
     registrar: ['view', 'create', 'update', 'delete', 'propose', 'returnToDraft', 'publish'],
     teacher: ['view'],
+    student: ['viewOwn'],
   },
   curriculumSubjects: {
     registrar: ['view', 'create', 'update', 'delete'],
@@ -84,9 +85,11 @@ const matrix = {
   },
   studentRequirements: {
     registrar: ['view', 'sync', 'upload', 'review'],
+    student: ['viewOwn'],
   },
   enrollmentStatus: {
     registrar: ['view'],
+    student: ['viewOwn'],
   },
   teachers: {
     registrar: ['view', 'create', 'update', 'delete', 'restore', 'activate', 'deactivate'],
@@ -116,10 +119,12 @@ const matrix = {
   grades: {
     registrar: ['view', 'unlock'],
     teacher: ['view', 'create', 'update', 'submit'],
+    student: ['viewOwn'],
   },
   attendance: {
     registrar: ['view'],
     teacher: ['view', 'record'],
+    student: ['viewOwn'],
   },
   classAnnouncements: {
     teacher: ['view', 'create', 'update', 'delete', 'restore'],

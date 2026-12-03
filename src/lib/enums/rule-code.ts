@@ -16,6 +16,7 @@ export const ruleCode = {
   AlreadyAdmitted: 'already-admitted',
   AlreadyWaitlisted: 'already-waitlisted',
   ApplicationRejected: 'application-rejected',
+  DocumentsNotVerified: 'documents-not-verified',
   NoPublishedCurriculum: 'no-published-curriculum',
   // Catalog
   RecordDeactivated: 'record-deactivated',

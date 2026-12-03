@@ -43,6 +43,7 @@ import { SectionAttendanceModule } from './sections/attendance/section-attendanc
 import { SectionGradesModule } from './sections/grades/section-grades.module.js';
 import { SectionsModule } from './sections/sections.module.js';
 import { EnrollmentStatusModule } from './students/enrollment-status/enrollment-status.module.js';
+import { OwnRecordsModule } from './students/own-records/own-records.module.js';
 import { RequirementRemindersModule } from './students/requirement-reminders/requirement-reminders.module.js';
 import { StudentRequirementsModule } from './students/student-requirements/student-requirements.module.js';
 import { StudentsModule } from './students/students.module.js';
@@ -163,6 +164,8 @@ import { UsersModule } from './users/users.module.js';
     SectionGradesModule,
     ClassAnnouncementsModule,
     SectionAttendanceModule,
+    // Before the modules with `students/:id` routes, which would take "me" as an id.
+    OwnRecordsModule,
     StudentsModule,
     StudentRequirementsModule,
     EnrollmentStatusModule,

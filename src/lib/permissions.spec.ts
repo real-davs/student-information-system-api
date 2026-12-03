@@ -52,8 +52,13 @@ const expected: Record<RoleEnum, string[]> = {
     classAnnouncements: 'view create update delete restore',
   }),
   student: grants({
+    curricula: 'viewOwn',
     students: 'viewOwn updateOwn',
+    studentRequirements: 'viewOwn',
+    enrollmentStatus: 'viewOwn',
     enrollments: 'viewOwn',
+    grades: 'viewOwn',
+    attendance: 'viewOwn',
     classAnnouncements: 'view',
   }),
   admin: grants({

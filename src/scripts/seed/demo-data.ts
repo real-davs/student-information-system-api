@@ -41,6 +41,7 @@ import {
   SCHOOL_YEAR,
   TERM,
 } from './demo-catalog.js';
+import { seedDemoStudent } from './demo-student.js';
 
 type Created = Record<string, string[]>;
 
@@ -312,6 +313,12 @@ export const seedDemoData = async (app: INestApplicationContext): Promise<Create
         subjectIds: subject.ids,
       });
 
+      const student = await seedDemoStudent(app, database, {
+        courseId: course.courseId,
+        termId: term.term.id,
+        registrar,
+      });
+
       return {
         logins,
         departments: departmentCodes,
@@ -322,6 +329,7 @@ export const seedDemoData = async (app: INestApplicationContext): Promise<Create
         subjects: subject.created,
         curricula: curriculum,
         sections: section,
+        ...student,
       };
     });
 };

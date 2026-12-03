@@ -14,7 +14,13 @@ import {
 } from '../src/applications/application-status/application-status.mailer.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { tokenBody } from './helpers/body.js';
-import { seedApplicant, seedApplication, seedCourse, seedCurriculum } from './helpers/seed.js';
+import {
+  seedApplicant,
+  seedApplication,
+  seedCourse,
+  seedCurriculum,
+  seedDocuments,
+} from './helpers/seed.js';
 import { createTestDatabase } from './helpers/test-database.js';
 
 describe('Decisions (e2e)', () => {
@@ -71,6 +77,7 @@ describe('Decisions (e2e)', () => {
       courseId,
       status: 'submitted',
     });
+    await seedDocuments(database, applicationId);
     path = `applications/${applicationId}/decisions`;
   });
 
@@ -168,6 +175,20 @@ describe('Decisions (e2e)', () => {
       status: 'submitted',
     });
     const decisions = `applications/${id}/decisions`;
+    await call('post', decisions, registrar.token)
+      .send({ decision: 'admitted' })
+      .expect(409)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          rule: 'documents-not-verified',
+          documents: [
+            { type: 'identification', status: 'missing' },
+            { type: 'transcript', status: 'missing' },
+            { type: 'photo', status: 'missing' },
+          ],
+        }),
+      );
+    await seedDocuments(database, id);
     await call('post', decisions, registrar.token)
       .send({ decision: 'admitted' })
       .expect(409)

@@ -9,5 +9,6 @@ import { StudentRequirementsService } from './student-requirements.service.js';
   imports: [FilesModule],
   controllers: [StudentRequirementsController],
   providers: [StudentRequirementPolicy, StudentRequirementsService, StudentRequirementsRepository],
+  exports: [StudentRequirementsRepository],
 })
 export class StudentRequirementsModule {}
