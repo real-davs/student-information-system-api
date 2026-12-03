@@ -17,6 +17,7 @@ export const auditSubjectType = {
   Teacher: 'teacher',
   Requirement: 'requirement',
   Section: 'section',
+  ClassAnnouncement: 'class-announcement',
   Enrollment: 'enrollment',
   LoadOverride: 'load-override',
   Student: 'student',

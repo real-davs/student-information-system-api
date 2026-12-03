@@ -15,6 +15,7 @@ import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { EnrollmentsRepository } from '../../src/enrollments/enrollments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
+import { ClassAnnouncementsRepository } from '../../src/sections/announcements/class-announcements.repository.js';
 import { SectionGradesRepository } from '../../src/sections/grades/section-grades.repository.js';
 import { SectionsRepository } from '../../src/sections/sections.repository.js';
 import { nextStudentNumber } from '../../src/students/student-number.js';
@@ -621,5 +622,28 @@ describe('Row locks (PostgreSQL)', () => {
         behind(`teacher_id = '${id}'`, () => repository.submit(sectionId, userId)),
       ).resolves.toMatchObject({ status: 403 });
     });
+  });
+
+  it('posts no announcement for a teacher who was just replaced', async () => {
+    const repository = new ClassAnnouncementsRepository(pg.database, audit);
+    const sectionId = await seedSection(pg.database, await seedTerm(pg.database));
+    const { id: teacherId, userId } = await seedTeacher(pg.database);
+    await pg.database
+      .update(sectionsTable)
+      .set({ teacherId })
+      .where(eq(sectionsTable.id, sectionId));
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from sections where id = '${sectionId}' for update;
+       update sections set teacher_id = null where id = '${sectionId}';`,
+    );
+    const posting = repository.create(
+      { sectionId, userId, now: new Date() },
+      { title: 'Quiz', body: 'Friday.', publishedAt: null },
+    );
+    expect(await isWaiting(posting)).toBe(true);
+
+    await other.commit();
+    await expect(posting).rejects.toMatchObject({ status: 403 });
   });
 });
