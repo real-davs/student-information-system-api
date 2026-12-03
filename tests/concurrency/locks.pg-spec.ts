@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import { ApplicantsRepository } from '../../src/applicants/applicants.repository.js';
 import { ApplicationDocumentsRepository } from '../../src/applications/application-documents/application-documents.repository.js';
@@ -6,10 +7,12 @@ import { ApplicationsRepository } from '../../src/applications/applications.repo
 import { DecisionsRepository } from '../../src/applications/decisions/decisions.repository.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
 import { applicationDocuments } from '../../src/database/schemas/applications/application-document.js';
+import { sections as sectionsTable } from '../../src/database/schemas/sections/section.js';
 import { studentRequirements } from '../../src/database/schemas/students/student-requirement.js';
 import { students } from '../../src/database/schemas/students/student.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
+import { EnrollmentsRepository } from '../../src/enrollments/enrollments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
 import { SectionsRepository } from '../../src/sections/sections.repository.js';
 import { nextStudentNumber } from '../../src/students/student-number.js';
@@ -22,9 +25,12 @@ import {
   seedApplication,
   seedCourse,
   seedCurriculum,
+  seedCurriculumSubject,
+  seedEnrollment,
   seedRequirement,
   seedSection,
   seedStudent,
+  seedStudentCurriculum,
   seedStudentRequirement,
   seedTeacher,
   seedTerm,
@@ -464,5 +470,92 @@ describe('Row locks (PostgreSQL)', () => {
 
     await other.commit();
     await expect(sync).resolves.toEqual([]);
+  });
+
+  describe('enrollments', () => {
+    let enrollments: EnrollmentsRepository;
+    let curriculumId: string;
+    let termId: string;
+    let enrolledBy: string;
+
+    beforeEach(async () => {
+      enrollments = new EnrollmentsRepository(
+        pg.database,
+        audit,
+        new ConfigService({ app: { privacyNoticeVersion: '2026-1' } }),
+      );
+      curriculumId = await seedCurriculum(pg.database, await seedCourse(pg.database));
+      termId = await seedTerm(pg.database);
+      enrolledBy = await seedUser(pg.database);
+    });
+
+    const student = async () => {
+      const { id } = await seedStudent(pg.database);
+      await pg.database
+        .update(students)
+        .set({ consentVersion: '2026-1' })
+        .where(eq(students.id, id));
+      await seedStudentCurriculum(pg.database, id, curriculumId);
+      return id;
+    };
+    const section = async (capacity = 40) => {
+      const id = await seedSection(pg.database, termId);
+      const [row] = await pg.database
+        .update(sectionsTable)
+        .set({ capacity })
+        .where(eq(sectionsTable.id, id))
+        .returning();
+      await seedCurriculumSubject(pg.database, curriculumId, row?.subjectId ?? '');
+      return id;
+    };
+    const enroll = (studentId: string, sectionId: string) =>
+      enrollments.enroll({ studentId, sectionId, reason: 'Regular load.', enrolledBy });
+    /** Both wait behind the row, so they really overlap. Returns the one refusal. */
+    const race = async (table: string, id: string, start: () => Promise<unknown>[]) => {
+      const other = await holdTransaction(
+        pg.connect,
+        `select 1 from ${table} where id = '${id}' for update;`,
+      );
+      const racing = Promise.allSettled(start());
+      expect(await isWaiting(racing)).toBe(true);
+      await other.commit();
+      const results = await racing;
+      expect(results.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
+      return results.find((result) => result.status === 'rejected')?.reason as unknown;
+    };
+
+    it('gives the last seat to one of two students', async () => {
+      const sectionId = await section(1);
+      const both = [await student(), await student()];
+
+      await expect(
+        race('sections', sectionId, () => both.map((id) => enroll(id, sectionId))),
+      ).resolves.toMatchObject({ rule: 'section-full' });
+    });
+
+    it('judges two enrollments of one student one after the other', async () => {
+      const studentId = await student();
+      const both = [await section(), await section()];
+      await pg.database.$client.query('update terms set default_unit_limit = 3');
+
+      await expect(
+        race('students', studentId, () => both.map((id) => enroll(studentId, id))),
+      ).resolves.toMatchObject({ rule: 'unit-limit-exceeded' });
+    });
+
+    it('drops no one once the grades being submitted commit', async () => {
+      const sectionId = await section();
+      const id = await seedEnrollment(pg.database, await student(), sectionId);
+      const other = await holdTransaction(
+        pg.connect,
+        `select 1 from sections where id = '${sectionId}' for update;
+         update sections set grades_submitted_at = now() where id = '${sectionId}';`,
+      );
+      const drop = enrollments.drop(id, 'Late.');
+      expect(await isWaiting(drop)).toBe(true);
+
+      await other.commit();
+      await expect(drop).rejects.toThrow(expect.objectContaining({ rule: 'grades-locked' }));
+    });
   });
 });

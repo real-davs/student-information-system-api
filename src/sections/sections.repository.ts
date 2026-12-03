@@ -52,7 +52,7 @@ const rejectDuplicate = (error: unknown): never => {
 const byId = (id: string) => eq(sections.id, id);
 
 /** Each section's meetings, by day, then start time. */
-const schedulesBySection = async (
+export const schedulesBySection = async (
   database: Database | Transaction,
   ids: string[],
 ): Promise<Map<string, SectionSchedule[]>> => {

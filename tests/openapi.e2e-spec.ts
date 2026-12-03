@@ -62,6 +62,8 @@ const LISTS = [
   'GET /api/v1/teachers',
   'GET /api/v1/requirements',
   'GET /api/v1/sections',
+  'GET /api/v1/enrollments',
+  'GET /api/v1/load-overrides',
   'GET /api/v1/students',
   'GET /api/v1/students/{studentId}/requirements',
 ];

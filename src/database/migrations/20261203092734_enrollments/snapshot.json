@@ -1,0 +1,1292 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "740535d3-5761-4eb1-b1d1-5878e4175da9",
+  "prevIds": [
+    "f728781d-adb3-4689-bc89-4ffd09aa8c33"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "enrollment_status"
+      ],
+      "writes": [
+        "s|enum|public.enrollment_status",
+        "n|enum|public.enrollment_status",
+        "e|enum|public.enrollment_status",
+        "n|type|public.enrollment_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "grade_remarks"
+      ],
+      "writes": [
+        "s|enum|public.grade_remarks",
+        "n|enum|public.grade_remarks",
+        "e|enum|public.grade_remarks",
+        "n|type|public.grade_remarks"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_subject_type"
+      ],
+      "writes": [
+        "s|enum|public.audit_subject_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "enrollments"
+      ],
+      "writes": [
+        "s|tbl|public.enrollments",
+        "n|tbl|public.enrollments",
+        "e|tbl|public.enrollments",
+        "n|rel|public.enrollments",
+        "n|type|public.enrollments",
+        "n|rel|public.enrollments_pkey",
+        "n|rel|public.enrollments_student_id_section_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.enrollment_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "grades"
+      ],
+      "writes": [
+        "s|tbl|public.grades",
+        "n|tbl|public.grades",
+        "e|tbl|public.grades",
+        "n|rel|public.grades",
+        "n|type|public.grades",
+        "n|rel|public.grades_pkey",
+        "n|rel|public.grades_enrollment_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.grade_remarks"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "load_overrides"
+      ],
+      "writes": [
+        "s|tbl|public.load_overrides",
+        "n|tbl|public.load_overrides",
+        "e|tbl|public.load_overrides",
+        "n|rel|public.load_overrides",
+        "n|type|public.load_overrides",
+        "n|rel|public.load_overrides_pkey",
+        "n|rel|public.load_overrides_student_id_term_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "enrollments",
+        "enrollments_student_id_term_id_index"
+      ],
+      "writes": [
+        "s|idx|public.enrollments_student_id_term_id_index",
+        "n|idx|public.enrollments_student_id_term_id_index",
+        "e|idx|public.enrollments_student_id_term_id_index",
+        "n|rel|public.enrollments_student_id_term_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|col|public.enrollments.student_id",
+        "n|col|public.enrollments.term_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "enrollments",
+        "enrollments_section_id_status_index"
+      ],
+      "writes": [
+        "s|idx|public.enrollments_section_id_status_index",
+        "n|idx|public.enrollments_section_id_status_index",
+        "e|idx|public.enrollments_section_id_status_index",
+        "n|rel|public.enrollments_section_id_status_index"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|col|public.enrollments.section_id",
+        "n|col|public.enrollments.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "enrollments",
+        "enrollments_term_id_index"
+      ],
+      "writes": [
+        "s|idx|public.enrollments_term_id_index",
+        "n|idx|public.enrollments_term_id_index",
+        "e|idx|public.enrollments_term_id_index",
+        "n|rel|public.enrollments_term_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|col|public.enrollments.term_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "load_overrides",
+        "load_overrides_term_id_index"
+      ],
+      "writes": [
+        "s|idx|public.load_overrides_term_id_index",
+        "n|idx|public.load_overrides_term_id_index",
+        "e|idx|public.load_overrides_term_id_index",
+        "n|rel|public.load_overrides_term_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.load_overrides",
+        "n|sch|public",
+        "n|col|public.load_overrides.term_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "enrollments"
+      ],
+      "writes": [
+        "s|fk|public.enrollments.enrollments_student_id_students_id_fkey",
+        "n|fk|public.enrollments.enrollments_student_id_students_id_fkey",
+        "e|fk|public.enrollments.enrollments_student_id_students_id_fkey",
+        "n|con|public.enrollments.enrollments_student_id_students_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|col|public.enrollments.student_id",
+        "n|col|public.students.id",
+        "e|uniqueness|public.students.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "enrollments"
+      ],
+      "writes": [
+        "s|fk|public.enrollments.enrollments_section_id_sections_id_fkey",
+        "n|fk|public.enrollments.enrollments_section_id_sections_id_fkey",
+        "e|fk|public.enrollments.enrollments_section_id_sections_id_fkey",
+        "n|con|public.enrollments.enrollments_section_id_sections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|tbl|public.sections",
+        "n|sch|public",
+        "n|col|public.enrollments.section_id",
+        "n|col|public.sections.id",
+        "e|uniqueness|public.sections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "enrollments"
+      ],
+      "writes": [
+        "s|fk|public.enrollments.enrollments_term_id_terms_id_fkey",
+        "n|fk|public.enrollments.enrollments_term_id_terms_id_fkey",
+        "e|fk|public.enrollments.enrollments_term_id_terms_id_fkey",
+        "n|con|public.enrollments.enrollments_term_id_terms_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|tbl|public.terms",
+        "n|sch|public",
+        "n|col|public.enrollments.term_id",
+        "n|col|public.terms.id",
+        "e|uniqueness|public.terms.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "enrollments"
+      ],
+      "writes": [
+        "s|fk|public.enrollments.enrollments_enrolled_by_users_id_fkey",
+        "n|fk|public.enrollments.enrollments_enrolled_by_users_id_fkey",
+        "e|fk|public.enrollments.enrollments_enrolled_by_users_id_fkey",
+        "n|con|public.enrollments.enrollments_enrolled_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.enrollments.enrolled_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grades"
+      ],
+      "writes": [
+        "s|fk|public.grades.grades_enrollment_id_enrollments_id_fkey",
+        "n|fk|public.grades.grades_enrollment_id_enrollments_id_fkey",
+        "e|fk|public.grades.grades_enrollment_id_enrollments_id_fkey",
+        "n|con|public.grades.grades_enrollment_id_enrollments_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grades",
+        "n|sch|public",
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|col|public.grades.enrollment_id",
+        "n|col|public.enrollments.id",
+        "e|uniqueness|public.enrollments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grades"
+      ],
+      "writes": [
+        "s|fk|public.grades.grades_encoded_by_users_id_fkey",
+        "n|fk|public.grades.grades_encoded_by_users_id_fkey",
+        "e|fk|public.grades.grades_encoded_by_users_id_fkey",
+        "n|con|public.grades.grades_encoded_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grades",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.grades.encoded_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "load_overrides"
+      ],
+      "writes": [
+        "s|fk|public.load_overrides.load_overrides_student_id_students_id_fkey",
+        "n|fk|public.load_overrides.load_overrides_student_id_students_id_fkey",
+        "e|fk|public.load_overrides.load_overrides_student_id_students_id_fkey",
+        "n|con|public.load_overrides.load_overrides_student_id_students_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.load_overrides",
+        "n|sch|public",
+        "n|tbl|public.students",
+        "n|sch|public",
+        "n|col|public.load_overrides.student_id",
+        "n|col|public.students.id",
+        "e|uniqueness|public.students.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "load_overrides"
+      ],
+      "writes": [
+        "s|fk|public.load_overrides.load_overrides_term_id_terms_id_fkey",
+        "n|fk|public.load_overrides.load_overrides_term_id_terms_id_fkey",
+        "e|fk|public.load_overrides.load_overrides_term_id_terms_id_fkey",
+        "n|con|public.load_overrides.load_overrides_term_id_terms_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.load_overrides",
+        "n|sch|public",
+        "n|tbl|public.terms",
+        "n|sch|public",
+        "n|col|public.load_overrides.term_id",
+        "n|col|public.terms.id",
+        "e|uniqueness|public.terms.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "load_overrides"
+      ],
+      "writes": [
+        "s|fk|public.load_overrides.load_overrides_approved_by_users_id_fkey",
+        "n|fk|public.load_overrides.load_overrides_approved_by_users_id_fkey",
+        "e|fk|public.load_overrides.load_overrides_approved_by_users_id_fkey",
+        "n|con|public.load_overrides.load_overrides_approved_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.load_overrides",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.load_overrides.approved_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "enrollments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "grades",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "load_overrides",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "enrollment_status",
+        "values": [
+          "enrolled",
+          "dropped"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "grade_remarks",
+        "values": [
+          "passed",
+          "failed",
+          "incomplete"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "student_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "section_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "term_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "status",
+        "type": "enrollment_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'enrolled'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrolled_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "dropped_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "enrollment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "grade",
+        "type": "numeric(4,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "remarks",
+        "type": "grade_remarks",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "encoded_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "student_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "term_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "unit_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "approved_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_student_id_term_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "student_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "term_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_section_id_status_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "section_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_term_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "term_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_term_id_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "term_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_student_id_students_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "student_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "students",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_section_id_sections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "section_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "sections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_term_id_terms_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "term_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "terms",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_enrolled_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "enrolled_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "grades_enrollment_id_enrollments_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "enrollment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "enrollments",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "grades_encoded_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "encoded_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_student_id_students_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "student_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "students",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_term_id_terms_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "term_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "terms",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_approved_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approved_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "grades_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_student_id_section_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "student_id",
+          "section_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_student_id_term_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "student_id",
+          "term_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "grades_enrollment_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "enrollment_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "enrollments",
+        "name": "enrollments_dropped_at_check",
+        "value": "(\"status\" = 'dropped') = (\"dropped_at\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grades",
+        "name": "grades_incomplete_check",
+        "value": "(\"remarks\" = 'incomplete') = (\"grade\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "load_overrides",
+        "name": "load_overrides_unit_limit_check",
+        "value": "\"unit_limit\" between 1 and 24",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"audit_subject_type\"]",
+      "set": {
+        "values": [
+          "user",
+          "applicant",
+          "application",
+          "application-document",
+          "evaluation-note",
+          "department",
+          "course",
+          "subject",
+          "term",
+          "curriculum",
+          "curriculum-subject",
+          "curriculum-requisite",
+          "teacher",
+          "requirement",
+          "section",
+          "enrollment",
+          "load-override",
+          "student",
+          "student-requirement",
+          "requirement-upload",
+          "requirement-review"
+        ]
+      }
+    }
+  ]
+}

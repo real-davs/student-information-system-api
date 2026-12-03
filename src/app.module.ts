@@ -31,6 +31,8 @@ import { CoursesModule } from './courses/courses.module.js';
 import { CurriculaModule } from './curricula/curricula.module.js';
 import { DrizzleLockStore } from './database/drizzle-lock.store.js';
 import { DepartmentsModule } from './departments/departments.module.js';
+import { EnrollmentsModule } from './enrollments/enrollments.module.js';
+import { LoadOverridesModule } from './enrollments/load-overrides/load-overrides.module.js';
 import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
 import { HealthModule } from './health/health.module.js';
@@ -157,6 +159,8 @@ import { UsersModule } from './users/users.module.js';
     StudentRequirementsModule,
     EnrollmentStatusModule,
     RequirementRemindersModule,
+    EnrollmentsModule,
+    LoadOverridesModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, DrizzleLockStore],
 })
