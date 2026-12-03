@@ -30,6 +30,10 @@ describe('Protected routes (e2e)', () => {
     ['GET', '/api/v1/sections'],
     ['POST', '/api/v1/sections'],
     ['POST', '/api/v1/sections/00000000-0000-4000-8000-000000000000/assign-teacher'],
+    ['GET', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades'],
+    ['PUT', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades'],
+    ['POST', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades/submit'],
+    ['POST', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades/unlock'],
     ['GET', '/api/v1/enrollments'],
     ['POST', '/api/v1/enrollments'],
     ['POST', '/api/v1/enrollments/00000000-0000-4000-8000-000000000000/drop'],
@@ -41,6 +45,6 @@ describe('Protected routes (e2e)', () => {
   ])('%s %s rejects requests without a session', async (method, path) => {
     const agent = request(app.getHttpServer());
 
-    await agent[method.toLowerCase() as 'get' | 'post'](path).expect(401);
+    await agent[method.toLowerCase() as 'get' | 'post' | 'put'](path).expect(401);
   });
 });

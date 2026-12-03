@@ -5,6 +5,7 @@ import { ApplicantsRepository } from '../../src/applicants/applicants.repository
 import { ApplicationDocumentsRepository } from '../../src/applications/application-documents/application-documents.repository.js';
 import { ApplicationsRepository } from '../../src/applications/applications.repository.js';
 import { DecisionsRepository } from '../../src/applications/decisions/decisions.repository.js';
+import gradesConfig from '../../src/config/grades.js';
 import { CoursesRepository } from '../../src/courses/courses.repository.js';
 import { applicationDocuments } from '../../src/database/schemas/applications/application-document.js';
 import { sections as sectionsTable } from '../../src/database/schemas/sections/section.js';
@@ -14,6 +15,7 @@ import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { EnrollmentsRepository } from '../../src/enrollments/enrollments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
+import { SectionGradesRepository } from '../../src/sections/grades/section-grades.repository.js';
 import { SectionsRepository } from '../../src/sections/sections.repository.js';
 import { nextStudentNumber } from '../../src/students/student-number.js';
 import { StudentRequirementsRepository } from '../../src/students/student-requirements/student-requirements.repository.js';
@@ -556,6 +558,68 @@ describe('Row locks (PostgreSQL)', () => {
 
       await other.commit();
       await expect(drop).rejects.toThrow(expect.objectContaining({ rule: 'grades-locked' }));
+    });
+  });
+
+  describe('grades', () => {
+    let repository: SectionGradesRepository;
+    let sectionId: string;
+    let enrollmentId: string;
+    let userId: string;
+
+    beforeEach(async () => {
+      repository = new SectionGradesRepository(
+        pg.database,
+        audit,
+        new ConfigService({ grades: gradesConfig() }),
+      );
+      sectionId = await seedSection(pg.database, await seedTerm(pg.database));
+      const teacher = await seedTeacher(pg.database);
+      userId = teacher.userId;
+      await pg.database
+        .update(sectionsTable)
+        .set({ teacherId: teacher.id })
+        .where(eq(sectionsTable.id, sectionId));
+      enrollmentId = await seedEnrollment(
+        pg.database,
+        (await seedStudent(pg.database)).id,
+        sectionId,
+      );
+    });
+
+    /** Another request changes the section while `write` runs. Returns `write`'s refusal. */
+    const behind = async (change: string, write: () => Promise<unknown>) => {
+      const other = await holdTransaction(
+        pg.connect,
+        `select 1 from sections where id = '${sectionId}' for update;
+         update sections set ${change} where id = '${sectionId}';`,
+      );
+      const writing = write();
+      expect(await isWaiting(writing)).toBe(true);
+      await other.commit();
+      return writing.catch((error: unknown) => error);
+    };
+    const save = () => repository.save(sectionId, [{ enrollmentId, grade: '1.50' }], userId);
+
+    it('saves none once the submit commits', async () => {
+      await expect(behind('grades_submitted_at = now()', save)).resolves.toMatchObject({
+        rule: 'grades-locked',
+      });
+    });
+
+    it('submits once', async () => {
+      await save();
+      await expect(
+        behind('grades_submitted_at = now()', () => repository.submit(sectionId, userId)),
+      ).resolves.toMatchObject({ rule: 'grades-locked' });
+    });
+
+    it('saves and submits none for a teacher who was just replaced', async () => {
+      await expect(behind('teacher_id = null', save)).resolves.toMatchObject({ status: 403 });
+      const { id } = await seedTeacher(pg.database, {});
+      await expect(
+        behind(`teacher_id = '${id}'`, () => repository.submit(sectionId, userId)),
+      ).resolves.toMatchObject({ status: 403 });
     });
   });
 });
