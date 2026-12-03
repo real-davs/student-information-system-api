@@ -36,4 +36,25 @@ describe('DrizzleAuthenticationStore', () => {
       await contractCase.run();
     });
   }
+
+  // The package's case also passes when an expired session stays.
+  it('deletes expired sessions, whoever owns them, when a new one is created', async () => {
+    await testDatabase.clear();
+    const store = new DrizzleAuthenticationStore(testDatabase.database, new AuthenticationStorage());
+    const session = (id: string, userId: string, startsAt: number, endsAt: number) => ({
+      id,
+      userId,
+      createdAt: new Date(startsAt),
+      lastActiveAt: new Date(startsAt),
+      expiresAt: new Date(endsAt),
+    });
+
+    await store.createSession(session('expired', 'first-user', 0, 1000));
+    await store.createSession(session('live', 'first-user', 0, 5000));
+    await store.createSession(session('new', 'second-user', 2000, 9000));
+
+    const kept = await store.listUserSessions('first-user');
+    expect(kept.map(({ id }) => id)).toEqual(['live']);
+    await expect(store.getSession('new')).resolves.toBeDefined();
+  });
 });
