@@ -11,6 +11,8 @@ import { departments } from '../../src/database/schemas/catalog/department.js';
 import { requirements } from '../../src/database/schemas/catalog/requirement.js';
 import { subjects } from '../../src/database/schemas/catalog/subject.js';
 import { teachers } from '../../src/database/schemas/catalog/teacher.js';
+import { terms } from '../../src/database/schemas/catalog/term.js';
+import { sections } from '../../src/database/schemas/sections/section.js';
 import { studentRequirements } from '../../src/database/schemas/students/student-requirement.js';
 import { students } from '../../src/database/schemas/students/student.js';
 import { users } from '../../src/database/schemas/users/user.js';
@@ -151,6 +153,32 @@ export const seedCurriculum = async (
     intakeSchoolYear,
     status,
     publishedAt: status === 'published' ? new Date() : null,
+  });
+  return id;
+};
+
+/** The first term of `schoolYear`. */
+export const seedTerm = async (database: Database, schoolYear = 2027) => {
+  const id = randomUUID();
+  await database.insert(terms).values({
+    id,
+    schoolYear,
+    term: 'first',
+    startsOn: `${schoolYear}-08-09`,
+    endsOn: `${schoolYear}-12-17`,
+  });
+  return id;
+};
+
+/** Section A of a new subject in `termId`, with no teacher and no meetings. */
+export const seedSection = async (database: Database, termId: string) => {
+  const id = randomUUID();
+  await database.insert(sections).values({
+    id,
+    termId,
+    subjectId: await seedSubject(database),
+    code: 'A',
+    capacity: 40,
   });
   return id;
 };

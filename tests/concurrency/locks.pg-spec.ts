@@ -11,6 +11,7 @@ import { students } from '../../src/database/schemas/students/student.js';
 import { userRoles } from '../../src/database/schemas/users/user-roles.js';
 import { DepartmentsRepository } from '../../src/departments/departments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
+import { SectionsRepository } from '../../src/sections/sections.repository.js';
 import { nextStudentNumber } from '../../src/students/student-number.js';
 import { StudentRequirementsRepository } from '../../src/students/student-requirements/student-requirements.repository.js';
 import { TermsRepository } from '../../src/terms/terms.repository.js';
@@ -22,8 +23,11 @@ import {
   seedCourse,
   seedCurriculum,
   seedRequirement,
+  seedSection,
   seedStudent,
   seedStudentRequirement,
+  seedTeacher,
+  seedTerm,
   seedUser,
 } from '../helpers/seed.js';
 import { createPgDatabase, holdTransaction, isWaiting } from './pg-database.js';
@@ -296,6 +300,23 @@ describe('Row locks (PostgreSQL)', () => {
 
     await other.commit();
     await expect(create).rejects.toThrow(expect.objectContaining({ rule: 'record-deactivated' }));
+  });
+
+  it('assigns no teacher whose account is being deactivated', async () => {
+    const sections = new SectionsRepository(pg.database, audit);
+    const teacher = await seedTeacher(pg.database);
+    const sectionId = await seedSection(pg.database, await seedTerm(pg.database));
+
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from users where id = '${teacher.userId}' for update;
+       update users set deactivated_at = now() where id = '${teacher.userId}';`,
+    );
+    const assign = sections.assignTeacher(sectionId, teacher.id);
+    expect(await isWaiting(assign)).toBe(true);
+
+    await other.commit();
+    await expect(assign).rejects.toThrow(expect.objectContaining({ rule: 'record-deactivated' }));
   });
 
   it("logs each update's old values as the previous update left them", async () => {

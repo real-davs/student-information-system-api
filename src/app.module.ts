@@ -35,6 +35,7 @@ import { FilesModule } from './files/files.module.js';
 import { createStorageOptions } from './files/storage.config.js';
 import { HealthModule } from './health/health.module.js';
 import { RequirementsModule } from './requirements/requirements.module.js';
+import { SectionsModule } from './sections/sections.module.js';
 import { EnrollmentStatusModule } from './students/enrollment-status/enrollment-status.module.js';
 import { RequirementRemindersModule } from './students/requirement-reminders/requirement-reminders.module.js';
 import { StudentRequirementsModule } from './students/student-requirements/student-requirements.module.js';
@@ -151,6 +152,7 @@ import { UsersModule } from './users/users.module.js';
     CurriculaModule,
     TeachersModule,
     RequirementsModule,
+    SectionsModule,
     StudentsModule,
     StudentRequirementsModule,
     EnrollmentStatusModule,
