@@ -190,10 +190,10 @@ importers:
   .:
     dependencies:
       '@nestjs/authentication':
-        specifier: ^0.1.7
+        specifier: 0.1.7
         version: 0.1.7(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/authorization':
-        specifier: ^0.1.4
+        specifier: 0.1.4
         version: 0.1.4(@nestjs/authentication@0.1.7(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/common':
         specifier: ^12.0.1
@@ -205,13 +205,13 @@ importers:
         specifier: ^12.0.1
         version: 12.6.0(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/drizzle':
-        specifier: ^0.0.2
+        specifier: 0.0.2
         version: 0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))(reflect-metadata@0.2.2)
       '@nestjs/locks':
-        specifier: ^0.0.6
+        specifier: 0.0.6
         version: 0.0.6(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/mail':
-        specifier: ^0.0.2
+        specifier: 0.0.2
         version: 0.0.2(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-express':
         specifier: ^12.0.1
@@ -220,7 +220,7 @@ importers:
         specifier: ^12.0.4
         version: 12.0.4(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)
       '@nestjs/storage':
-        specifier: ^0.0.5
+        specifier: 0.0.5
         version: 0.0.5(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)
       '@nestjs/swagger':
         specifier: ^12.1.2
@@ -238,7 +238,7 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
       reflect-metadata:
-        specifier: ^0.2.2
+        specifier: 0.2.2
         version: 0.2.2
       rxjs:
         specifier: ^7.8.1
@@ -251,7 +251,7 @@ importers:
         version: 6.0.2(zod@4.6.7)
     devDependencies:
       '@electric-sql/pglite':
-        specifier: ^0.6.1
+        specifier: 0.6.1
         version: 0.6.1
       '@nestjs/cli':
         specifier: ^12.0.0
@@ -263,7 +263,7 @@ importers:
         specifier: ^12.6.0
         version: 12.6.0(@nestjs/common@12.6.0(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(@nestjs/platform-express@12.6.0)
       '@swc/cli':
-        specifier: ^0.8.2
+        specifier: 0.8.2
         version: 0.8.2(@swc/core@1.16.22)(chokidar@5.0.0)(supports-color@7.2.0)
       '@swc/core':
         specifier: ^1.16.22
@@ -290,7 +290,7 @@ importers:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(arktype@2.2.10)(effect@4.1.4)(pg@8.23.1)(zod@4.6.7))
       oxfmt:
-        specifier: ^0.80.0
+        specifier: 0.80.0
         version: 0.80.0
       oxlint:
         specifier: ^1.95.0
