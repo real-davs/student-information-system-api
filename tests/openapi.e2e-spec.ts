@@ -43,6 +43,7 @@ const EMPTY = new Set([
   'DELETE /api/v1/requirements/{id}/force',
   'DELETE /api/v1/sections/{id}',
   'DELETE /api/v1/sections/{id}/force',
+  'DELETE /api/v1/sections/{sectionId}/announcements/{announcementId}',
 ]);
 
 // Success responses that send a file instead of JSON.
@@ -62,10 +63,12 @@ const LISTS = [
   'GET /api/v1/teachers',
   'GET /api/v1/requirements',
   'GET /api/v1/sections',
+  'GET /api/v1/sections/{sectionId}/announcements',
   'GET /api/v1/enrollments',
   'GET /api/v1/load-overrides',
   'GET /api/v1/students',
   'GET /api/v1/students/{studentId}/requirements',
+  'GET /api/v1/students/me/announcements',
 ];
 
 type Operation = NonNullable<OpenAPIObject['paths'][string]['get']>;
