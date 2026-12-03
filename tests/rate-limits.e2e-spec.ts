@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { errorResponse } from '../src/openapi/responses.js';
 import { createTestDatabase, type TestDatabase } from './helpers/test-database.js';
 
 /**
@@ -61,7 +62,9 @@ describe('Rate limits (e2e)', () => {
     for (let i = 0; i < 10; i++) {
       await forgot(server, `user${i}@example.com`, '203.0.113.1').expect(202);
     }
-    await forgot(server, 'another@example.com', '203.0.113.1').expect(429);
+    await forgot(server, 'another@example.com', '203.0.113.1')
+      .expect(429)
+      .expect(({ body }) => errorResponse.strict().parse(body));
     // Another applicant behind the same portal server has their own limit.
     await forgot(server, 'another@example.com', '203.0.113.2').expect(202);
   });

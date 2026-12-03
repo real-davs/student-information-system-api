@@ -4,7 +4,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { type CreateSubjectDto, createSubjectSchema } from './dto/create-subject.dto.js';
 import { type UpdateSubjectDto, updateSubjectSchema } from './dto/update-subject.dto.js';
 import { subject } from './entities/subject.entity.js';
@@ -21,6 +26,7 @@ export class SubjectsController {
   @ApiCreatedResponse({ standardSchema: subject })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Post()
   @Can(SubjectPolicy, 'create')
   create(@Body({ schema: createSubjectSchema }) createSubjectDto: CreateSubjectDto) {
@@ -45,6 +51,7 @@ export class SubjectsController {
   @ApiOkResponse({ standardSchema: subject })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Patch(':id')
   @Can(SubjectPolicy, 'update')
   update(
@@ -71,6 +78,7 @@ export class SubjectsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(SubjectPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {

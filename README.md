@@ -175,7 +175,7 @@ With the default settings, the base URL is `http://localhost:3000/api/v1`. Outsi
 
 ### Quick start
 
-The examples assume the default `file` mail transport.
+The examples assume the default `file` mail transport. No frontend is included, so the links in emails open pages that don't exist: send the token to the API instead, as step 3 does.
 
 1. Check that the API is running:
 

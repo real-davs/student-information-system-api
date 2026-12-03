@@ -8,9 +8,13 @@ export type RouteRules = {
   declared: Set<string>;
   /** `ruleCode` keys of every `RuleViolation` in the code the route can reach. */
   thrown: Set<string>;
+  /** Whether the route has `@ApiConflict()`. */
+  declaresConflict: boolean;
+  /** Plain exceptions, such as `ConflictException`, in the code the route can reach. */
+  exceptions: Set<string>;
 };
 
-type Scan = { codes: Set<string>; calls: Set<ts.Node> };
+type Scan = { codes: Set<string>; exceptions: Set<string>; calls: Set<ts.Node> };
 
 const ROUTE = new Set(['All', 'Delete', 'Get', 'Head', 'Options', 'Patch', 'Post', 'Put']);
 
@@ -80,12 +84,15 @@ export function readRouteRules(tsconfig: string): RouteRules[] {
     const known = scans.get(root);
     if (known) return known;
 
-    const found: Scan = { codes: new Set(), calls: new Set() };
+    const found: Scan = { codes: new Set(), exceptions: new Set(), calls: new Set() };
     scans.set(root, found);
     const visit = (node: ts.Node): void => {
       if (ts.isDecorator(node) || ts.isTypeNode(node)) return;
       if (ts.isNewExpression(node) && node.expression.getText() === 'RuleViolation') {
         found.codes.add(ruleKey(node.arguments?.[0]));
+      }
+      if (ts.isNewExpression(node) && /^\w+Exception$/.test(node.expression.getText())) {
+        found.exceptions.add(node.expression.getText());
       }
       if (ts.isIdentifier(node)) {
         for (const target of functionsNamed(node)) found.calls.add(target);
@@ -96,16 +103,18 @@ export function readRouteRules(tsconfig: string): RouteRules[] {
     return found;
   };
 
-  const reachable = (route: ts.Node): Set<string> => {
-    const codes = new Set<string>();
+  const reachable = (route: ts.Node) => {
+    const thrown = new Set<string>();
+    const exceptions = new Set<string>();
     const nodes = new Set([route]);
     // A Set also visits what is added while it is being read.
     for (const node of nodes) {
       const found = scan(node);
-      for (const code of found.codes) codes.add(code);
+      for (const code of found.codes) thrown.add(code);
+      for (const name of found.exceptions) exceptions.add(name);
       for (const call of found.calls) nodes.add(call);
     }
-    return codes;
+    return { thrown, exceptions };
   };
 
   const routes: RouteRules[] = [];
@@ -124,7 +133,8 @@ export function readRouteRules(tsconfig: string): RouteRules[] {
                 .filter(({ name }) => name === 'ApiRuleViolations')
                 .flatMap(({ args }) => args.map(ruleKey)),
             ),
-            thrown: reachable(node),
+            declaresConflict: decorators.some(({ name }) => name === 'ApiConflict'),
+            ...reachable(node),
           });
         }
       }

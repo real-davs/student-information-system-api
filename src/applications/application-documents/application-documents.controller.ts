@@ -19,7 +19,13 @@ import type { ListQuery } from '../../lib/list-query.js';
 import { downloadLink } from '../../files/download-link.js';
 import { acceptUpload, fileFolder, fileKind } from '../../files/file-kinds.js';
 import { ruleCode } from '../../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../../openapi/responses.js';
+import {
+  ApiUpload,
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../../openapi/responses.js';
 import { ApplicationDocumentPolicy } from './application-document.policy.js';
 import { applicationDocumentsList } from './application-documents.list.js';
 import { ApplicationDocumentsService } from './application-documents.service.js';
@@ -43,6 +49,7 @@ export class ApplicationDocumentsController {
   @ApiCreatedResponse({ standardSchema: applicationDocument })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.ReplacementNotAllowed, ruleCode.ApplicationDecided)
+  @ApiUpload(fileKind.document)
   @Post()
   @Can(ApplicationDocumentPolicy, 'create')
   @UseInterceptors(acceptUpload(fileKind.document, fileFolder.applicationDocuments))
@@ -119,6 +126,7 @@ export class ApplicationDocumentsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':documentId/force')
   @Can(ApplicationDocumentPolicy, 'forceDelete')
   forceDelete(@Param('applicationId') applicationId: string, @Param('documentId') id: string) {

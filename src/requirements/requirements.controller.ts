@@ -4,7 +4,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import {
   type CreateRequirementDto,
   createRequirementSchema,
@@ -26,6 +31,7 @@ export class RequirementsController {
 
   @ApiCreatedResponse({ standardSchema: requirement })
   @ApiValidationError()
+  @ApiConflict()
   @Post()
   @Can(RequirementPolicy, 'create')
   create(@Body({ schema: createRequirementSchema }) createRequirementDto: CreateRequirementDto) {
@@ -49,6 +55,7 @@ export class RequirementsController {
 
   @ApiOkResponse({ standardSchema: requirement })
   @ApiValidationError()
+  @ApiConflict()
   @Patch(':id')
   @Can(RequirementPolicy, 'update')
   update(
@@ -75,6 +82,7 @@ export class RequirementsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(RequirementPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {

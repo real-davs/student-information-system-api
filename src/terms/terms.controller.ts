@@ -4,7 +4,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { type CreateTermDto, createTermSchema } from './dto/create-term.dto.js';
 import { type UpdateTermDto, updateTermSchema } from './dto/update-term.dto.js';
 import { term } from './entities/term.entity.js';
@@ -20,6 +25,7 @@ export class TermsController {
 
   @ApiCreatedResponse({ standardSchema: term })
   @ApiValidationError()
+  @ApiConflict()
   @Post()
   @Can(TermPolicy, 'create')
   create(@Body({ schema: createTermSchema }) createTermDto: CreateTermDto) {
@@ -43,6 +49,7 @@ export class TermsController {
 
   @ApiOkResponse({ standardSchema: term })
   @ApiValidationError()
+  @ApiConflict()
   @Patch(':id')
   @Can(TermPolicy, 'update')
   update(
@@ -55,6 +62,7 @@ export class TermsController {
   /** A hard delete. */
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.TermIsCurrent)
+  @ApiConflict()
   @Delete(':id')
   @Can(TermPolicy, 'delete')
   remove(@Param('id') id: string) {

@@ -1,7 +1,8 @@
 import { PasswordResetService, Public } from '@nestjs/authentication';
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiOkResponse, ApiBadRequestResponse } from '@nestjs/swagger';
 import { minutes, Throttle } from '@nestjs/throttler';
+import { ApiValidationError } from '../../openapi/responses.js';
 import { accountEmail } from '../account-email.js';
 import {
   emailSchema,
@@ -25,6 +26,7 @@ export class PasswordResetController {
     account: { limit: 3, ttl: minutes(15), getTracker: accountEmail },
   })
   @ApiAcceptedResponse()
+  @ApiValidationError()
   @Post('password/forgot')
   @HttpCode(202)
   forgot(@Body({ schema: emailSchema }) body: EmailDto) {
@@ -33,6 +35,8 @@ export class PasswordResetController {
 
   // Called by the page the link opens, with the token from its URL and the new password.
   @ApiOkResponse({ standardSchema: passwordResetResponseSchema })
+  @ApiValidationError()
+  @ApiBadRequestResponse({ description: 'The link is invalid or has expired.' })
   @Post('password/reset')
   @HttpCode(200)
   async reset(

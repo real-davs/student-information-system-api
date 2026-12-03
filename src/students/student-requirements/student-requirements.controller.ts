@@ -19,7 +19,7 @@ import type { ListQuery } from '../../lib/list-query.js';
 import type { User } from '../../users/entities/user.entity.js';
 import { downloadLink } from '../../files/download-link.js';
 import { acceptUpload, fileFolder, fileKind } from '../../files/file-kinds.js';
-import { ApiValidationError, paginated } from '../../openapi/responses.js';
+import { ApiUpload, ApiValidationError, paginated } from '../../openapi/responses.js';
 import {
   type CreateRequirementReviewDto,
   createRequirementReviewSchema,
@@ -63,6 +63,7 @@ export class StudentRequirementsController {
   }
 
   @ApiCreatedResponse({ standardSchema: requirementUpload })
+  @ApiUpload(fileKind.document)
   @Post(':studentRequirementId/uploads')
   @Can(StudentRequirementPolicy, 'upload')
   @UseInterceptors(acceptUpload(fileKind.document, fileFolder.requirementUploads))

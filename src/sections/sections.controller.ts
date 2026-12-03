@@ -5,7 +5,12 @@ import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagge
 import type { ListQuery, ShowQuery } from '../lib/list-query.js';
 import type { User } from '../users/entities/user.entity.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { type AssignTeacherDto, assignTeacherSchema } from './dto/assign-teacher.dto.js';
 import { type CreateSectionDto, createSectionSchema } from './dto/create-section.dto.js';
 import { type UpdateSectionDto, updateSectionSchema } from './dto/update-section.dto.js';
@@ -23,6 +28,7 @@ export class SectionsController {
   @ApiCreatedResponse({ standardSchema: section })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Post()
   @Can(SectionPolicy, 'create')
   create(@Body({ schema: createSectionSchema }) createSectionDto: CreateSectionDto) {
@@ -52,6 +58,7 @@ export class SectionsController {
   /** The schedules, when sent, replace every meeting. */
   @ApiOkResponse({ standardSchema: section })
   @ApiValidationError()
+  @ApiConflict()
   @Patch(':id')
   @Can(SectionPolicy, 'update')
   update(
@@ -91,6 +98,7 @@ export class SectionsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(SectionPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {

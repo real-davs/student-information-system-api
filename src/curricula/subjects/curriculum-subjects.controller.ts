@@ -4,7 +4,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/commo
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import z from 'zod';
 import { ruleCode } from '../../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError } from '../../openapi/responses.js';
+import { ApiConflict, ApiRuleViolations, ApiValidationError } from '../../openapi/responses.js';
 import { CurriculumSubjectPolicy } from './curriculum-subject.policy.js';
 import { CurriculumSubjectsService } from './curriculum-subjects.service.js';
 import {
@@ -48,6 +48,7 @@ export class CurriculumSubjectsController {
     ruleCode.CurriculumNotDraft,
     ruleCode.RecordDeactivated,
   )
+  @ApiConflict()
   @Post()
   @Can(CurriculumSubjectPolicy, 'create')
   create(

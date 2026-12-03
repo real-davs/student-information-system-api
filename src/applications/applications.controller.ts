@@ -1,10 +1,20 @@
 import { Authenticate } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiNotFoundResponse,
+} from '@nestjs/swagger';
 import type { ListQuery, ShowQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { ApplicationPolicy } from './application.policy.js';
 import { applicationDetail, applicationsList } from './applications.list.js';
 import { ApplicationsService } from './applications.service.js';
@@ -31,6 +41,8 @@ export class ApplicationsController {
   @ApiCreatedResponse({ standardSchema: application })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.ApplicantProfileMissing, ruleCode.RecordDeactivated)
+  @ApiConflict()
+  @ApiNotFoundResponse({ description: 'The named applicant was not found.' })
   @Post()
   @Can(ApplicationPolicy, 'create')
   create(
@@ -62,6 +74,7 @@ export class ApplicationsController {
   @ApiOkResponse({ standardSchema: application })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.ApplicationNotDraft, ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Patch(':id')
   @Can(ApplicationPolicy, 'change')
   update(
@@ -116,6 +129,7 @@ export class ApplicationsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(ApplicationPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {

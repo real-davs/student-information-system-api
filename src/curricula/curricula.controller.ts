@@ -4,7 +4,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { curriculaList } from './curricula.list.js';
 import { CurriculaService } from './curricula.service.js';
 import { CurriculumPolicy } from './curriculum.policy.js';
@@ -22,6 +27,7 @@ export class CurriculaController {
   @ApiCreatedResponse({ standardSchema: curriculum })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Post()
   @Can(CurriculumPolicy, 'create')
   create(@Body({ schema: createCurriculumSchema }) createCurriculumDto: CreateCurriculumDto) {
@@ -52,6 +58,7 @@ export class CurriculaController {
     ruleCode.CurriculumNotDraft,
     ruleCode.RecordDeactivated,
   )
+  @ApiConflict()
   @Patch(':id')
   @Can(CurriculumPolicy, 'update')
   update(

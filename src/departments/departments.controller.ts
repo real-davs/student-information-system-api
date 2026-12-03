@@ -21,7 +21,13 @@ import type { ListQuery } from '../lib/list-query.js';
 import { downloadLink } from '../files/download-link.js';
 import { acceptUpload, fileFolder, fileKind } from '../files/file-kinds.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiUpload,
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { DepartmentPolicy } from './department.policy.js';
 import { departmentsList } from './departments.list.js';
 import { DepartmentsService } from './departments.service.js';
@@ -39,6 +45,7 @@ export class DepartmentsController {
 
   @ApiCreatedResponse({ standardSchema: department })
   @ApiValidationError()
+  @ApiConflict()
   @Post()
   @Can(DepartmentPolicy, 'create')
   create(@Body({ schema: createDepartmentSchema }) createDepartmentDto: CreateDepartmentDto) {
@@ -70,6 +77,7 @@ export class DepartmentsController {
 
   @ApiOkResponse({ standardSchema: department })
   @ApiValidationError()
+  @ApiConflict()
   @Patch(':id')
   @Can(DepartmentPolicy, 'update')
   update(
@@ -96,6 +104,7 @@ export class DepartmentsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(DepartmentPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {
@@ -121,6 +130,7 @@ export class DepartmentsController {
   // The guard runs before the interceptor, so a caller who may not change the
   // department never gets a file stored.
   @ApiOkResponse({ standardSchema: department })
+  @ApiUpload(fileKind.logo)
   @Post(':id/logo')
   @HttpCode(200)
   @Can(DepartmentPolicy, 'update')

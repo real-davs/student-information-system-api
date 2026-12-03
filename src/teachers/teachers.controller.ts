@@ -1,11 +1,21 @@
 import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiNotFoundResponse,
+} from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import type { User } from '../users/entities/user.entity.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { type CreateTeacherDto, createTeacherSchema } from './dto/create-teacher.dto.js';
 import { type UpdateTeacherDto, updateTeacherSchema } from './dto/update-teacher.dto.js';
 import { teacher } from './entities/teacher.entity.js';
@@ -22,6 +32,7 @@ export class TeachersController {
   @ApiCreatedResponse({ standardSchema: teacher })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated, ruleCode.UseAssignHead)
+  @ApiConflict()
   @Post()
   @Can(TeacherPolicy, 'create')
   create(@Body({ schema: createTeacherSchema }) createTeacherDto: CreateTeacherDto) {
@@ -38,6 +49,7 @@ export class TeachersController {
 
   // Before `:id`, which would take "me" as an id.
   @ApiOkResponse({ standardSchema: teacher })
+  @ApiNotFoundResponse({ description: 'The account has no such record.' })
   @Get('me')
   @Can(TeacherPolicy, 'viewOwn')
   me(@CurrentUser() caller: User) {
@@ -54,6 +66,7 @@ export class TeachersController {
   @ApiOkResponse({ standardSchema: teacher })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated, ruleCode.UseAssignHead)
+  @ApiConflict()
   @Patch(':id')
   @Can(TeacherPolicy, 'update')
   update(
@@ -81,6 +94,7 @@ export class TeachersController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(TeacherPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {
