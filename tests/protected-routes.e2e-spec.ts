@@ -34,6 +34,9 @@ describe('Protected routes (e2e)', () => {
     ['PUT', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades'],
     ['POST', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades/submit'],
     ['POST', '/api/v1/sections/00000000-0000-4000-8000-000000000000/grades/unlock'],
+    ['GET', '/api/v1/sections/00000000-0000-4000-8000-000000000000/attendance'],
+    ['GET', '/api/v1/sections/00000000-0000-4000-8000-000000000000/attendance/2026-09-01'],
+    ['PUT', '/api/v1/sections/00000000-0000-4000-8000-000000000000/attendance/2026-09-01'],
     ['GET', '/api/v1/sections/00000000-0000-4000-8000-000000000000/announcements'],
     ['POST', '/api/v1/sections/00000000-0000-4000-8000-000000000000/announcements'],
     [

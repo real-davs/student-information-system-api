@@ -16,6 +16,7 @@ import { DepartmentsRepository } from '../../src/departments/departments.reposit
 import { EnrollmentsRepository } from '../../src/enrollments/enrollments.repository.js';
 import { RuleViolation } from '../../src/lib/rule-violation.js';
 import { ClassAnnouncementsRepository } from '../../src/sections/announcements/class-announcements.repository.js';
+import { SectionAttendanceRepository } from '../../src/sections/attendance/section-attendance.repository.js';
 import { SectionGradesRepository } from '../../src/sections/grades/section-grades.repository.js';
 import { SectionsRepository } from '../../src/sections/sections.repository.js';
 import { nextStudentNumber } from '../../src/students/student-number.js';
@@ -645,5 +646,33 @@ describe('Row locks (PostgreSQL)', () => {
 
     await other.commit();
     await expect(posting).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('records no attendance for a teacher who was just replaced', async () => {
+    const repository = new SectionAttendanceRepository(pg.database, audit);
+    const sectionId = await seedSection(pg.database, await seedTerm(pg.database));
+    const { id: teacherId, userId } = await seedTeacher(pg.database);
+    await pg.database
+      .update(sectionsTable)
+      .set({ teacherId })
+      .where(eq(sectionsTable.id, sectionId));
+    const enrollmentId = await seedEnrollment(
+      pg.database,
+      (await seedStudent(pg.database)).id,
+      sectionId,
+    );
+    const other = await holdTransaction(
+      pg.connect,
+      `select 1 from sections where id = '${sectionId}' for update;
+       update sections set teacher_id = null where id = '${sectionId}';`,
+    );
+    const recording = repository.record(
+      { sectionId, date: '2027-09-01', recordedBy: userId, today: '2027-09-01' },
+      [{ enrollmentId, status: 'present', remarks: null }],
+    );
+    expect(await isWaiting(recording)).toBe(true);
+
+    await other.commit();
+    await expect(recording).rejects.toMatchObject({ status: 403 });
   });
 });
