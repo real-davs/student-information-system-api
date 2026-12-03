@@ -4,7 +4,12 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, Query } fr
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { ApplicantPolicy } from './applicant.policy.js';
 import { applicantListItem, applicantsList } from './applicants.list.js';
 import { ApplicantsService } from './applicants.service.js';
@@ -20,6 +25,7 @@ export class ApplicantsController {
 
   @ApiCreatedResponse({ standardSchema: applicant })
   @ApiValidationError()
+  @ApiConflict()
   @Post()
   @Can(ApplicantPolicy, 'create')
   create(
@@ -47,6 +53,7 @@ export class ApplicantsController {
   @ApiOkResponse({ standardSchema: applicant })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.ProfileLocked)
+  @ApiConflict()
   @Patch(':id')
   @Can(ApplicantPolicy, 'change')
   update(
@@ -74,6 +81,7 @@ export class ApplicantsController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(ApplicantPolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {

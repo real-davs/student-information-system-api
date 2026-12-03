@@ -21,9 +21,11 @@ import {
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { hours, minutes, SkipThrottle, Throttle } from '@nestjs/throttler';
 import { fullName } from '../lib/utils.js';
+import { ApiConflict, ApiValidationError } from '../openapi/responses.js';
 import { type User, user as userSchema } from '../users/entities/user.entity.js';
 import { DEACTIVATED } from './auth.provider.js';
 import {
@@ -48,6 +50,8 @@ export class AuthController {
   @SkipThrottle({ account: true })
   @Throttle({ default: { limit: 10, ttl: hours(1) } })
   @ApiCreatedResponse({ standardSchema: userSchema })
+  @ApiConflict()
+  @ApiValidationError()
   @Post('sign-up')
   async signUp(@Body({ schema: signupSchema }) body: SignupDto): Promise<User> {
     const { email, password, ...nameParts } = body;
@@ -65,6 +69,8 @@ export class AuthController {
   })
   @ApiOkResponse({ standardSchema: signInResponseSchema })
   @ApiForbiddenResponse({ description: DEACTIVATED })
+  @ApiValidationError()
+  @ApiUnauthorizedResponse({ description: 'Invalid email or password.' })
   @Post('sign-in')
   @HttpCode(200)
   async signIn(@Body({ schema: signinSchema }) body: SigninDto): Promise<SignInResponse> {

@@ -1,10 +1,15 @@
 import { CurrentUser, EmailVerificationService, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiAcceptedResponse,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiBadRequestResponse,
+} from '@nestjs/swagger';
 import { ruleCode } from '../../lib/enums/rule-code.js';
 import { RuleViolation } from '../../lib/rule-violation.js';
-import { ApiRuleViolations } from '../../openapi/responses.js';
+import { ApiRuleViolations, ApiValidationError } from '../../openapi/responses.js';
 import { type User } from '../../users/entities/user.entity.js';
 import {
   type EmailVerificationResponse,
@@ -20,6 +25,8 @@ export class EmailVerificationController {
   // Called by the page the link opens, which POSTs the token from its URL.
   @Public()
   @ApiOkResponse({ standardSchema: emailVerificationResponseSchema })
+  @ApiValidationError()
+  @ApiBadRequestResponse({ description: 'The link is invalid or has expired.' })
   @Post('verify')
   @HttpCode(200)
   async verify(

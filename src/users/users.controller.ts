@@ -18,7 +18,12 @@ import z from 'zod';
 import type { ListQuery } from '../lib/list-query.js';
 import { role, type RoleEnum } from '../lib/enums/role.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { type CreateUserDto, createUserSchema } from './dto/create-user.dto.js';
 import { updateUserSchema, type UpdateUserDto } from './dto/update-user.dto.js';
 import { type User, user as userSchema } from './entities/user.entity.js';
@@ -44,6 +49,7 @@ export class UsersController {
   ) {}
 
   @ApiCreatedResponse({ standardSchema: userSchema })
+  @ApiConflict()
   @Post()
   @Can(UserPolicy, 'create')
   create(@Body({ schema: createUserSchema }) createUserDto: CreateUserDto) {
@@ -66,6 +72,7 @@ export class UsersController {
   }
 
   @ApiOkResponse({ standardSchema: userSchema })
+  @ApiConflict()
   @Patch(':id')
   @Can(UserPolicy, 'update', idParam)
   update(

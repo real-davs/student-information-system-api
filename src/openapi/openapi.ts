@@ -8,6 +8,7 @@ import {
   type StandardSchemaConverter,
 } from '@nestjs/swagger';
 import { createSchema } from 'zod-openapi';
+import { completeOperations } from './complete-operations.js';
 
 const isZodSchema = (schema: unknown): schema is core.$ZodType =>
   typeof schema === 'object' && schema !== null && '_zod' in schema;
@@ -34,9 +35,12 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'opaque' })
     .build();
 
-  return SwaggerModule.createDocument(app, document, {
+  const openApi = SwaggerModule.createDocument(app, document, {
     standardSchemaConverter: zodSchemaConverter,
   });
+  completeOperations(openApi);
+
+  return openApi;
 }
 
 /**

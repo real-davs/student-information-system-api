@@ -1,10 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { NestFactory } from '@nestjs/core';
+import { join } from 'node:path';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { defined } from '../src/lib/utils.js';
 import { createOpenApiDocument } from '../src/openapi/openapi.js';
+import { readRouteRules } from './helpers/rule-codes.js';
 
 const PUBLIC = new Set([
   'GET /api/v1/health',
@@ -157,6 +159,71 @@ describe('OpenAPI document (e2e)', () => {
 
     expect(conflict).toContain('application-not-draft');
     expect(conflict).toContain('record-deactivated');
+  });
+
+  it('documents the errors that follow from each route, all with a body', () => {
+    for (const [name, operation] of operations) {
+      const expected = ['429'];
+      if (operation.requestBody) expected.push('400');
+      if (!PUBLIC.has(name)) expected.push('401', '403');
+      if (name.includes('{')) expected.push('404');
+      expect(Object.keys(operation.responses), name).toEqual(expect.arrayContaining(expected));
+
+      for (const [status, response] of Object.entries(operation.responses)) {
+        if (status.startsWith('4')) expect(schemaOf(response), `${name} ${status}`).toBeDefined();
+      }
+    }
+  });
+
+  it('documents the status of every exception a route can throw', () => {
+    const STATUS: Record<string, string> = {
+      BadRequestException: '400',
+      UnauthorizedException: '401',
+      ForbiddenException: '403',
+      NotFoundException: '404',
+      ConflictException: '409',
+      UnprocessableEntityException: '422',
+    };
+    const byId = new Map(operations.map(([, operation]) => [operation.operationId, operation]));
+    const routes = readRouteRules(join(import.meta.dirname, '../tsconfig.build.json'));
+    const missing = routes.flatMap(({ name, exceptions }) =>
+      [...exceptions]
+        .filter((e) => !byId.get(`${name.replace('.', '_')}_v1`)?.responses[STATUS[e] ?? e])
+        .map((e) => `${name} ${e}`),
+    );
+
+    expect(missing).toEqual([]);
+  }, 60_000);
+
+  it('documents both bodies of a 409 that can be plain or a rule violation', () => {
+    const create = new Map(operations).get('POST /api/v1/courses');
+
+    expect(schemaOf(create?.responses['409'])).toMatchObject({
+      anyOf: [
+        { properties: { rule: expect.anything() as unknown } },
+        { $ref: '#/components/schemas/ErrorResponse' },
+      ],
+    });
+    expect(JSON.stringify(document)).not.toContain('x-plain-conflict');
+  });
+
+  it('documents the file field of the upload routes, and only those', () => {
+    const uploads = operations.flatMap(([name, { requestBody }]) => {
+      const content = requestBody && 'content' in requestBody ? requestBody.content : {};
+      if (!content['multipart/form-data']) return [];
+      expect(Object.keys(content), name).toEqual(['multipart/form-data']);
+      expect(content['multipart/form-data'].schema, name).toMatchObject({
+        properties: { file: { type: 'string', format: 'binary' } },
+        required: expect.arrayContaining(['file']) as unknown,
+      });
+      return [name];
+    });
+
+    expect(uploads.toSorted()).toEqual([
+      'POST /api/v1/applications/{applicationId}/documents',
+      'POST /api/v1/departments/{id}/logo',
+      'POST /api/v1/students/{studentId}/requirements/{studentRequirementId}/uploads',
+    ]);
   });
 
   it('resolves every schema reference', () => {

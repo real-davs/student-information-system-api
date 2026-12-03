@@ -46,6 +46,14 @@ describe('rule codes in the OpenAPI document', () => {
     expect(problems).toEqual([]);
   });
 
+  it('declares a plain conflict on exactly the routes that can throw one', () => {
+    const problems = routes
+      .filter(({ declaresConflict, exceptions }) => declaresConflict !== exceptions.has('ConflictException'))
+      .map(({ name }) => name);
+
+    expect(problems).toEqual([]);
+  });
+
   it('lists only exceptions that are still needed', () => {
     const byName = new Map(routes.map((route) => [route.name, route]));
     const stale = Object.entries(UNREACHABLE).flatMap(([name, codes]) =>

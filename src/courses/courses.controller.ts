@@ -4,7 +4,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
-import { ApiRuleViolations, ApiValidationError, paginated } from '../openapi/responses.js';
+import {
+  ApiConflict,
+  ApiRuleViolations,
+  ApiValidationError,
+  paginated,
+} from '../openapi/responses.js';
 import { CoursePolicy } from './course.policy.js';
 import { coursesList } from './courses.list.js';
 import { CoursesService } from './courses.service.js';
@@ -21,6 +26,7 @@ export class CoursesController {
   @ApiCreatedResponse({ standardSchema: course })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Post()
   @Can(CoursePolicy, 'create')
   create(@Body({ schema: createCourseSchema }) createCourseDto: CreateCourseDto) {
@@ -46,6 +52,7 @@ export class CoursesController {
   @ApiOkResponse({ standardSchema: course })
   @ApiValidationError()
   @ApiRuleViolations(ruleCode.RecordDeactivated)
+  @ApiConflict()
   @Patch(':id')
   @Can(CoursePolicy, 'update')
   update(
@@ -72,6 +79,7 @@ export class CoursesController {
 
   @ApiOkResponse()
   @ApiRuleViolations(ruleCode.RecordNotDeleted)
+  @ApiConflict()
   @Delete(':id/force')
   @Can(CoursePolicy, 'forceDelete')
   forceDelete(@Param('id') id: string) {

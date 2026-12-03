@@ -11,6 +11,7 @@ import z from 'zod';
 import type { RoleEnum } from '../src/lib/enums/role.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { errorResponse } from '../src/openapi/responses.js';
 import { UserRolesService } from '../src/users/roles/user-roles.service.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { idOf, tokenBody } from './helpers/body.js';
@@ -142,6 +143,35 @@ describe('Departments (e2e)', () => {
     await call('delete', `departments/${id}/force`, registrar).expect(403);
     await call('delete', `departments/${id}/force`, admin).expect(200);
     await call('post', `departments/${id}/restore`, registrar).expect(404);
+  });
+
+  it('answers errors with the documented body', async () => {
+    const id = await create('ERR', 'Department of Errors');
+    const isError = ({ body }: { body: unknown }) => errorResponse.strict().parse(body);
+
+    await request(app.getHttpServer()).get('/api/v1/departments').expect(401).expect(isError);
+    await call('get', 'departments', applicant).expect(403).expect(isError);
+    await call('get', 'departments/00000000-0000-4000-8000-000000000000', registrar)
+      .expect(404)
+      .expect(isError);
+    await call('post', 'departments', registrar)
+      .set('Content-Type', 'application/json')
+      .send('{')
+      .expect(400)
+      .expect(isError);
+    await call('post', 'departments', registrar)
+      .send({ code: 'ERR', name: 'Department of Duplicates' })
+      .expect(409)
+      .expect(isError);
+    await call('post', `departments/${id}/logo`, registrar).expect(400).expect(isError);
+    await call('post', `departments/${id}/logo`, registrar)
+      .attach('file', SVG, 'logo.svg')
+      .expect(415)
+      .expect(isError);
+    await call('post', `departments/${id}/logo`, registrar)
+      .attach('file', Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), 'logo.png')
+      .expect(413)
+      .expect(isError);
   });
 
   it('deactivates and activates', async () => {

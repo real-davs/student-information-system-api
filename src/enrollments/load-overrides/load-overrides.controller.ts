@@ -4,7 +4,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import type { ListQuery, ShowQuery } from '../../lib/list-query.js';
 import type { User } from '../../users/entities/user.entity.js';
-import { ApiValidationError, paginated } from '../../openapi/responses.js';
+import { ApiConflict, ApiValidationError, paginated } from '../../openapi/responses.js';
 import {
   type CreateLoadOverrideDto,
   createLoadOverrideSchema,
@@ -27,6 +27,7 @@ export class LoadOverridesController {
 
   @ApiCreatedResponse({ standardSchema: loadOverride })
   @ApiValidationError()
+  @ApiConflict()
   @Post()
   @Can(LoadOverridePolicy, 'create')
   create(

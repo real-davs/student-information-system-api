@@ -1,7 +1,7 @@
 import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiNotFoundResponse } from '@nestjs/swagger';
 import type { ListQuery } from '../lib/list-query.js';
 import type { User } from '../users/entities/user.entity.js';
 import { ruleCode } from '../lib/enums/rule-code.js';
@@ -30,6 +30,7 @@ export class StudentsController {
 
   // Before `:id`, which would take "me" as an id.
   @ApiOkResponse({ standardSchema: student })
+  @ApiNotFoundResponse({ description: 'The account has no such record.' })
   @Get('me')
   @Can(StudentPolicy, 'viewOwn')
   me(@CurrentUser() caller: User) {
