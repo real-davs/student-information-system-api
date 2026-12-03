@@ -82,3 +82,8 @@ jobs:
 
       - name: Build the app
         run: pnpm build
+
+      - name: Export the OpenAPI spec
+        env:
+          STORAGE_SIGNING_KEY: ci-signing-key-at-least-32-characters-long
+        run: pnpm openapi:export
