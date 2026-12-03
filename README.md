@@ -123,11 +123,13 @@ Used by teachers.
    pnpm database:migrate
    ```
 
-6. Optional: add placeholder departments. The command is safe to run more than once.
+6. Optional: add demo data. The command is safe to run more than once, and refuses to run in production.
 
    ```bash
    pnpm build && pnpm database:seed
    ```
+
+   This creates a login for each role, such as `registrar@college.test`, all with the password `password`, and a sample catalog, curriculum, term and sections. Add `--admissions` for 13 sample applications with documents.
 
 7. Start the development server:
 
@@ -277,7 +279,7 @@ All paths are relative to the base URL. The Swagger UI documents request and res
 | `pnpm database:generate`            | Generate a migration from schema changes                  |
 | `pnpm database:check`               | Check the migration history                               |
 | `pnpm database:migrate`             | Apply migrations                                          |
-| `pnpm database:seed`                | Seed placeholder departments (requires a build)           |
+| `pnpm database:seed`                | Seed demo data (requires a build)                         |
 | `pnpm users:create`                 | Create an account (requires a build)                      |
 | `pnpm roles:grant`                  | Grant a role (requires a build)                           |
 | `pnpm format` / `pnpm format:check` | Format the code, or check formatting                      |
