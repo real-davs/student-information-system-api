@@ -1,0 +1,426 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2188230d-8ddb-416b-8115-24a0364c4bcc",
+  "prevIds": [
+    "cc09b80f-d01d-4b37-bba7-8c7be05d6cf3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "attendance_status"
+      ],
+      "writes": [
+        "s|enum|public.attendance_status",
+        "n|enum|public.attendance_status",
+        "e|enum|public.attendance_status",
+        "n|type|public.attendance_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "attendance_records"
+      ],
+      "writes": [
+        "s|tbl|public.attendance_records",
+        "n|tbl|public.attendance_records",
+        "e|tbl|public.attendance_records",
+        "n|rel|public.attendance_records",
+        "n|type|public.attendance_records",
+        "n|rel|public.attendance_records_pkey",
+        "n|rel|public.attendance_records_enrollment_id_attended_on_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.attendance_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attendance_records",
+        "attendance_records_section_id_attended_on_index"
+      ],
+      "writes": [
+        "s|idx|public.attendance_records_section_id_attended_on_index",
+        "n|idx|public.attendance_records_section_id_attended_on_index",
+        "e|idx|public.attendance_records_section_id_attended_on_index",
+        "n|rel|public.attendance_records_section_id_attended_on_index"
+      ],
+      "reads": [
+        "n|tbl|public.attendance_records",
+        "n|sch|public",
+        "n|col|public.attendance_records.section_id",
+        "n|col|public.attendance_records.attended_on"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attendance_records"
+      ],
+      "writes": [
+        "s|fk|public.attendance_records.attendance_records_enrollment_id_enrollments_id_fkey",
+        "n|fk|public.attendance_records.attendance_records_enrollment_id_enrollments_id_fkey",
+        "e|fk|public.attendance_records.attendance_records_enrollment_id_enrollments_id_fkey",
+        "n|con|public.attendance_records.attendance_records_enrollment_id_enrollments_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attendance_records",
+        "n|sch|public",
+        "n|tbl|public.enrollments",
+        "n|sch|public",
+        "n|col|public.attendance_records.enrollment_id",
+        "n|col|public.enrollments.id",
+        "e|uniqueness|public.enrollments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attendance_records"
+      ],
+      "writes": [
+        "s|fk|public.attendance_records.attendance_records_section_id_sections_id_fkey",
+        "n|fk|public.attendance_records.attendance_records_section_id_sections_id_fkey",
+        "e|fk|public.attendance_records.attendance_records_section_id_sections_id_fkey",
+        "n|con|public.attendance_records.attendance_records_section_id_sections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attendance_records",
+        "n|sch|public",
+        "n|tbl|public.sections",
+        "n|sch|public",
+        "n|col|public.attendance_records.section_id",
+        "n|col|public.sections.id",
+        "e|uniqueness|public.sections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attendance_records"
+      ],
+      "writes": [
+        "s|fk|public.attendance_records.attendance_records_recorded_by_users_id_fkey",
+        "n|fk|public.attendance_records.attendance_records_recorded_by_users_id_fkey",
+        "e|fk|public.attendance_records.attendance_records_recorded_by_users_id_fkey",
+        "n|con|public.attendance_records.attendance_records_recorded_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attendance_records",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.attendance_records.recorded_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "attendance_records",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "attendance_status",
+        "values": [
+          "present",
+          "absent",
+          "late",
+          "excused"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "enrollment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "section_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attended_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "status",
+        "type": "attendance_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "remarks",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "recorded_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attendance_records_section_id_attended_on_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "section_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "attended_on",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attendance_records_enrollment_id_enrollments_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "enrollment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "enrollments",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attendance_records_section_id_sections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "section_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "sections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attendance_records_recorded_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "recorded_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attendance_records_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attendance_records",
+        "name": "attendance_records_enrollment_id_attended_on_key",
+        "nameExplicit": true,
+        "columns": [
+          "enrollment_id",
+          "attended_on"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
