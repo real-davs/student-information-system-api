@@ -282,6 +282,7 @@ All paths are relative to the base URL. The Swagger UI documents request and res
 | `pnpm database:seed`                | Seed demo data (requires a build)                         |
 | `pnpm users:create`                 | Create an account (requires a build)                      |
 | `pnpm roles:grant`                  | Grant a role (requires a build)                           |
+| `pnpm openapi:export`               | Write the spec to `openapi.json` (requires a build)       |
 | `pnpm format` / `pnpm format:check` | Format the code, or check formatting                      |
 | `pnpm lint`                         | Lint, treating warnings as errors                         |
 | `pnpm types:check`                  | Check types                                               |

@@ -9,6 +9,9 @@
 # Private file storage written by LocalDisk
 /storage
 
+# Written by pnpm openapi:export
+/openapi.json
+
 # Graphify output
 graphify-out
 

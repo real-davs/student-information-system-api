@@ -4,6 +4,7 @@ import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/c
 import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
 import { ruleCode } from '../../lib/enums/rule-code.js';
 import { RuleViolation } from '../../lib/rule-violation.js';
+import { ApiRuleViolations } from '../../openapi/responses.js';
 import { type User } from '../../users/entities/user.entity.js';
 import {
   type EmailVerificationResponse,
@@ -34,6 +35,7 @@ export class EmailVerificationController {
   // "Send the link again", to the signed-in customer's current address.
   @ApiBearerAuth()
   @ApiAcceptedResponse()
+  @ApiRuleViolations(ruleCode.EmailAlreadyVerified)
   @Post('verification-notification')
   @Can.Anyone()
   @HttpCode(202)

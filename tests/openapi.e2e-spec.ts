@@ -105,6 +105,22 @@ describe('OpenAPI document (e2e)', () => {
   const schemaOf = (response: ResponseEntry) =>
     response && 'content' in response ? response.content?.['application/json']?.schema : undefined;
 
+  it('documents every route the app serves', () => {
+    const { router } = app.getHttpAdapter().getInstance() as unknown as {
+      router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] };
+    };
+    const served = router.stack.flatMap(({ route }) =>
+      route
+        ? Object.keys(route.methods).map(
+            (method) => `${method.toUpperCase()} ${route.path.replace(/:(\w+)/g, '{$1}')}`,
+          )
+        : [],
+    );
+
+    expect(served.length).toBeGreaterThan(0);
+    expect(operations.map(([name]) => name).toSorted()).toEqual(served.toSorted());
+  });
+
   it('documents a success response for every operation', () => {
     for (const [name, operation] of operations) {
       const responses = success(operation);
