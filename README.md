@@ -157,7 +157,7 @@ docker compose run --rm api node dist/scripts/create-user.js <email> <role> --fi
 In production, run the image with the settings from [Configuration](#configuration) and apply the migrations before each release with `node dist/scripts/migrate.js`, which needs only `DATABASE_URL`:
 
 ```bash
-IMAGE=ghcr.io/real-davs/student-information-system-api:0.1.0
+IMAGE=ghcr.io/real-davs/student-information-system-api:0.2.0
 docker run --rm --env-file .env.production "$IMAGE" node dist/scripts/migrate.js
 docker run -d --env-file .env.production -p 3000:3000 -v sis-storage:/app/storage "$IMAGE"
 ```
