@@ -162,6 +162,8 @@ docker run --rm --env-file .env.production "$IMAGE" node dist/scripts/migrate.js
 docker run -d --env-file .env.production -p 3000:3000 -v sis-storage:/app/storage "$IMAGE"
 ```
 
+`docker run --env-file` reads each value literally, quotes included, unlike Compose and `.env`. Write `.env.production` without quotes, such as `STORAGE_DRIVER=local` and `MAIL_FROM=Student Information System <sis@example.com>`. A quoted value reaches the app with its quotes: a quoted `STORAGE_DRIVER`, for example, stops it from starting.
+
 The image runs as the unprivileged `node` user, listens on `PORT` (3000), and checks itself at `/api/v1/health`.
 
 Each GitHub release publishes the image to GitHub Container Registry as `ghcr.io/real-davs/student-information-system-api:<version>`, also tagged `<major>.<minor>`, and `latest` for full releases. Deploy that image instead of building on the server.
