@@ -71,17 +71,21 @@ jobs:
       - name: E2E tests check
         run: pnpm test:e2e
 
+      - name: Build the app
+        run: pnpm build
+
       - name: Create the test database
         run: psql "$DATABASE_URL" -c 'CREATE DATABASE sis_test'
 
+      # The script the Docker image runs, so a broken migrations path fails here.
       - name: Apply the migrations
-        run: pnpm database:migrate
+        run: pnpm database:migrate:prod
 
       - name: PostgreSQL lock tests check
         run: pnpm test:pg
 
-      - name: Build the app
-        run: pnpm build
+      - name: Build the Docker image
+        run: docker build -t sis-api .
 
       - name: Export the OpenAPI spec
         env:

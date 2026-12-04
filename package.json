@@ -11,6 +11,7 @@
     "database:check": "drizzle-kit check",
     "database:generate": "drizzle-kit generate",
     "database:migrate": "drizzle-kit migrate",
+    "database:migrate:prod": "node dist/scripts/migrate.js",
     "database:seed": "node dist/scripts/seed.js",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

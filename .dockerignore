@@ -1,0 +1,32 @@
+# Built inside the image
+node_modules
+dist
+*.tsbuildinfo
+
+# Local data and secrets
+.env
+.env.*
+!.env.example
+storage
+var
+coverage
+openapi.json
+*.log
+
+# Not needed to build the app
+.git
+.github
+graphify-out
+docs
+scripts
+tests
+.agents
+.claude
+.cursor
+.devin
+.vscode
+.idea
+Dockerfile
+.dockerignore
+compose.yaml
+compose

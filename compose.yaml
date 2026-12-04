@@ -1,5 +1,9 @@
-# Local PostgreSQL for development: `docker compose up -d`, then `pnpm database:migrate`.
-# The tests don't need it, except `pnpm test:pg`, which uses the `sis_test` database.
+# The whole app: `docker compose up -d --build` starts PostgreSQL, applies the
+# migrations and runs the API's production image. It reads `.env` (set
+# STORAGE_SIGNING_KEY there). Add --build after changing the code.
+#
+# To run the API on the host instead (`pnpm start:dev`), start only the database:
+# `docker compose up -d postgres`. `pnpm test:pg` uses its `sis_test` database.
 services:
   postgres:
     image: postgres:18
@@ -18,5 +22,38 @@ services:
       timeout: 5s
       retries: 15
 
+  migrate:
+    # The image the api service builds; never pulled from a registry.
+    image: sis-api
+    pull_policy: never
+    command: ['node', 'dist/scripts/migrate.js']
+    environment:
+      DATABASE_URL: postgresql://sis:sis@postgres:5432/sis
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: sis-api
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://sis:sis@postgres:5432/sis
+      # Development by default, so the `file` mail transport and the Swagger UI work.
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      - api-storage:/app/storage
+      - api-mail:/app/var/mail
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   postgres:
+  api-storage:
+  api-mail:
