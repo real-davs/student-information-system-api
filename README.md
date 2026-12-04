@@ -112,7 +112,7 @@ Used by teachers.
 4. Start PostgreSQL:
 
    ```bash
-   docker compose up -d
+   docker compose up -d postgres
    ```
 
    This creates the `sis` development database and the `sis_test` test database. If you use your own server, create both and update `DATABASE_URL` and `TEST_DATABASE_URL`.
@@ -136,6 +136,35 @@ Used by teachers.
    ```bash
    pnpm start:dev
    ```
+
+### Run with Docker
+
+The [`Dockerfile`](Dockerfile) builds a production image of the API. To run it with the Compose database, set `STORAGE_SIGNING_KEY` in `.env` (setup steps 2 and 3), then:
+
+```bash
+docker compose up -d --build
+```
+
+This builds the `sis-api` image, applies the migrations, and starts the API at `http://localhost:3000/api/v1`. It reads `.env`, except that `DATABASE_URL` points at the Compose database and `NODE_ENV` defaults to `development`, so the `file` mail transport and the Swagger UI work. Set `NODE_ENV=production` in `.env` to run with the production rules (see [Configuration](#configuration)). Uploaded files and written mail are kept in the `api-storage` and `api-mail` volumes.
+
+To run the API on the host with `pnpm start:dev` instead, start only the database with `docker compose up -d postgres`. The scripts run inside the container:
+
+```bash
+docker compose run --rm api node dist/scripts/seed.js
+docker compose run --rm api node dist/scripts/create-user.js <email> <role> --first-name … --last-name …
+```
+
+In production, run the image with the settings from [Configuration](#configuration) and apply the migrations before each release with `node dist/scripts/migrate.js`, which needs only `DATABASE_URL`:
+
+```bash
+IMAGE=ghcr.io/real-davs/student-information-system-api:0.1.0
+docker run --rm --env-file .env.production "$IMAGE" node dist/scripts/migrate.js
+docker run -d --env-file .env.production -p 3000:3000 -v sis-storage:/app/storage "$IMAGE"
+```
+
+The image runs as the unprivileged `node` user, listens on `PORT` (3000), and checks itself at `/api/v1/health`.
+
+Each GitHub release publishes the image to GitHub Container Registry as `ghcr.io/real-davs/student-information-system-api:<version>`, also tagged `<major>.<minor>`, and `latest` for full releases. Deploy that image instead of building on the server.
 
 ## Configuration
 
@@ -279,6 +308,7 @@ All paths are relative to the base URL. The Swagger UI documents request and res
 | `pnpm database:generate`            | Generate a migration from schema changes                  |
 | `pnpm database:check`               | Check the migration history                               |
 | `pnpm database:migrate`             | Apply migrations                                          |
+| `pnpm database:migrate:prod`        | Apply migrations without drizzle-kit (requires a build)   |
 | `pnpm database:seed`                | Seed demo data (requires a build)                         |
 | `pnpm users:create`                 | Create an account (requires a build)                      |
 | `pnpm roles:grant`                  | Grant a role (requires a build)                           |

@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "assets": ["mail/templates/**/*"],
+    "assets": ["mail/templates/**/*", "database/migrations/**/*"],
     "watchAssets": true
   }
 }
